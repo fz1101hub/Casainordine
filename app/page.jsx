@@ -877,7 +877,7 @@ export default function Page() {
         {tab==='agenda'&&<Agenda client={client} demo={demo} user={user} homeId={activeHomeId} demoData={demo?{bills:data.bills,tasks:data.tasks}:null} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onOpen={changePage} onNotify={notify}/>}
         {tab==='installments'&&<Installments client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='taxes'&&<Taxes client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
-        {tab==='year'&&<YearReport client={client} demo={demo} user={user} homeId={activeHomeId} bills={bills} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onOpen={changePage} onNotify={notify}/>}
+        {tab==='year'&&<YearReport client={client} demo={demo} user={user} homeId={activeHomeId} bills={bills} utilities={utilities} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onOpen={changePage} onNotify={notify}/>}
         {tab==='health'&&<Health client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='seasonal'&&<Seasonal client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onAddTask={addTaskQuick}/>}
         {tab==='professionals'&&<Professionals client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}

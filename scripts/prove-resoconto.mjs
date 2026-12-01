@@ -30,7 +30,10 @@ fake.seed('payment_plans', [{ id: id(20), user_id: A, home_id: HOME, title: 'Ret
 fake.seed('payment_installments', [
   { id: id(21), plan_id: id(20), label: 'Settembre', due_on: '2026-09-05', amount_cents: 30000, paid_cents: 30000, paid_on: '2026-09-05' },
   { id: id(22), plan_id: id(20), label: 'Ottobre', due_on: '2026-10-05', amount_cents: 30000, paid_on: null },
+  { id: id(23), plan_id: id(20), label: 'Gennaio', due_on: '2027-01-05', amount_cents: 30000, paid_on: null },
 ]);
+// Per la previsione del 2027: acqua ogni tre mesi da gennaio (90 €).
+fake.seed('utilities', [{ id: id(70), user_id: A, home_id: HOME, supplier: 'Acque', category: 'Acqua', frequency: 'quarterly', next_due_date: '2027-01-15', estimated_amount: 90, active: true, created_at: '2026-01-01T00:00:00Z' }]);
 fake.seed('health_people', [{ id: id(30), user_id: A, home_id: HOME, name: 'Luca', created_at: '2026-01-01T00:00:00Z' }]);
 fake.seed('health_expenses', [{ id: id(31), person_id: id(30), amount_cents: 4550, spent_on: '2026-03-15', kind: 'visit', description: 'Visita' }]);
 fake.seed('home_pets', [{ id: id(40), user_id: A, home_id: HOME, name: 'Fido', species: 'dog', created_at: '2026-01-01T00:00:00Z' }]);
@@ -66,6 +69,13 @@ try {
   check(t.includes('Luce 400 kWh 300 kWh +33%'), 'consumi della luce: 400 kWh contro 300 (+33%)');
   check(t.includes(tr('year.paidLate.one')) && t.includes(tr('year.overdue.one')), 'pagamenti: 1 in ritardo, 1 scaduta da pagare');
   check(!t.includes('Internet'), 'nella casa non c\'è la bolletta personale');
+  // Previsione del 2027: acqua 4 × 90 €, retta di gennaio 300 €, luce dallo storico 110 € = 770 €,
+  // contro bollette e rate registrate nel 2026 (620 €): +24%. Mese più caro: gennaio (390 €).
+  const lower = t.toLowerCase();
+  check(lower.includes(`stima del 2027 ${euro(770)}`) && lower.includes(`bollette e rate del 2026: ${euro(620)} (+24%)`), 'previsione 2027: 770 € contro 620 € di bollette e rate (+24%)');
+  check(lower.includes(`previsione 2027`) && lower.includes(`gennaio ${euro(390)}`), 'previsione: gennaio il mese più caro (390 €)');
+  check(await main.locator('.year-chart-forecast li').count() === 12, 'previsione: dodici mesi');
+  check(fake.state.requests.some(r => r.path === '/rest/v1/payment_installments' && r.query.includes('due_on=gte.2026-12-01') && r.query.includes('due_on=lte.2027-12-31')), 'le rate in calendario si leggono fino a dicembre 2027');
   check(fake.state.requests.some(r => r.path === '/rest/v1/home_tax_items' && r.query.includes('tax_year=eq.2026') && r.query.includes(`home_id=eq.${HOME}`)), 'le voci del 730 si leggono per l\'anno e la casa scelti');
 
   // Accessibilità nei due temi.
@@ -90,6 +100,7 @@ try {
   t = await text();
   check(t.includes('100,00 €') && t.includes(tr('year.noPrevious', { year: 2024 })), '2025: 100,00 €, niente da confrontare con il 2024');
   check(!t.includes(tr('year.partial', { date: '1 dicembre', previous: 2024 })), '2025 non è l\'anno in corso');
+  check(await main.locator('.year-forecast').count() === 0, 'guardando il 2025 niente previsione');
 
   // Spazio personale: solo la bolletta personale.
   await page.locator('select.house-switch').selectOption('');
