@@ -26,6 +26,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Controlla vulnerabilità note delle dipendenze dell'app
         run: npm audit --omit=dev --audit-level=high
+      - name: Controllo automatico del codice (ESLint)
+        run: npm run lint
       - name: Esegui i test di logica
         run: npm test
       - name: Verifica build Next.js

@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
 import Link from 'next/link';
-import {ArrowLeft,Bell,Check,CheckCircle2,ChevronRight,ClipboardCheck,House,LayoutDashboard,ListChecks,ReceiptText,RotateCcw,ShoppingBasket,ShieldCheck,X} from 'lucide-react';
+import {ArrowLeft,CheckCircle2,ChevronRight,ClipboardCheck,House,LayoutDashboard,ListChecks,ReceiptText,RotateCcw,ShoppingBasket,ShieldCheck,X} from 'lucide-react';
 import PersonalizedHome from './PersonalizedHome';
 import LocalizedTitle from './LocalizedTitle';
 import {createDemoFixtures,restoreDemoFixtures,DEMO_STORAGE_KEY} from '../lib/test-fixtures.mjs';
@@ -10,7 +10,7 @@ import {todayRome} from '../lib/dates.mjs';
 import {textGroup} from '../lib/i18n-core.mjs';
 import {localizeDemoFixtures} from '../lib/v32-demo-fixture-labels.mjs';
 import {useLanguage,LanguageSelector} from './LanguageProvider';
-import { askConfirm, askText } from './ConfirmDialog';
+import { askConfirm } from './ConfirmDialog';
 
 const NAV=[
  {id:'dashboard',icon:House},
@@ -23,7 +23,7 @@ const NAV=[
 const HOME_DEMO_PREFS_KEY='casainordine-home-v3-demo';
 
 export default function TestDrive(){
- const {t:tr,date,money,language}=useLanguage();
+ const {t:tr,date,money}=useLanguage();
  const copy=textGroup(tr,'demo.copy.');
  const when=d=>date(d,{day:'numeric',month:'short',year:'numeric'});
  const [data,setData]=useState(()=>createDemoFixtures());
@@ -56,7 +56,6 @@ export default function TestDrive(){
   localStorage.removeItem(HOME_DEMO_PREFS_KEY);
   setData(createDemoFixtures());setHomeKey(x=>x+1);setScreen('dashboard');setNotice(tr('demo.reset.done'));
  };
- const current=NAV.find(x=>x.id===screen);
  return <div className="testdrive"><LocalizedTitle title="meta.demoTitle" description="meta.demoDescription"/>
   {/* Intestazione: logo, lingua e pulsanti restano in una zona che i lettori di schermo riconoscono. */}
   <header>
