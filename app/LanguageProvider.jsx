@@ -46,7 +46,9 @@ function deviceLanguage(){
 export function LanguageProvider({children}){
  const [language,setLanguageState]=useState(DEFAULT_LANGUAGE);
  const [accountId,setAccountId]=useState(null);
- const [saveError,setSaveError]=useState('');
+ // Errore di salvataggio della lingua: si scrive nella lingua scelta quando si mostra, anche se il suo
+ // dizionario arriva dopo l'errore (prima poteva restare in italiano: scripts/prove-lingua-account.mjs).
+ const [saveFailed,setSaveFailed]=useState(false);
  const authRequest=useRef(0);
  const selectionEpoch=useRef(0);
  const currentAccount=useRef(null);
@@ -66,12 +68,12 @@ export function LanguageProvider({children}){
    }
    currentAccount.current=nextAccount;
    setAccountId(nextAccount);
-   setSaveError('');
+   setSaveFailed(false);
    if(!user){if(active&&request===authRequest.current&&selectionEpoch.current===epoch)setLanguageState(deviceLanguage());return;}
    const {data,error}=await client.from('user_language_preferences')
     .select('language').eq('user_id',user.id).maybeSingle();
    if(!active||request!==authRequest.current)return;
-   if(error){if(selectionEpoch.current===epoch&&currentAccount.current===user.id)setSaveError(translate(accountLanguage(user.id),'settings.language.error'));return;}
+   if(error){if(selectionEpoch.current===epoch&&currentAccount.current===user.id)setSaveFailed(true);return;}
    if(selectionEpoch.current!==epoch)return; // A deliberate selection wins over an older network read.
    if(data?.language)setLanguageState(normalizeLanguage(data.language));
    else setLanguageState(accountLanguage(user.id));
@@ -100,11 +102,11 @@ export function LanguageProvider({children}){
   const next=normalizeLanguage(code);
   const epoch=++selectionEpoch.current;
   const selectedAccount=accountId;
-  setLanguageState(next);setSaveError('');
+  setLanguageState(next);setSaveFailed(false);
   try{localStorage.setItem(languageStorageKey(accountId),next);}catch{}
   if(!selectedAccount)return true;
   const client=db();
-  if(!client){if(selectionEpoch.current===epoch&&currentAccount.current===selectedAccount)setSaveError(translate(next,'settings.language.error'));return false;}
+  if(!client){if(selectionEpoch.current===epoch&&currentAccount.current===selectedAccount)setSaveFailed(true);return false;}
   try{
    const {error}=await client.from('user_language_preferences').upsert({
     user_id:selectedAccount,language:next,updated_at:new Date().toISOString()
@@ -112,7 +114,7 @@ export function LanguageProvider({children}){
    if(error)throw error;
    return true;
   }catch{
-   if(selectionEpoch.current===epoch&&currentAccount.current===selectedAccount)setSaveError(translate(next,'settings.language.error'));
+   if(selectionEpoch.current===epoch&&currentAccount.current===selectedAccount)setSaveFailed(true);
    return false;
   }
  },[accountId]);
@@ -128,8 +130,9 @@ export function LanguageProvider({children}){
  // eslint-disable-next-line react-hooks/exhaustive-deps -- «ready»: vedi sopra.
  }),[language,ready]);
  const value=useMemo(()=>({
-  language,locale:localeFor(language),languages:LANGUAGES,...formatters,setLanguage,saveError
- }),[language,formatters,setLanguage,saveError]);
+  language,locale:localeFor(language),languages:LANGUAGES,...formatters,setLanguage,
+  saveError:saveFailed?formatters.t('settings.language.error'):''
+ }),[language,formatters,setLanguage,saveFailed]);
  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 // Scarica i testi di una sezione (oggi solo v20) nella lingua scelta; restituisce true quando ci sono.
