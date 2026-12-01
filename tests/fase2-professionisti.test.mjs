@@ -59,7 +59,7 @@ test('Migrazione v44: accesso per casa, nota privata solo di chi la scrive, inte
 });
 
 test('Collegamenti: menu, sezione, registro delle manutenzioni senza la colonna se non serve, ricerca', () => {
-  const page = read('app/page.jsx');
+  const page = read('app/MainApp.jsx');
   assert.match(page, /\{id:'professionals',icon:HardHat\}/);
   assert.match(page, /const Professionals=lazy\(\(\)=>import\('\.\/Professionals'\)\);/);
   const extra = read('app/HomeExtra.jsx');

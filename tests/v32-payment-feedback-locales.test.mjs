@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {LANGUAGES,TRANSLATIONS,translate} from '../lib/i18n.mjs';
-const page=readFileSync(new URL('../app/page.jsx',import.meta.url),'utf8');
+const page=readFileSync(new URL('../app/MainApp.jsx',import.meta.url),'utf8');
 const keys=['duplicate','saved','fraudReview','ibanFailure','reopened','paid'];
 test('bill payment and IBAN-check messages exist in all six locales',()=>{
  for(const {code} of LANGUAGES){

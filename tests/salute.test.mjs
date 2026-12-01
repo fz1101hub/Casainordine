@@ -225,7 +225,7 @@ test('backup e ripristino: persone, terapie, dosi e visite; i promemoria mandati
 
 test('collegamenti: menu, pagina, notifiche, giro ogni 5 minuti, lavoro giornaliero', () => {
   assert.match(read('lib/menu-groups.mjs'), /'household', 'health'/);
-  assert.match(read('app/page.jsx'), /tab==='health'&&<Health /);
+  assert.match(read('app/MainApp.jsx'), /tab==='health'&&<Health /);
   assert.match(read('app/Health.jsx'), /useSection\('health'\)/);
   assert.match(read('lib/push-preferences.mjs'), /health:'push_health'/);
   assert.match(read('app/HomeExtra.jsx'), /\['push_health','extra\.alerts\.health'\]/);

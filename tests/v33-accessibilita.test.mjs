@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const source=path=>readFileSync(new URL(`../${path}`,import.meta.url),'utf8');
-const page=source('app/page.jsx'),css=source('app/globals.css');
+const page=source('app/MainApp.jsx'),css=source('app/globals.css');
 
 test('Finestre: ruolo dialog, titolo collegato, focus gestito e pulsante di chiusura con nome',()=>{
   assert.match(page,/className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabIndex=\{-1\} ref=\{dialogRef\}/);

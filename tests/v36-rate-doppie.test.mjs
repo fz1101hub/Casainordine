@@ -17,7 +17,7 @@ test('Piano rate: due rate con stessa data e importo si salvano entrambe, e una 
   assert.deepEqual(again.map(i=>i.external_id),items.map(i=>i.external_id));
 });
 test('Piano rate: il salvataggio non rifiuta più le rate con stessa data e importo',()=>{
-  const page=readFileSync(new URL('../app/page.jsx',import.meta.url),'utf8');
+  const page=readFileSync(new URL('../app/MainApp.jsx',import.meta.url),'utf8');
   const fn=page.slice(page.indexOf('async function saveRatePlan(){'),page.indexOf('async function saveRatePlan(){')+1500);
   assert.match(fn,/r\.title\.trim\(\)\.toLowerCase\(\)\}:\$\{r\.due_date\}:\$\{Number\(r\.amount\)\}/,'doppioni solo se identiche anche nel titolo');
   assert.match(fn,/const items=rateItemsWithKeys\(selected,supplier\);/);

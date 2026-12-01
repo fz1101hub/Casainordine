@@ -1,6 +1,6 @@
 // Password nel browser con accesso e il Supabase finto (scelta dell'utente del 1° dicembre 2026,
 // «Prove più solide», terza parte): prende il posto delle prove che cercavano pezzi di codice in
-// app/AccountSecurity.jsx e app/page.jsx.
+// app/AccountSecurity.jsx, app/AuthScreen.jsx, app/page.jsx e app/MainApp.jsx.
 // - «Password dimenticata?»: senza email chiede di scriverla; con un indirizzo registrato o no la
 //   risposta è la stessa (non si rivela chi è iscritto), anche se la rete non risponde.
 // - Accesso con una password vecchia più corta di 8 caratteri: entra, poi deve sceglierne una nuova.

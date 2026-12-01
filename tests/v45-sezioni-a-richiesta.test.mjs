@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const page = readFileSync(new URL('../app/page.jsx', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../app/MainApp.jsx', import.meta.url), 'utf8');
 
 test('Sezioni caricate a richiesta con next/dynamic', () => {
   assert.match(page, /import dynamic from 'next\/dynamic';/);

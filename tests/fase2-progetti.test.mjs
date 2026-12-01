@@ -69,7 +69,7 @@ test('Migrazione v47: voci legate al progetto, riferimenti dello stesso spazio, 
 });
 
 test('Collegamenti: menu, archivio condiviso, testi', () => {
-  const page = read('app/page.jsx');
+  const page = read('app/MainApp.jsx');
   assert.match(page, /\{id:'projects',icon:Hammer\}/);
   assert.match(page, /const Projects=lazy\(\(\)=>import\('\.\/Projects'\)\);/);
   // L'archivio, l'acquisizione unica e i progetti caricano i file con lo stesso codice.

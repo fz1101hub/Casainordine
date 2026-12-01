@@ -236,7 +236,7 @@ test('notifiche push degli animali: interruttore proprio, collegato al lavoro gi
   assert.match(read('lib/daily-jobs.mjs'), /await processPetAlerts\(admin,today,counts,/);
   assert.match(read('app/HomeExtra.jsx'), /\['push_pets','extra\.alerts\.pets'\]/);
   assert.match(read('lib/menu-groups.mjs'), /'garden', 'pets'/);
-  assert.match(read('app/page.jsx'), /tab==='pets'&&<Pets /);
+  assert.match(read('app/MainApp.jsx'), /tab==='pets'&&<Pets /);
   assert.match(read('app/Pets.jsx'), /useSection\('pets'\)/);
 });
 

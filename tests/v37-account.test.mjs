@@ -42,8 +42,8 @@ test('Eliminazione account: conferma con email, coda prima di Auth e Storage sol
   assert.match(sql,/primary key \(id\)/);
 });
 test('Password dimenticata e nuova password: collegati all’app e tradotti',()=>{
-  const page=source('app/page.jsx');
-  assert.match(page,/\{!signup&&<ForgotPasswordButton client=\{client\} email=\{email\}/);
+  const page=source('app/MainApp.jsx');
+  assert.match(source('app/AuthScreen.jsx'),/\{!signup&&<ForgotPasswordButton client=\{client\} email=\{email\}/);
   assert.match(page,/if\(event==='PASSWORD_RECOVERY'\)setRecovery\(true\);/);
   assert.match(page,/<DeleteAccountPanel client=\{client\} user=\{user\}/);
   const ui=source('app/AccountSecurity.jsx');

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const source=path=>readFileSync(new URL(`../${path}`,import.meta.url),'utf8');
-const page=source('app/page.jsx'),v21=source('app/V21Hub.jsx'),v20=source('app/V20Hub.jsx'),push=source('app/PushSettings.jsx'),css=source('app/globals.css');
+const page=source('app/MainApp.jsx'),v21=source('app/V21Hub.jsx'),v20=source('app/V20Hub.jsx'),push=source('app/PushSettings.jsx'),css=source('app/globals.css');
 
 test('Uscita: dopo SIGNED_OUT la pagina si ricarica e non resta nulla dell’account precedente',()=>{
   assert.match(page,/if\(event==='SIGNED_OUT'\)\{window\.location\.replace\('\/'\);return;\}/);

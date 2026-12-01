@@ -103,7 +103,7 @@ test('foglio della settimana: terapie con gli orari di ogni giorno, voci per gio
 });
 
 test('ogni tipo ha la sua sezione, i testi in 6 lingue e l\'Agenda è nel menu', () => {
-  const page = readFileSync(new URL('../app/page.jsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../app/MainApp.jsx', import.meta.url), 'utf8');
   for (const kind of AGENDA_KINDS) {
     assert.match(page, new RegExp(`id:'${AGENDA_TABS[kind]}'`), kind);
     for (const lang of ['it', 'en', 'es', 'fr', 'de', 'pt']) assert.ok(TRANSLATIONS[lang][`agenda.kind.${kind}`], `${lang} ${kind}`);

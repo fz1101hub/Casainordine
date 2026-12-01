@@ -69,7 +69,7 @@ test('account language preferences are scoped independently; guest setting is se
 });
 
 test('all translated UI modules reference existing messages',()=>{
- const components=['page.jsx','PersonalizedHome.jsx','TestDrive.jsx','MailImporter.jsx','CalendarFeed.jsx','PushSettings.jsx','SampleAccountSetup.jsx','HouseholdHub.jsx','HomeExtra.jsx'];
+ const components=['page.jsx','MainApp.jsx','AuthScreen.jsx','PersonalizedHome.jsx','TestDrive.jsx','MailImporter.jsx','CalendarFeed.jsx','PushSettings.jsx','SampleAccountSetup.jsx','HouseholdHub.jsx','HomeExtra.jsx'];
  for(const component of components){
   const filename=fileURLToPath(new URL('../app/'+component,import.meta.url));
   const code=readFileSync(filename,'utf8');

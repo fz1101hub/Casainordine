@@ -219,7 +219,7 @@ test('Migrazione v43: accesso per casa, limiti uguali a quelli dell’app, avvis
 });
 
 test('Collegamenti: menu, sezione caricata a richiesta, controllo programmato, preferenze', () => {
-  const page = read('app/page.jsx');
+  const page = read('app/MainApp.jsx');
   assert.match(page, /\{id:'automations',icon:Zap\}/);
   assert.match(page, /const Automations=lazy\(\(\)=>import\('\.\/Automations'\)\);/);
   assert.match(read('lib/daily-jobs.mjs'), /await processAutomations\(admin,today,counts,\{sendPush,configuredPush:\(\)=>pushOn,now\}\);/);

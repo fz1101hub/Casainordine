@@ -8,19 +8,20 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { TRANSLATIONS } from '../lib/i18n.mjs';
-import { SECTIONS } from '../lib/i18n-core.mjs';
+import { SECTIONS, MAIN_TEXTS, isCoreKey } from '../lib/i18n-core.mjs';
 
 export { SECTIONS };
 export function groupOf(key) {
   const prefix = key.split('.', 1)[0];
   if (prefix === 'server' || prefix === 'offline' || SECTIONS.includes(prefix)) return prefix;
-  return 'app';
+  // «app»: i testi della prima visita (schermata di accesso); «main»: quelli del resto dell'app.
+  return isCoreKey(key) ? 'app' : MAIN_TEXTS;
 }
 
 // { it: { app: {...}, v20: {...}, offline: {...}, server: {...} }, en: {...}, ... }
 export function dictionaries() {
   return Object.fromEntries(Object.entries(TRANSLATIONS).map(([code, entries]) => {
-    const groups = { app: {}, offline: {}, server: {}, ...Object.fromEntries(SECTIONS.map(section => [section, {}])) };
+    const groups = { app: {}, [MAIN_TEXTS]: {}, offline: {}, server: {}, ...Object.fromEntries(SECTIONS.map(section => [section, {}])) };
     for (const [key, value] of Object.entries(entries)) groups[groupOf(key)][key] = value;
     return [code, groups];
   }));
@@ -37,6 +38,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const all = dictionaries();
   for (const [code, groups] of Object.entries(all)) {
     writeFileSync(`${dir}${code}.json`, JSON.stringify(groups.app));
+    writeFileSync(`${dir}${code}.${MAIN_TEXTS}.json`, JSON.stringify(groups[MAIN_TEXTS]));
     for (const section of SECTIONS) writeFileSync(`${dir}${code}.${section}.json`, JSON.stringify(groups[section]));
   }
   writeFileSync(fileURLToPath(new URL('../public/offline-copy.js', import.meta.url)),
@@ -51,5 +53,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(fileURLToPath(new URL('../public/sw-version.js', import.meta.url)),
     '// Generato da scripts/build-i18n.mjs: impronta dei file della cache del service worker.\n' +
     `self.CASA_SHELL_VERSION='${hash.digest('hex').slice(0, 16)}';\n`);
-  console.log(`Dizionari scritti in lib/i18n-dicts/ (${Object.keys(all).join(', ')}; sezioni ${SECTIONS.join(', ')}), public/offline-copy.js e public/sw-version.js`);
+  console.log(`Dizionari scritti in lib/i18n-dicts/ (${Object.keys(all).join(', ')}; resto dell'app in .${MAIN_TEXTS}.json; sezioni ${SECTIONS.join(', ')}), public/offline-copy.js e public/sw-version.js`);
 }

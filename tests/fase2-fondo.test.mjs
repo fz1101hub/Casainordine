@@ -63,7 +63,7 @@ test('Migrazione v48: accesso dell’oggetto, tipi e limiti uguali all’app', (
 });
 
 test('Collegamenti e testi', () => {
-  const page = read('app/page.jsx');
+  const page = read('app/MainApp.jsx');
   assert.match(page, /\{id:'replacement',icon:PiggyBank\}/);
   assert.match(page, /const ReplacementFund=lazy\(\(\)=>import\('\.\/ReplacementFund'\)\);/);
   for (const type of REPLACEMENT_TYPE_KEYS) assert.ok(MESSAGE_KEYS.includes('replacement.type.' + type), type);

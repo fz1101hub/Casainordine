@@ -25,7 +25,7 @@ test('si chiude una volta per versione; senza localStorage non si rompe', () => 
 });
 
 test('ogni novità porta a una sezione che esiste, con i testi in 6 lingue', () => {
-  const page = read('app/page.jsx');
+  const page = read('app/MainApp.jsx');
   for (const item of NEWS_ITEMS) {
     assert.match(page, new RegExp(`id:'${item.tab}'|tab==='${item.tab}'`), item.tab);
     for (const lang of ['it', 'en', 'es', 'fr', 'de', 'pt']) for (const key of [item.title, `news.item.${item.id}`]) assert.ok(TRANSLATIONS[lang][key], `${lang} ${key}`);
