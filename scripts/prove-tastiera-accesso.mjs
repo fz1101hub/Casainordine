@@ -43,7 +43,8 @@ const focusInfo = page => page.evaluate(() => {
 
 const browser = await launch();
 try {
-  const ui = await openPage(browser);
+  // Giorno fisso del browser: i dati della prova hanno date di novembre e dicembre 2026 (audit, 1° dicembre 2026).
+  const ui = await openPage(browser, { fixedTime: '2026-12-01T09:00:00Z' });
   const { page } = ui;
   const tab = async (shift = false) => { await page.keyboard.press(shift ? 'Shift+Tab' : 'Tab'); return focusInfo(page); };
   const noRing = [], hiddenFocus = [], traps = [];

@@ -70,7 +70,8 @@ async function screen(browser, { label, width, height, device = {}, phone }) {
     for (const key of ['wide', 'small', 'tiny', 'fields', 'narrow']) for (const item of m[key]) problems[key].push(`${where}: ${item}`);
   };
   const report = (key, message) => check(problems[key].length === 0, `${label}: ${message}${problems[key].length ? ` — ${problems[key].length}: ${problems[key].slice(0, 6).join(' | ')}` : ''}`);
-  const ui = await openPage(browser, { viewport: { width, height }, device });
+  // Giorno fisso del browser: i dati della prova hanno date di novembre e dicembre 2026 (audit, 1° dicembre 2026).
+  const ui = await openPage(browser, { viewport: { width, height }, device, fixedTime: '2026-12-01T09:00:00Z' });
   const { page } = ui;
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
   await inspect(page, 'accesso');
