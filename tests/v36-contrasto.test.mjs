@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const css=readFileSync(new URL('../app/globals.css',import.meta.url),'utf8');
+// I colori sono variabili --t-… (tema scuro, 1° dicembre 2026): qui si misurano con il valore chiaro;
+// il tema scuro lo misura axe in scripts/check-accessibility.mjs.
+const raw=readFileSync(new URL('../app/globals.css',import.meta.url),'utf8');
+const lightTokens=Object.fromEntries([...raw.match(/:root\{(--border:[^}]*)\}/)[1].matchAll(/(--[\w-]+):([^;]+)/g)].map(m=>[m[1],m[2]]));
+const css=raw.replace(/var\((--t-[\w-]+)\)/g,(m,name)=>lightTokens[name]||m);
 const rgb=h=>{h=h.replace('#','');if(h.length===3)h=[...h].map(c=>c+c).join('');return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16));};
 const lum=h=>{const [r,g,b]=rgb(h).map(c=>{c/=255;return c<=0.03928?c/12.92:((c+0.055)/1.055)**2.4;});return 0.2126*r+0.7152*g+0.0722*b;};
 const ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+0.05)/(y+0.05);};
@@ -24,7 +28,8 @@ test('Contrasto: nessun grigio chiaro rimasto come colore del testo sugli sfondi
   const offenders=[];
   for(const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
     const sel=m[1],c=m[2].match(/(?<![-\w])color:(#[0-9a-fA-F]{3,6})\b/)?.[1];
-    if(!c||/auth-decoration|auth-intro|auth-quote|task-check|testdrive|::placeholder/.test(sel))continue;
+    // .toast button: la X sta sullo sfondo scuro del messaggio (prima «white» sfuggiva al controllo).
+    if(!c||/auth-decoration|auth-intro|auth-quote|task-check|testdrive|::placeholder|\.toast button/.test(sel))continue;
     // Se la regola ha un proprio sfondo (pulsanti colorati), il testo si misura su quello.
     const bg=m[2].match(/background(?:-color)?:(#[0-9a-fA-F]{3,6})\b/)?.[1]||(/btn-primary/.test(sel)?'#16776b':'#ffffff');
     const [r,g,b]=rgb(c);

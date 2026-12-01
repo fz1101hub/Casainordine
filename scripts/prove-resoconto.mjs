@@ -68,10 +68,13 @@ try {
   check(fake.state.requests.some(r => r.path === '/rest/v1/home_tax_items' && r.query.includes('tax_year=eq.2026') && r.query.includes(`home_id=eq.${HOME}`)), 'le voci del 730 si leggono per l\'anno e la casa scelti');
 
   // Accessibilità nei due temi.
-  check(!(await ui.axe()).length, `axe nel tema chiaro: ${(await ui.axe()).join(', ') || 'nessun problema'}`);
+  const axeLight = await ui.axe();
+  check(!axeLight.length, `axe nel tema chiaro: ${axeLight.join(', ') || 'nessun problema'}`);
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
-  check(!(await ui.axe()).length, `axe nel tema scuro: ${(await ui.axe()).join(', ') || 'nessun problema'}`);
+  await page.waitForTimeout(300);
+  const axeDark = await ui.axe();
+  check(!axeDark.length, `axe nel tema scuro: ${axeDark.join(', ') || 'nessun problema'}`);
   await page.emulateMedia({ media: 'print' });
   const printLight = await page.evaluate(() => { const c = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number); return (c[0] + c[1] + c[2]) / 3 > 200; });
   check(printLight, 'in stampa il resoconto è chiaro');

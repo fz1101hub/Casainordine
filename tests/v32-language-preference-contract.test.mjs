@@ -7,7 +7,7 @@ const provider=readFileSync(new URL('../app/LanguageProvider.jsx',import.meta.ur
 const layout=readFileSync(new URL('../app/layout.jsx',import.meta.url),'utf8');
 
 test('document language follows the selected language after hydration',()=>{
-  assert.match(layout,/<html lang="it">/);
+  assert.match(layout,/<html lang="it"[ >]/);
   assert.match(provider,/document\.documentElement\.lang\s*=\s*language/);
   assert.match(provider,/\[language\]/);
 });
