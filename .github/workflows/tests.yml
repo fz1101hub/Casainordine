@@ -50,9 +50,12 @@ jobs:
       - name: Lingue (nessun testo rimasto in italiano nella versione inglese)
         timeout-minutes: 6
         run: node scripts/check-languages.mjs http://localhost:3000
-      - name: Accessibilità (WCAG 2.1 A/AA, riflusso a 320 px, contrasto dei campi)
-        timeout-minutes: 6
+      - name: Accessibilità (WCAG 2.1 A/AA, riflusso a 320 px, contrasto dei campi; tema chiaro e scuro)
+        timeout-minutes: 10
         run: node scripts/check-accessibility.mjs http://localhost:3000
+      - name: Tema chiaro e scuro (scelta, dispositivo, stampa)
+        timeout-minutes: 3
+        run: node scripts/prove-tema.mjs http://localhost:3000
       - name: Sezioni della Fase 2 (creare, modificare ed eliminare nella demo)
         timeout-minutes: 6
         run: node scripts/prove-sezioni.mjs http://localhost:3000

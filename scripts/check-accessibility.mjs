@@ -5,6 +5,7 @@
 // - riflusso (1.4.10): a 320 px la pagina non scorre in orizzontale;
 // - contrasto dei componenti (1.4.11): bordo dei campi e interruttori almeno 3:1 sullo sfondo,
 //   che axe non controlla.
+// Tutto due volte: tema chiaro e tema scuro (il dispositivo chiede lo scuro, colorScheme: 'dark').
 // Uso: node scripts/check-accessibility.mjs [http://localhost:3000]
 import { chromium } from 'playwright';
 import { createRequire } from 'node:module';
@@ -51,9 +52,9 @@ async function openAllGroups(page) {
   for (let n = 0; n < 8 && await closed.count(); n++) await closed.first().click();
 }
 
-async function run(browser, device) {
-  const mobile = device === 'telefono';
-  const context = await browser.newContext({ locale: 'it-IT', viewport: mobile ? { width: 320, height: 720 } : { width: 1360, height: 900 } });
+async function run(browser, device, theme) {
+  const mobile = device.startsWith('telefono');
+  const context = await browser.newContext({ locale: 'it-IT', colorScheme: theme, viewport: mobile ? { width: 320, height: 720 } : { width: 1360, height: 900 } });
   await context.addInitScript(() => { try { localStorage.setItem('casainordine-language-v32', 'it'); } catch {} });
   const page = await context.newPage();
   await page.goto(BASE + '/', { waitUntil: 'networkidle' });
@@ -85,11 +86,13 @@ async function run(browser, device) {
 }
 
 const browser = await chromium.launch();
-try { for (const device of ['computer', 'telefono']) await run(browser, device); }
+try {
+  for (const [theme, name] of [['light', ''], ['dark', ' scuro']]) for (const device of ['computer', 'telefono']) await run(browser, device + name, theme);
+}
 finally { await browser.close(); }
 if (problems.length) {
   console.log('\nProblemi di accessibilità:');
   for (const p of problems) console.log(`- ${p.where}: ${p.id} [${p.impact || '-'}] ${p.help}\n    ${p.nodes.join('\n    ')}`);
   process.exit(1);
 }
-console.log('\nAccessibilità: nessuna violazione WCAG 2.1 A/AA, niente scorrimento orizzontale a 320 px, campi con bordo ben visibile.');
+console.log('\nAccessibilità (tema chiaro e scuro): nessuna violazione WCAG 2.1 A/AA, niente scorrimento orizzontale a 320 px, campi con bordo ben visibile.');
