@@ -80,6 +80,8 @@ export function LanguageProvider({children}){
    // INITIAL_SESSION carries the same session getSession() above already loaded, and a token
    // refresh keeps the same person: reading the preference again only cost a slow round trip.
    if(event==='INITIAL_SESSION'||event==='TOKEN_REFRESHED')return;
+   // SIGNED_IN arriva anche a ogni ritorno sulla scheda: stessa persona, niente da rileggere.
+   if(event==='SIGNED_IN'&&session?.user?.id&&session.user.id===currentAccount.current)return;
    // Defer Supabase calls outside the auth-state callback to avoid locking the Auth client.
    setTimeout(()=>{if(active)load(session?.user||null);},0);
   });

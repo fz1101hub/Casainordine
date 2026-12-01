@@ -296,7 +296,15 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
     if (state.rejectKeys.has(req.headers.apikey)) return send(401, { message: 'Invalid API key', hint: 'Double check your Supabase `anon` or `service_role` API key.' });
     const name = rest[1], rows = table(name);
     const filters = [...url.searchParams.entries()].filter(([k]) => !RESERVED.has(k));
-    const selected = () => rows.filter(r => filters.every(([col, expr]) => matches(r, col, expr)) && (!rls || !caller || visible(name, r, caller)));
+    // Filtri su una tabella collegata (bills.paid_at=is.null con bills!inner(...)): la riga resta solo
+    // se la riga collegata c'è e risponde al filtro, come in PostgREST.
+    const filterOn = (r, col, expr) => {
+      const [embed, column] = col.split('.');
+      if (!column || !EMBED[embed]) return matches(r, col, expr);
+      const target = table(embed).find(x => x.id === r[EMBED[embed]]);
+      return Boolean(target) && matches(target, column, expr);
+    };
+    const selected = () => rows.filter(r => filters.every(([col, expr]) => filterOn(r, col, expr)) && (!rls || !caller || visible(name, r, caller)));
     // Collegamenti incorporati: select=...,homes(id,name) aggiunge la casa a ogni riga.
     const embeds = [...String(url.searchParams.get('select') || '').matchAll(/(\w+)(?:!\w+)?\(/g)].map(m => m[1]).filter(e => EMBED[e]);
     const withEmbeds = list => embeds.length ? list.map(r => ({ ...r, ...Object.fromEntries(embeds.map(e => [e, table(e).find(x => x.id === r[EMBED[e]]) || null])) })) : list;

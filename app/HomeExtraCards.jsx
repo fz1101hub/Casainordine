@@ -2,7 +2,7 @@
 // Riquadri della Home per le sezioni nuove (scelta dell'utente del 26 novembre 2026, notte):
 // medicine di oggi (con «Presa»), visite, vaccini e bilanci da prenotare, animali, giardino e
 // documenti in scadenza. Si leggono solo i dati dei riquadri scelti, nello spazio attivo.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pill, Stethoscope, PawPrint, Sprout, IdCard, Check, CalendarRange, TrendingUp } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -32,8 +32,17 @@ export function useExtraCards({ ids, client, demo, user, homeId, canWrite, limit
   // L'ora passa: una dose «più tardi» diventa «da prendere» senza ricaricare.
   useEffect(() => { if (!wanted.includes('medicines')) return undefined; const timer = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(timer); }, [wanted.join('|')]);
 
+  // Risposte vecchie: dopo un cambio di spazio (la Home resta montata) una lettura lenta dello spazio di
+  // prima arrivava dopo e sovrascriveva le schede, con il nome della casa nuova in alto (audit, 1° dicembre
+  // 2026). Ogni lettura ha un numero; si tiene solo la risposta dell'ultima.
+  // Nello spazio nuovo le schede partono vuote (non con i dati di quello di prima).
+  const loadSeq = useRef(0), lastScope = useRef('');
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
+    const current = () => seq === loadSeq.current;
     if (!wanted.length || demo || !client || !user?.id) { setData(EMPTY); setLoading(false); return; }
+    const scopeKey = `${user.id}|${homeId || ''}`;
+    if (lastScope.current !== scopeKey) { lastScope.current = scopeKey; setData(EMPTY); }
     setLoading(true);
     const scope = q => (homeId ? q.eq('home_id', homeId) : q.eq('user_id', user.id).is('home_id', null));
     const has = id => wanted.includes(id);
@@ -47,6 +56,7 @@ export function useExtraCards({ ids, client, demo, user, homeId, canWrite, limit
       // Uscite del mese: tutti i piani (anche finiti da poco) per le rate di questo mese e del prossimo.
       has('spending') ? scope(client.from('payment_plans').select('id,title,ended_on')).limit(500) : null,
     ]);
+    if (!current()) return;
     const personIds = safe(people).map(p => p.id), petIds = safe(pets).map(p => p.id), plantIds = safe(plants).filter(p => !p.ended_on).map(p => p.id);
     const soon = addDays(todayRome(), 30);
     const planIds = safe(plans).map(p => p.id);
@@ -61,12 +71,14 @@ export function useExtraCards({ ids, client, demo, user, homeId, canWrite, limit
       planIds.length ? selectIn((part, count) => client.from('payment_installments').select('id,plan_id,label,due_on,amount_cents,paid_on', count ? { count: 'exact' } : undefined).in('plan_id', part).is('paid_on', null).lte('due_on', addDays(todayRome(), 30)).order('id'), planIds) : null,
       spendIds.length ? selectIn((part, count) => client.from('payment_installments').select('id,plan_id,label,due_on,amount_cents,paid_on,paid_cents', count ? { count: 'exact' } : undefined).in('plan_id', part).gte('due_on', range.first).lte('due_on', range.last).order('id'), spendIds) : null,
     ]);
+    if (!current()) return;
     const therapyList = safe(therapies).filter(t => !t.end_on || t.end_on >= todayRome());
     const stockIds = [...new Set(therapyList.map(t => t.stock_item_id).filter(Boolean))];
     const [doses, stock] = await Promise.all([
       therapyList.length ? selectIn((part, count) => client.from('health_doses').select('*', count ? { count: 'exact' } : undefined).in('therapy_id', part).gte('due_at', romeInstant(todayRome(), '00:00').toISOString()).order('id'), therapyList.map(t => t.id)) : null,
       stockIds.length ? client.from('home_stock_items').select('id,name,quantity').in('id', stockIds) : null,
     ]);
+    if (!current()) return;
     setData({ people: safe(people), therapies: therapyList, doses: safe(doses), stock: safe(stock), appointments: [...safe(appointments), ...safe(steps)],
       pets: safe(pets), petTasks: safe(petTasks), plants: safe(plants), gardenTasks: safe(gardenTasks), documents: safe(documents), plans: safe(plans), installments: safe(installments),
       spendPlans: safe(spendPlans), spendInstallments: safe(spendInstallments) });
@@ -96,6 +108,7 @@ export function useExtraCards({ ids, client, demo, user, homeId, canWrite, limit
     try {
       const stockItem = entry.dose.therapy.stock_item_id ? data.stock.find(s => s.id === entry.dose.therapy.stock_item_id) : null;
       const result = await saveDose(client, { dose: entry.dose, status: 'taken', row: entry.row, stockItem });
+      if (result.stale) { load(); return; }
       if (result.error) { onNotify(friendlyError(result.error, tr)); load(); return; }
       setData(d => ({ ...d, doses: [...d.doses.filter(x => x.id !== result.saved.id), result.saved],
         stock: result.delta ? d.stock.map(s => (s.id === stockItem.id ? { ...s, quantity: result.quantity } : s)) : d.stock }));
