@@ -71,7 +71,10 @@ try {
   await page.waitForTimeout(800);
   const eye = rows().find(r => r.source === 'bill'), plumber = rows().find(r => r.source === 'project_expense'), vet = rows().find(r => r.source === 'pet_log');
   check(eye?.source_id === 'bill-1' && eye?.category === 'medical' && eye?.amount_cents === 12000 && eye?.paid_on === '2026-03-12', 'visita dalle bollette, come spesa sanitaria');
-  check(plumber?.source_id === 'pexp-1' && plumber?.category === 'renovation' && plumber?.payment_method === 'tax_transfer', 'idraulico dai lavori, come ristrutturazione');
+  // Metodo di pagamento sconosciuto (audit 1° dicembre 2026): resta vuoto e si vede l'avviso del bonifico
+  // parlante; prima si metteva quello richiesto e l'avviso spariva.
+  check(plumber?.source_id === 'pexp-1' && plumber?.category === 'renovation' && plumber?.payment_method === null, 'idraulico dai lavori, come ristrutturazione, senza metodo di pagamento inventato');
+  check((await main.locator('.taxes-items li').filter({ hasText: 'Bagno nuovo · Idraulico' }).innerText()).includes(tr('taxes.warning.transfer').slice(0, 30)), 'idraulico: avviso «serve il bonifico parlante»');
   check(vet?.source_id === 'plog-1' && vet?.category === 'veterinary' && vet?.amount_cents === 6500, 'vaccino dal veterinario');
   check(await list.count() === 0, 'segnate: non sono più nell\'elenco');
 

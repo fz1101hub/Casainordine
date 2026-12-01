@@ -128,12 +128,12 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
         <form className="extra-form" onSubmit={save}>
           <Field label={tr('stock.name')}><input required minLength={2} maxLength={STOCK_LIMITS.name} value={form.name} placeholder={tr('stock.namePlaceholder')} onChange={e => set({ name: e.target.value })} /></Field>
           <div className="extra-row">
-            <Field label={tr('stock.quantity')}><DecimalInput decimals={3} required min="0" max={STOCK_LIMITS.maxQuantity} value={form.quantity} onChange={e => set({ quantity: e.target.value })} /></Field>
+            <Field label={tr('stock.quantity')}><DecimalInput decimals={2} required min="0" max={STOCK_LIMITS.maxQuantity} value={form.quantity} onChange={e => set({ quantity: e.target.value })} /></Field>
             <Field label={tr('stock.unit')}><select value={form.unit} onChange={e => set({ unit: e.target.value })}>{STOCK_UNITS.map(unit => <option key={unit} value={unit}>{tr('stock.unit.' + unit)}</option>)}</select></Field>
           </div>
           <div className="extra-row">
-            <Field label={tr('stock.threshold')}><DecimalInput decimals={3} required min="0" max={STOCK_LIMITS.maxQuantity} value={form.threshold} onChange={e => set({ threshold: e.target.value })} /></Field>
-            <Field label={tr('stock.usualBuy')}><DecimalInput decimals={3} required min="0.01" max={STOCK_LIMITS.maxQuantity} value={form.usual_buy} onChange={e => set({ usual_buy: e.target.value })} /></Field>
+            <Field label={tr('stock.threshold')}><DecimalInput decimals={2} required min="0" max={STOCK_LIMITS.maxQuantity} value={form.threshold} onChange={e => set({ threshold: e.target.value })} /></Field>
+            <Field label={tr('stock.usualBuy')}><DecimalInput decimals={2} required min="0.01" max={STOCK_LIMITS.maxQuantity} value={form.usual_buy} onChange={e => set({ usual_buy: e.target.value })} /></Field>
           </div>
           <Field label={tr('stock.location')}><input maxLength={STOCK_LIMITS.location} value={form.location} placeholder={tr('stock.locationPlaceholder')} onChange={e => set({ location: e.target.value })} /></Field>
           <div className="extra-buttons">

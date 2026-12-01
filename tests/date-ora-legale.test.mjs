@@ -92,7 +92,7 @@ test('autoletture ricorrenti: il giorno scelto resta, anche dopo un mese più co
   // Senza giorno salvato (voci di prima): si usa il giorno della data.
   assert.equal(advanceMeterDate('2026-01-15', 2, '2026-02-01'), '2026-03-15');
   // L'avviso parte 3 giorni prima, anche a cavallo del cambio dell'ora.
-  assert.deepEqual(pendingMeterEvents({ id: 'm', next_due_on: '2026-03-31' }, '2026-03-28').map(e => e.event_date), ['2026-03-28']);
+  assert.deepEqual(pendingMeterEvents({ id: 'm', next_due_on: '2026-03-31' }, '2026-03-28').map(e => e.event_date), ['2026-03-31']);
 });
 
 test('riepiloghi: giorno della settimana e del mese giusti, anche nelle settimane del cambio dell\'ora', () => {

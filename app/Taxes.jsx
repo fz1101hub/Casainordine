@@ -76,7 +76,7 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     const from = `${year}-01-01`, to = `${year}-12-31`;
     const safe = result => (result?.error ? [] : result?.data || []);
     const [bills, expenses, projects, pets, people, plans] = await Promise.all([
-      selectAll(count => scope(client.from('bills').select('id,title,supplier,amount,paid_at', count ? { count: 'exact' } : undefined)).gte('paid_at', from).lte('paid_at', `${to}T23:59:59Z`).order('id')),
+      selectAll(count => scope(client.from('bills').select('id,title,supplier,amount,paid_at', count ? { count: 'exact' } : undefined)).gte('paid_at', `${year - 1}-12-31T00:00:00Z`).lte('paid_at', `${year + 1}-01-01T23:59:59Z`).order('id')),
       homeId ? selectAll(count => client.from('home_expenses').select('id,title,amount,incurred_on', count ? { count: 'exact' } : undefined).eq('home_id', homeId).gte('incurred_on', from).lte('incurred_on', to).order('id')) : { data: [] },
       scope(client.from('home_projects').select('id,title')).limit(300),
       scope(client.from('home_pets').select('id,name')).limit(100),
@@ -152,7 +152,10 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   // Una spesa dell'elenco diventa una voce detraibile (una volta sola: il database lo controlla).
   async function addCandidate(candidate) {
     const category = picked[`${candidate.source}:${candidate.source_id}`] || candidate.category;
-    const payment = candidate.source === 'health_expense' ? candidate.payment_method : candidate.source === 'pet_log' || candidate.source === 'bill' ? 'traceable' : PAYMENT_NEEDED[category] || null;
+    // Metodo di pagamento: quello registrato (spese sanitarie) o quello ovvio (bolletta pagata dal conto);
+    // per le altre voci non si sa, e resta vuoto così l'avviso «serve un pagamento tracciabile/bonifico
+    // parlante» si vede. Prima si metteva quello richiesto dalla detrazione e l'avviso spariva.
+    const payment = candidate.source === 'health_expense' ? candidate.payment_method : candidate.source === 'bill' ? 'traceable' : null;
     const result = normalizeTaxItem({ ...candidate, category, tax_year: year, payment_method: payment });
     if (result.error) { onNotify(tr(result.error)); return; }
     setWorking(true);
