@@ -58,7 +58,7 @@ function TaskFields({ task, onChange, tr, notes = true, stock = [] }) {
     {stock.length > 0 && <div className="extra-row">
       <Field label={tr('pets.stockItem')}><select value={task.stock_item_id || ''} onChange={e => { const chosen = stock.find(s => s.id === e.target.value); set({ stock_item_id: e.target.value, ...(chosen && !String(task.product || '').trim() ? { product: chosen.name } : {}) }); }}>
         <option value="">{tr('pets.stockNone')}</option>{stock.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-      {item && <Field label={tr('pets.stockUse', { unit: tr('pets.unit.' + item.unit) })}><DecimalInput decimals={3} min="0.01" max={PET_LIMITS.maxFood} value={task.stock_use ?? ''} onChange={e => set({ stock_use: e.target.value })} /></Field>}
+      {item && <Field label={tr('pets.stockUse', { unit: tr('pets.unit.' + item.unit) })}><DecimalInput decimals={2} min="0.01" max={PET_LIMITS.maxFood} value={task.stock_use ?? ''} onChange={e => set({ stock_use: e.target.value })} /></Field>}
     </div>}
     <label className="extra-toggle"><input type="checkbox" checked={task.remind !== false} onChange={e => set({ remind: e.target.checked })} />{tr('pets.remind')}</label>
     {notes && <Field label={tr('pets.notes')}><textarea rows={2} maxLength={PET_LIMITS.notes} value={task.notes || ''} onChange={e => set({ notes: e.target.value })} /></Field>}
@@ -506,7 +506,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
           </div>
           {!demo && stock.length > 0 && <div className="extra-row">
             <Field label={tr('pets.foodItem')}><select value={form.food_stock_item_id} onChange={e => setPetField({ food_stock_item_id: e.target.value })}><option value="">{tr('pets.foodNone')}</option>{stock.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-            {foodItem && <Field label={tr('pets.foodDaily', { unit: tr('pets.unit.' + foodItem.unit) })}><DecimalInput decimals={3} min="0.01" max={PET_LIMITS.maxFood} value={form.food_daily} onChange={e => setPetField({ food_daily: e.target.value })} /></Field>}
+            {foodItem && <Field label={tr('pets.foodDaily', { unit: tr('pets.unit.' + foodItem.unit) })}><DecimalInput decimals={2} min="0.01" max={PET_LIMITS.maxFood} value={form.food_daily} onChange={e => setPetField({ food_daily: e.target.value })} /></Field>}
           </div>}
           {!demo && <small className="muted">{tr(stock.length ? 'pets.foodHelp' : 'pets.foodNoStock')}</small>}
           <Field label={tr('pets.notes')}><textarea rows={2} maxLength={PET_LIMITS.notes} value={form.notes} onChange={e => setPetField({ notes: e.target.value })} /></Field>

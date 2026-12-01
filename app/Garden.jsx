@@ -70,7 +70,7 @@ function TaskFields({ task, onChange, tr, locale, notes = true, stock = [], edib
     {v58 && stock.length > 0 && <div className="extra-row">
       <Field label={tr('garden.stockItem')}><select value={task.stock_item_id || ''} onChange={e => { const chosen = stock.find(s => s.id === e.target.value); set({ stock_item_id: e.target.value, ...(chosen && !String(task.product || '').trim() ? { product: chosen.name } : {}) }); }}>
         <option value="">{tr('garden.stockNone')}</option>{stock.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
-      {item && <Field label={tr('garden.stockUse', { unit: tr('garden.unit.' + item.unit) })}><DecimalInput decimals={3} min="0.01" max={GARDEN_LIMITS.maxStockUse} value={task.stock_use ?? ''} onChange={e => set({ stock_use: e.target.value })} /></Field>}
+      {item && <Field label={tr('garden.stockUse', { unit: tr('garden.unit.' + item.unit) })}><DecimalInput decimals={2} min="0.01" max={GARDEN_LIMITS.maxStockUse} value={task.stock_use ?? ''} onChange={e => set({ stock_use: e.target.value })} /></Field>}
     </div>}
     {v58 && stock.length > 0 && task.stock_item_id && <small className="muted">{tr('garden.stockHelp')}</small>}
     <label className="extra-toggle"><input type="checkbox" checked={task.remind !== false} onChange={e => set({ remind: e.target.checked })} />{tr('garden.remind')}</label>

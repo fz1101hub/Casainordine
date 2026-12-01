@@ -86,7 +86,7 @@ test('deliverAlerts: letture costanti con 3 o 300 avvisi', async () => {
   assert.equal(big.calls.write.user_alerts, 2, '600 avvisi (300 × 2 membri) scritti in 2 blocchi');
 });
 
-test('avvisi di contratti, manutenzioni e autoletture: si leggono solo le voci di oggi', async () => {
+test('avvisi di contratti, manutenzioni e autoletture: si leggono solo le voci del preavviso', async () => {
   const today = '2026-11-23';
   const db = { ...people(),
     home_contracts: [{ id: 'k1', user_id: 'carla', home_id: null, renewal_on: addDaysISO(today, 30), alert_days: 30, supplier: 'Enel', service: 'Luce' }, { id: 'k2', user_id: 'carla', home_id: null, renewal_on: addDaysISO(today, 400), alert_days: 30 }],
@@ -96,8 +96,8 @@ test('avvisi di contratti, manutenzioni e autoletture: si leggono solo le voci d
   const admin = fakeAdmin(db), c = counts();
   await processExtraAlerts(admin, today, c, { configuredPush: () => false });
   assert.match(admin.calls.filters.home_contracts[0], /gte:renewal_on lte:renewal_on/);
-  assert.match(admin.calls.filters.maintenance_assets[0], new RegExp(`or:next_service_on\\.eq\\.${addDaysISO(today, 3)},warranty_until\\.eq\\.${addDaysISO(today, 30)}`));
-  assert.match(admin.calls.filters.meter_reminders[0], new RegExp(`or:next_due_on\\.eq\\.${addDaysISO(today, 3)},next_due_on\\.lt\\.${today}`));
+  assert.deepEqual(admin.calls.filters.maintenance_assets, ['gte:next_service_on lte:next_service_on', 'gte:warranty_until lte:warranty_until']);
+  assert.equal(admin.calls.filters.meter_reminders[0], 'lte:next_due_on');
   assert.deepEqual(admin.db.user_alerts.map(r => `${r.user_id}:${r.kind}:${r.reference_id}`).sort(), ['anna:maintenance:a1', 'bruno:maintenance:a1', 'carla:contract:k1']);
   assert.equal(admin.db.meter_reminders[0].next_due_on, '2026-01-01'.replace('2026', '2027'), 'autolettura scaduta spostata in avanti');
   assert.deepEqual(c.errors, []);
@@ -161,4 +161,28 @@ test('cron delle caselle: documenti scaduti tolti in blocco', () => {
   assert.match(mail, /remove\(old\.map\(d=>d\.storage_path\)\.filter\(Boolean\)\)/);
   assert.match(mail, /\.in\('id',ids\)/);
   assert.doesNotMatch(mail, /for\(const d of old\|\|\[\]\)/);
+});
+
+// Audit 1° dicembre 2026: avvisi solo nel giorno esatto. Ora: voce inserita dentro il preavviso,
+// autolettura spostata avanti a fra 2 giorni e garanzia a 10 giorni avvisano; l'avviso già mandato
+// con la data vecchia (giorno dell'avviso) non si ripete; il giorno dopo nessun doppione.
+test('avvisi extra: finestra di preavviso, autolettura spostata, nessuna ripetizione', async () => {
+  const today = '2026-12-01';
+  const db = { ...people(),
+    home_contracts: [
+      { id: 'nuovo', user_id: 'carla', home_id: null, renewal_on: addDaysISO(today, 12), alert_days: 30, supplier: 'Enel', service: 'Luce' },
+      { id: 'vecchio', user_id: 'carla', home_id: null, renewal_on: addDaysISO(today, 20), alert_days: 30, supplier: 'Eni', service: 'Gas' }],
+    maintenance_assets: [{ id: 'g1', user_id: 'carla', home_id: null, name: 'Lavatrice', warranty_until: addDaysISO(today, 10), next_service_on: null }],
+    meter_reminders: [{ id: 'm1', user_id: 'carla', home_id: null, meter_name: 'Acqua', next_due_on: '2026-11-03', repeat_months: 1 }],
+  };
+  // Il contratto «vecchio» ha già avuto l'avviso il giorno esatto (20 − 30 = 10 giorni fa), con la data di allora.
+  db.user_alerts.push({ user_id: 'carla', kind: 'contract', reference_id: 'vecchio', event_date: addDaysISO(today, -10) });
+  const admin = fakeAdmin(db), c = counts();
+  await processExtraAlerts(admin, today, c, { configuredPush: () => false });
+  assert.deepEqual(c.errors, []);
+  assert.equal(admin.db.meter_reminders[0].next_due_on, '2026-12-03', 'spostata al mese dopo');
+  const got = () => admin.db.user_alerts.filter(r => r.title).map(r => `${r.kind}:${r.reference_id}:${r.event_date}`).sort();
+  assert.deepEqual(got(), ['contract:nuovo:2026-12-13', 'meter:m1:2026-12-03', 'warranty:g1:2026-12-11']);
+  await processExtraAlerts(admin, addDaysISO(today, 1), counts(), { configuredPush: () => false });
+  assert.equal(got().length, 3, 'il giorno dopo nessun avviso in più');
 });
