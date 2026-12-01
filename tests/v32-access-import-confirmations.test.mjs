@@ -9,7 +9,8 @@ test('nine import and access feedback strings exist in all six languages',()=>{
   const full='v32.flow.'+key;
   assert.equal(typeof TRANSLATIONS[code][full],'string',code+': '+key);
   assert.ok(translate(code,full).trim());
-  assert.ok(page.includes("tr('"+full+"'"),key);
+  // tr nel disegno, trNow (la stessa funzione, sempre nella lingua di adesso) nei caricamenti.
+  assert.ok(page.includes("tr('"+full+"'")||page.includes("trNow('"+full+"'"),key);
  }
 });
 test('dynamic error details and document kind are interpolated',()=>{

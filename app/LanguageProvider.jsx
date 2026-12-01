@@ -51,6 +51,7 @@ export function LanguageProvider({children}){
  const selectionEpoch=useRef(0);
  const currentAccount=useRef(null);
  useEffect(()=>{
+  const requests=authRequest;
   setLanguageState(deviceLanguage());
   const client=db();
   if(!client)return;
@@ -85,7 +86,7 @@ export function LanguageProvider({children}){
    // Defer Supabase calls outside the auth-state callback to avoid locking the Auth client.
    setTimeout(()=>{if(active)load(session?.user||null);},0);
   });
-  return()=>{active=false;authRequest.current++;subscription.unsubscribe();};
+  return()=>{active=false;requests.current++;subscription.unsubscribe();};
  },[]);
  const [,setLoaded]=useState(0);
  useEffect(()=>{
@@ -116,13 +117,19 @@ export function LanguageProvider({children}){
   }
  },[accountId]);
  const ready=Boolean(dictionaries[language]);
- const value=useMemo(()=>({
-  language,locale:localeFor(language),languages:LANGUAGES,
+ // I testi stanno nei dizionari fuori da React: «ready» rifà le funzioni quando arriva quello della
+ // lingua scelta, così chi le usa ridisegna con le parole giuste. Per il resto cambiano solo con la
+ // lingua (non, per esempio, con un errore di salvataggio): le sezioni che rileggono i dati quando
+ // cambia t non lo fanno senza motivo.
+ const formatters=useMemo(()=>({
   t:(key,params)=>translate(language,key,params),
   money:(amount,currency='EUR')=>formatMoney(amount,language,currency),
   date:(iso,options)=>formatDate(iso,language,options),
-  setLanguage,saveError
- }),[language,setLanguage,saveError,ready]);
+ // eslint-disable-next-line react-hooks/exhaustive-deps -- «ready»: vedi sopra.
+ }),[language,ready]);
+ const value=useMemo(()=>({
+  language,locale:localeFor(language),languages:LANGUAGES,...formatters,setLanguage,saveError
+ }),[language,formatters,setLanguage,saveError]);
  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 // Scarica i testi di una sezione (oggi solo v20) nella lingua scelta; restituisce true quando ci sono.

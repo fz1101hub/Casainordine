@@ -7,6 +7,7 @@ import { useLanguage, useSection } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { CLIMATES, HOME_TYPES, FEATURES, DEFAULT_PROFILE, normalizeProfile, seasonalPlan } from '../lib/seasonal.mjs';
+import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205']);
 const GROUPS = ['late', 'now', 'soon'];
@@ -15,6 +16,8 @@ const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(
 
 function SeasonalSection({ client, demo, user, homeId, canWrite, onNotify = () => {}, onAddTask = async () => false }) {
   const { t: tr, date } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
   const monthName = iso => date(iso, { month: 'long' });
   const [profile, setProfile] = useState(normalizeProfile(DEFAULT_PROFILE)), [saved, setSaved] = useState(null);
@@ -25,6 +28,7 @@ function SeasonalSection({ client, demo, user, homeId, canWrite, onNotify = () =
   const canSave = writable && !missing;
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo || !client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     const scope = query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user.id).is('home_id', null));
@@ -32,17 +36,18 @@ function SeasonalSection({ client, demo, user, homeId, canWrite, onNotify = () =
       scope(client.from('home_seasonal_settings').select('id,climate,home_type,features')).limit(1).maybeSingle(),
       scope(client.from('home_seasonal_done').select('id,item_id,period,done_on,user_id')).order('done_on', { ascending: false }).limit(400),
     ]);
+    if (!fresh()) return;
     setLoading(false);
     const error = settings.error || marks.error;
     if (error) {
-      if (MISSING_TABLE.has(error.code)) setMissing(true); else onNotify(friendlyError(error, tr));
+      if (MISSING_TABLE.has(error.code)) setMissing(true); else notifyNow(friendlyError(error, trNow));
       return;
     }
     setMissing(false);
     setSaved(settings.data || null);
     setProfile(normalizeProfile(settings.data || DEFAULT_PROFILE));
     setDone(marks.data || []);
-  }, [client, demo, homeId, user?.id]);
+  }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setDone([]); setSaved(null); setProfile(normalizeProfile(DEFAULT_PROFILE)); load(); }, [load]);
 
   const plan = useMemo(() => seasonalPlan(profile, done, today), [profile, done, today]);

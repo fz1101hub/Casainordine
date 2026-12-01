@@ -9,6 +9,7 @@ import { friendlyError } from '../lib/friendly-error.mjs';
 import { memberName, balanceRows } from '../lib/member-names.mjs';
 import { askConfirm, askText } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
+import { useStableCallback } from './use-stable';
 
 const cats=['Spesa alimentare','Casa','Trasporti','Condominio','Tasse','Assicurazioni','Salute','Svago','Altro'];
 const categoryTranslationKeys={
@@ -45,7 +46,8 @@ export default function HouseholdHub({client,demo,user,homes,homeId,role,onChang
   const [deadline,setDeadline]=useState({vehicle_id:'',label:'Bollo',due_date:todayRome(),amount:'0',repeat_months:0});
   const canWrite=role==='owner'||role==='editor';
   const active=homes.find(h=>h.home_id===homeId);
-  const inform = msg => onNotify(msg);
+  // Messaggi sempre con la pagina e la lingua di adesso (app/use-stable.js).
+  const inform = useStableCallback(msg => onNotify(msg)), trNow = useStableCallback(tr);
   const loadSeq=useRef(0);
   const load=useCallback(async()=>{
     const seq=++loadSeq.current;
@@ -71,10 +73,10 @@ export default function HouseholdHub({client,demo,user,homes,homeId,role,onChang
     // Cambiando casa in fretta può arrivare per ultima la risposta della casa precedente: si scarta.
     if(seq!==loadSeq.current)return;
     const err=[m,e,s,b,sh,v,d].find(x=>x.error);
-    if(err)inform(friendlyError(err.error,tr));
+    if(err)inform(friendlyError(err.error,trNow));
     const balanceCents=totals.error?null:Object.fromEntries((totals.data||[]).map(x=>[x.user_id,Number(x.balance_cents)]));
     setRows({members:m.data||[],former:formerResult.error?[]:formerResult.data||[],invites:i.data||[],expenses:e.data||[],shares:s.data||[],budgets:b.data||[],shopping:sh.data||[],vehicles:v.data||[],deadlines:d.data||[],balanceCents});
-  },[client,homeId,month]);
+  },[client,homeId,month,inform,trNow]);
   useEffect(()=>{load();},[load]);
   useEffect(()=>{const q=new URLSearchParams(window.location.search).get('invite')||sessionStorage.getItem('pending_house_invite');if(q&&/^[a-f0-9]{64}$/.test(q))setInviteCode(q);},[]);
   useEffect(()=>{if(rows.members.length){setExpense(old=>({...old,paid_by:rows.members.some(m=>m.user_id===old.paid_by)?old.paid_by:rows.members[0].user_id,share:old.share.length?old.share:rows.members.map(m=>m.user_id)}));}},[rows.members]);
@@ -96,8 +98,8 @@ export default function HouseholdHub({client,demo,user,homes,homeId,role,onChang
   async function saveShopping(event){event.preventDefault();if(!item.title.trim())return;const result=await action(client.from('home_shopping').insert({home_id:homeId,title:item.title.trim(),quantity:item.quantity||'1',created_by:user.id}).select('id').single(),tr('family.savedItem'));if(result!==null)setItem({title:'',quantity:'1'});}
   async function saveVehicle(event){event.preventDefault();const result=await action(client.from('home_vehicles').insert({home_id:homeId,name:vehicle.name.trim(),plate:vehicle.plate.trim()||null}).select('id').single(),tr('family.savedVehicle'));if(result!==null)setVehicle({name:'',plate:''});}
   async function saveDeadline(event){event.preventDefault();const cents=Math.round(Number(deadline.amount)*100);if(!Number.isSafeInteger(cents)||cents<0)return inform(tr('family.invalidAmount'));const result=await action(client.rpc('add_home_vehicle_deadline',{target_home:homeId,target_vehicle:deadline.vehicle_id,deadline_label:deadline.label,deadline_date:deadline.due_date,estimated_cents:cents,repeat_every_months:Number(deadline.repeat_months)}),tr('family.savedDeadline'));if(result)onHomesReload();}
-  const expensesForMonth=rows.expenses.filter(e=>e.incurred_on.startsWith(month));
-  const spentByCategory=useMemo(()=>sumSpentByCategory(expensesForMonth),[rows.expenses,month]);
+  const expensesForMonth=useMemo(()=>rows.expenses.filter(e=>e.incurred_on.startsWith(month)),[rows.expenses,month]);
+  const spentByCategory=useMemo(()=>sumSpentByCategory(expensesForMonth),[expensesForMonth]);
   const balances=useMemo(()=>balanceRows({members:rows.members,former:rows.former,balanceCents:rows.balanceCents,fallback:userId=>signedMemberBalance(rows.expenses,rows.shares,userId)}),[rows.members,rows.former,rows.expenses,rows.shares,rows.balanceCents]);
   const inviteSection=<section className="panel hub-panel"><h2><Users size={19}/> {tr('family.homes')}</h2><p>{tr('family.privacy')}</p>
     <div className="hub-home-choices"><button className={`btn ${!homeId?'btn-primary':'btn-soft'}`} aria-pressed={!homeId} onClick={()=>onChangeHome(null)}>{tr('family.personal')}</button>{homes.map(h=><button key={h.home_id} className={`btn ${homeId===h.home_id?'btn-primary':'btn-soft'}`} aria-pressed={homeId===h.home_id} onClick={()=>onChangeHome(h.home_id)}><House size={16}/>{h.homes?.name} · {roleName(h.role)}</button>)}</div>

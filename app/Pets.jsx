@@ -15,6 +15,7 @@ import { todayRome } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
 import { stockStatus, titleKey } from '../lib/stock.mjs';
 import DecimalInput from './DecimalInput';
+import { useLatestRequest, useStableCallback } from './use-stable';
 import {
   SPECIES, PET_TASK_KINDS, PET_LOG_KINDS, PET_LIMITS, PET_EVERY_CHOICES, PET_PRESET_KEYS, PET_PRESETS, normalizePet, normalizePetTask, normalizePetLog,
   petPresetTasks, missingPetPresetTasks, petAgenda, petTaskState, markPetDone, postponePet, petAge, weightSeries, weightChange, foodEstimates, vetCosts,
@@ -69,6 +70,8 @@ function TaskFields({ task, onChange, tr, notes = true, stock = [] }) {
 
 function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, locale, date } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [pets, setPets] = useState([]), [tasks, setTasks] = useState([]), [log, setLog] = useState([]), [stock, setStock] = useState([]), [shopping, setShopping] = useState([]);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
   const [form, setForm] = useState(blankPet()), [proposal, setProposal] = useState([]);
@@ -82,13 +85,15 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
   const money = cents => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format((Number(cents) || 0) / 100);
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo || !client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     const scope = query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user.id).is('home_id', null));
     const list = await selectAll(count => scope(client.from('home_pets').select('*', count ? { count: 'exact' } : undefined)).order('name').order('id'));
+    if (!fresh()) return;
     if (list.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else onNotify(friendlyError(list.error, tr));
+      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow));
       return;
     }
     const ids = (list.data || []).map(p => p.id);
@@ -98,14 +103,15 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
       selectIn((part, count) => client.from('home_pet_tasks').select('*', count ? { count: 'exact' } : undefined).in('pet_id', part).order('pet_id').order('id'), ids),
       selectIn((part, count) => client.from('home_pet_log').select('*', count ? { count: 'exact' } : undefined).in('pet_id', part).gte('done_on', historyStart(todayRome())).order('done_on', { ascending: false }).order('id'), ids),
     ]);
+    if (!fresh()) return;
     setLoading(false);
     setStock(items.error ? [] : items.data || []);
     setShopping(list2.error ? [] : (list2.data || []).map(r => r.title));
     const failed = plan.error || done.error;
-    if (failed) { onNotify(friendlyError(failed, tr)); return; }
+    if (failed) { notifyNow(friendlyError(failed, trNow)); return; }
     setMissing(false); setPets(list.data || []); setTasks(plan.data || []); setLog(done.data || []);
     setOlderFrom(ids.length ? historyStart(todayRome()) : null);
-  }, [client, demo, homeId, user?.id]);
+  }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setPets([]); setTasks([]); setLog([]); setStock([]); setShopping([]); setForm(blankPet()); setProposal([]); setTaskForm(null); setExtra(null); setLogForm(null); load(); }, [load]);
 
   const petsById = useMemo(() => new Map(pets.map(p => [p.id, p])), [pets]);

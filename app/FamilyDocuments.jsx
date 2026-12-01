@@ -11,6 +11,7 @@ import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
 import { selectAll } from '../lib/select-all.mjs';
 import { DOC_KINDS, DOC_NOTICE, NOTICE_CHOICES, DOC_LIMITS, normalizeDocument, documentAgenda, holderSuggestions, suggestedRenewal, schoolEnrollments } from '../lib/family-documents.mjs';
+import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const DEMO_KEY = 'casainordine-iddocs-demo';
@@ -20,6 +21,8 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 
 function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, date } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [docs, setDocs] = useState([]), [people, setPeople] = useState([]);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
   const [form, setForm] = useState(null), [renew, setRenew] = useState(null);
@@ -29,6 +32,7 @@ function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () 
   const scope = useCallback(query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user?.id).is('home_id', null)), [homeId, user?.id]);
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo) { try { setDocs(JSON.parse(localStorage.getItem(DEMO_KEY) || '[]')); } catch { setDocs([]); } setLoading(false); return; }
     if (!client || !user?.id) { setLoading(false); return; }
     setLoading(true);
@@ -36,10 +40,11 @@ function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () 
       selectAll(count => scope(client.from('family_documents').select('*', count ? { count: 'exact' } : undefined)).order('expires_on', { nullsFirst: false }).order('id')),
       scope(client.from('health_people').select('name,birth_on,relation')).limit(100),
     ]);
+    if (!fresh()) return;
     setLoading(false);
-    if (list.error) { if (MISSING_TABLE.has(list.error.code)) setMissing(true); else onNotify(friendlyError(list.error, tr)); return; }
+    if (list.error) { if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow)); return; }
     setMissing(false); setDocs(list.data || []); setPeople(names.error ? [] : names.data || []);
-  }, [client, demo, scope, user?.id]);
+  }, [client, demo, scope, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setDocs([]); setForm(null); setRenew(null); load(); }, [load]);
   // Prova senza account: i documenti restano in questo browser.
   const keepDemo = list => { if (demo) { try { localStorage.setItem(DEMO_KEY, JSON.stringify(list)); } catch { /* spazio pieno: restano solo in memoria */ } } return list; };

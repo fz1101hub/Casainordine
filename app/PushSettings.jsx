@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react';
 import {BellRing} from 'lucide-react';
 import {useLanguage} from './LanguageProvider';
 import {apiErrorText,friendlyError,shownError} from '../lib/friendly-error.mjs';
+import { useStableCallback } from './use-stable';
 function toBytes(base64){const padding='='.repeat((4-base64.length%4)%4);const s=atob((base64+padding).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(s,x=>x.charCodeAt(0));}
 export default function PushSettings({client,onNotify}){
  const {t}=useLanguage();
@@ -14,18 +15,19 @@ export default function PushSettings({client,onNotify}){
   if(!subscription)return false;
   const {subscriptions=[]}=await api('GET');
   return subscriptions.some(x=>x.endpoint===subscription.endpoint);
- }
+ } const ownedNow=useStableCallback(ownedSubscription);
+
  useEffect(()=>{
    let cancelled=false;
    setEnabled(false);
    setSupported('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&location.protocol==='https:');
    if('serviceWorker' in navigator){
-     navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(ownedSubscription)
+     navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(ownedNow)
        .then(value=>{if(!cancelled)setEnabled(value);})
        .catch(()=>{if(!cancelled)setEnabled(false);});
    }
    return ()=>{cancelled=true;};
- },[client]);
+ },[client,ownedNow]);
  async function api(method,body){const {data:{session}}=await client.auth.getSession();if(!session?.access_token)throw shownError(t('push.configError'));const r=await fetch('/api/push/subscribe',{method,headers:{'Authorization':`Bearer ${session?.access_token||''}`,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const p=await r.json().catch(()=>({}));if(!r.ok)throw shownError(apiErrorText(p,t,'push.configError'));return p;}
  async function toggle(){setBusy(true);try{
   // Prima di toccare una sottoscrizione del browser, verificare la sessione:

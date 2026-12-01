@@ -15,6 +15,7 @@ import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
 import {friendlyError} from '../lib/friendly-error.mjs';
 import {preparePhoto} from '../lib/image-prepare.js';
+import { useStableCallback } from './use-stable';
 const uuid=()=>crypto.randomUUID();
 const initial={assets:[],properties:[],events:[],docs:[],contracts:[],emergency:[],inventory:[],vacations:[],shares:[],decisions:[],votes:[],refunds:[]};
 function Item({children,actions}){return <div className="extra-item"><div>{children}</div><div className="extra-buttons">{actions}</div></div>}
@@ -34,7 +35,9 @@ export default function V21Hub({client,user,homeId,homeName='',canWrite,demo,bil
  const assetCategory=value=>tr('extra.maint.category.'+({Impianto:'plant',Elettrodomestico:'appliance',Sicurezza:'safety',Arredamento:'furniture',Altro:'other'}[value]||'other'));
  const propertyType=value=>tr('extra.propertyType.'+({principale:'main','seconda casa':'second',affitto:'rental',altro:'other'}[value]||'other'));
  const documentType=value=>tr('extra.documentType.'+({bolletta:'bill',contratto:'contract',ricevuta:'receipt',garanzia:'warranty',manuale:'manual',condominio:'condominium',altro:'other'}[value]||'other'));
- const briefingCopy=textGroup(tr,'briefing.');
+ // Testi della sezione: cambiano solo con la lingua; messaggi sempre con la pagina di adesso (app/use-stable.js).
+ const briefingCopy=useMemo(()=>textGroup(tr,'briefing.'),[tr]);
+ const notifyNow=useStableCallback(onNotify);
  const [rows,setRows]=useState(initial),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
  const [sos,setSos]=useState({title:briefingCopy.defaultSosTitle,location_hint:'',instructions:'',contact_label:'',contact_phone:''});
  // Update only the untouched suggested title when the user changes language.
@@ -64,7 +67,7 @@ export default function V21Hub({client,user,homeId,homeName='',canWrite,demo,bil
  const [scenario,setScenario]=useState({monthlyBaseline:'500',consumptionShare:'30',consumptionReduction:'15',otherDelta:'0',unexpectedCost:'0',months:'12'});
  const [propertyId,setPropertyId]=useState(''),[address,setAddress]=useState(false),[serials,setSerials]=useState(false);
  const [selectedAsset,setSelectedAsset]=useState(()=>typeof window!=='undefined'?new URLSearchParams(location.search).get('asset')||'':'');
- const scope=q=>homeId?q.eq('home_id',homeId):q.eq('user_id',user?.id).is('home_id',null);
+ const scope=useCallback(q=>homeId?q.eq('home_id',homeId):q.eq('user_id',user?.id).is('home_id',null),[homeId,user?.id]);
  const loadSeq=useRef(0);
  const load=useCallback(async()=>{
   const seq=++loadSeq.current;
@@ -86,8 +89,8 @@ export default function V21Hub({client,user,homeId,homeName='',canWrite,demo,bil
   if(seq!==loadSeq.current)return;
   setRows(newRows);setLoading(false);
   const errorKind=v21LoadErrorKind(errors);
-  if(errorKind)onNotify(briefingCopy[errorKind]);
- },[client,homeId,user?.id,language]);
+  if(errorKind)notifyNow(briefingCopy[errorKind]);
+ },[client,user?.id,scope,briefingCopy,notifyNow]);
  // Invalidate in-flight requests on unmount or before a new load effect.
  useEffect(()=>{load();return ()=>{loadSeq.current+=1;}},[load]);
  // Schede SOS cifrate con la frase della casa (migrate_v40_sos_cifrate.sql).
@@ -96,7 +99,7 @@ export default function V21Hub({client,user,homeId,homeName='',canWrite,demo,bil
  const sosProblem=problem=>tr(problem==='short'?'sos.phraseShort':'sos.phraseMismatch');
  // Con le schede bloccate il modulo non deve mostrare l'ultima scheda aperta: si svuota.
  const sosLocked=vault.isProtected&&!vault.isOpen;
- useEffect(()=>{if(sosLocked){setSos({title:briefingCopy.defaultSosTitle,location_hint:'',instructions:'',contact_label:'',contact_phone:''});setSosEditing(null);}},[sosLocked]);
+ useEffect(()=>{if(sosLocked){setSos({title:briefingCopy.defaultSosTitle,location_hint:'',instructions:'',contact_label:'',contact_phone:''});setSosEditing(null);}},[sosLocked,briefingCopy.defaultSosTitle]);
  const common={user_id:user?.id,home_id:homeId||null};
  async function act(operation,success){if(!client||demo)return onNotify(briefingCopy.enableDatabase);setBusy(true);try{const result=await operation();if(result?.error)throw result.error;onNotify(success);await load();return result?.data||true;}catch(e){onNotify(briefingCopy.operationFailed);return null;}finally{setBusy(false)}}
  const add=(table,item,msg)=>canWrite?act(()=>client.from(table).insert({...item,...common}),msg):onNotify(briefingCopy.readOnlyHome);
@@ -112,12 +115,12 @@ export default function V21Hub({client,user,homeId,homeName='',canWrite,demo,bil
     return targetHomeId?query.eq('home_id',targetHomeId):query.eq('user_id',accountId).is('home_id',null);
   },briefingCopy.itemDeleted);
  }
- const suspicious=useMemo(()=>detectBillingInconsistencies({bills,contracts:rows.contracts,refunds:rows.refunds,copy:briefingCopy}),[bills,rows.contracts,rows.refunds,language]);
+ const suspicious=useMemo(()=>detectBillingInconsistencies({bills,contracts:rows.contracts,refunds:rows.refunds,copy:briefingCopy}),[bills,rows.contracts,rows.refunds,briefingCopy]);
  const result=useMemo(()=>simulateScenario(scenario),[scenario]);
  const inventoryTotal=useMemo(()=>inventorySummary(rows.inventory),[rows.inventory]);
  const property=rows.properties.find(p=>p.id===propertyId)||rows.properties[0];
- const passport=useMemo(()=>safePropertyPassport({copy:briefingCopy,property,assets:rows.assets,contracts:rows.contracts,events:rows.events,documents:rows.docs,includeAddress:address,includeSerials:serials}),[property,rows.assets,rows.contracts,rows.events,rows.docs,address,serials]);
- const briefing=useMemo(()=>buildFiveMinuteBriefing({bills,tasks,assets:rows.assets,contracts:rows.contracts,decisions:rows.decisions,inventory:rows.inventory,today:todayRome(),copy:briefingCopy}),[bills,tasks,rows.assets,rows.contracts,rows.decisions,rows.inventory,language]);
+ const passport=useMemo(()=>safePropertyPassport({copy:briefingCopy,property,assets:rows.assets,contracts:rows.contracts,events:rows.events,documents:rows.docs,includeAddress:address,includeSerials:serials}),[property,rows.assets,rows.contracts,rows.events,rows.docs,address,serials,briefingCopy]);
+ const briefing=useMemo(()=>buildFiveMinuteBriefing({bills,tasks,assets:rows.assets,contracts:rows.contracts,decisions:rows.decisions,inventory:rows.inventory,today:todayRome(),copy:briefingCopy}),[bills,tasks,rows.assets,rows.contracts,rows.decisions,rows.inventory,briefingCopy]);
  const selection=rows.assets.find(a=>a.id===(selectedAsset||assetId));
  const checklistCopy=Object.fromEntries(VACATION_CHECKLIST.map((item,index)=>[item,[briefingCopy.checkDoors,briefingCopy.checkPayments,briefingCopy.checkContacts,briefingCopy.checkShutoffs,briefingCopy.checkMailPets,briefingCopy.checkReturn][index]]));
  const readonly=(!canWrite||demo||busy);

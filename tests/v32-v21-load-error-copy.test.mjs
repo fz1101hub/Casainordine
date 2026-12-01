@@ -7,8 +7,8 @@ const source=readFileSync(new URL('../app/V21Hub.jsx',import.meta.url),'utf8');
 
 test('V21 uses localized copy selected by error classifier',()=>{
   assert.match(source,/const errorKind=v21LoadErrorKind\(errors\)/);
-  assert.match(source,/if\(errorKind\)onNotify\(briefingCopy\[errorKind\]\)/);
-  assert.doesNotMatch(source,/onNotify\(errors\[0\]\.error\.message\)/);
+  assert.match(source,/if\(errorKind\)notifyNow\(briefingCopy\[errorKind\]\)/);
+  assert.doesNotMatch(source,/(onNotify|notifyNow)\(errors\[0\]\.error\.message\)/);
 });
 
 test('missing-table errors require migration only when every failure is 42P01',()=>{

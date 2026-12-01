@@ -26,7 +26,10 @@ export default [
       'react/jsx-uses-vars': 'error',
       'react/jsx-uses-react': 'off',
       'react-hooks/rules-of-hooks': 'error',
-      'react-hooks/exhaustive-deps': 'warn',
+      // Errore, non più avviso (1° dicembre 2026, dopo aver rivisto i 61 casi): una funzione o un valore
+      // usato in un effetto e lasciato fuori dalle dipendenze mostra dati o testi vecchi. Per le funzioni
+      // che non devono far ripartire l'effetto c'è useStableCallback (app/use-stable.js).
+      'react-hooks/exhaustive-deps': 'error',
       'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none', ignoreRestSiblings: true, varsIgnorePattern: '^_' }],
       'no-empty': ['error', { allowEmptyCatch: true }],
       // Voluto: le espressioni regolari tolgono caratteri di controllo, spazi speciali e caratteri invisibili

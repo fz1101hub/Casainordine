@@ -8,6 +8,7 @@ import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { TRADES, PROFESSIONAL_LIMITS, normalizeProfessional, telHref, mailHref, professionalStats } from '../lib/professionals.mjs';
+import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', '42703']);
 const OTHER = 'other';
@@ -18,6 +19,8 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 
 function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, money, date } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
   const [list, setList] = useState([]), [notes, setNotes] = useState({}), [events, setEvents] = useState([]), [assets, setAssets] = useState([]);
   const [drafts, setDrafts] = useState({}), [open, setOpen] = useState(null);
@@ -27,13 +30,15 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
   const tradeLabel = trade => (TRADES.includes(trade) ? tr('professional.trade.' + trade) : trade);
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo || !client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     const scope = query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user.id).is('home_id', null));
     const people = await scope(client.from('home_professionals').select('*')).order('name').limit(300);
+    if (!fresh()) return;
     if (people.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(people.error.code)) setMissing(true); else onNotify(friendlyError(people.error, tr));
+      if (MISSING_TABLE.has(people.error.code)) setMissing(true); else notifyNow(friendlyError(people.error, trNow));
       return;
     }
     const ids = (people.data || []).map(p => p.id);
@@ -42,11 +47,12 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
       ids.length ? scope(client.from('maintenance_events').select('id,asset_id,done_on,cost,description,professional_id')).not('professional_id', 'is', null).order('done_on', { ascending: false }).limit(600) : { data: [] },
       ids.length ? scope(client.from('maintenance_assets').select('id,name')).limit(600) : { data: [] },
     ]);
+    if (!fresh()) return;
     setLoading(false); setMissing(false);
     setList(people.data || []);
     setNotes(Object.fromEntries((own.data || []).map(n => [n.professional_id, n.note])));
     setEvents(done.data || []); setAssets(items.data || []);
-  }, [client, demo, homeId, user?.id]);
+  }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setList([]); setNotes({}); setEvents([]); setOpen(null); setForm(blank()); load(); }, [load]);
 
   async function save(event) {
