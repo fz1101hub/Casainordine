@@ -11,7 +11,7 @@ import { selectIn } from '../lib/select-all.mjs';
 import { dosesOnDate, doseState, romeInstant, addDays, upcomingAppointments, vaccinePlan, checkupPlan, hhmm } from '../lib/health.mjs';
 import { saveDose } from '../lib/health-doses.mjs';
 import { petAgenda } from '../lib/pets.mjs';
-import { gardenAgenda } from '../lib/garden.mjs';
+import { gardenAgenda } from '../lib/garden-dates.mjs';
 import { documentAgenda } from '../lib/family-documents.mjs';
 import { installmentAgenda } from '../lib/installments.mjs';
 import { spendingForecast, forecastRange, FORECAST_PARTS } from '../lib/spending-forecast.mjs';
