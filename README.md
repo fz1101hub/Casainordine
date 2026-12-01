@@ -51,6 +51,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 36. `migrate_v67_scadenze_fiscali.sql`: scadenze fiscali di famiglia (730, Redditi, IMU, ISEE) con avvisi.
 37. `migrate_v68_tributi_comune.sql`: tributi del Comune (TARI e altri) nelle Rate e scadenze.
 38. `migrate_v69_audit_sicurezza.sql`: correzioni dell'audit del 1° dicembre 2026: foto dei verbali d'affitto e firme, spazio per utente anche per le foto dei verbali, spese detraibili collegate solo dallo stesso spazio, schede SOS fuori dal registro, casa delle notifiche rinviate, elenco dei file dei documenti rimasti senza riga per la pulizia notturna.
+39. `migrate_v70_indice_push_rinviate.sql`: indice per la casa delle notifiche rinviate (la chiave esterna aggiunta dalla v69).
 
 Ogni script è in una sola transazione e si può rieseguire. Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 

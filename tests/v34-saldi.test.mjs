@@ -3,15 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const source=path=>readFileSync(new URL(`../${path}`,import.meta.url),'utf8');
 
-test('Saldi: calcolati nel database su tutte le spese, con le regole di accesso attive',()=>{
-  const sql=source('supabase/migrate_v34_saldi.sql');
-  assert.match(sql,/create or replace function public\.v33_home_balances\(home uuid\)/);
-  assert.match(sql,/security invoker set search_path=''/);
-  assert.match(sql,/public\.is_home_member\(home\)/);
-  assert.match(sql,/sum\(round\(e\.amount\*100\)\)::bigint/);
-  assert.match(sql,/revoke all on function public\.v33_home_balances\(uuid\) from public, anon;/);
-  assert.doesNotMatch(sql,/limit 250/i);
-});
+// Il calcolo nel database (tutte le spese, solo per i membri) è provato sul database vero:
+// supabase/tests/prove_solide_test.sql (1° dicembre 2026, al posto della ricerca nel testo SQL).
 test('Saldi: l’app usa la funzione e ripiega sul calcolo precedente se la migrazione manca',()=>{
   const hub=source('app/HouseholdHub.jsx');
   assert.match(hub,/client\.rpc\('v33_home_balances',\{home:homeId\}\)/);
