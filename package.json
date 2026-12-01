@@ -43,6 +43,7 @@
     "test:forecast": "node scripts/prove-previsione.mjs",
     "test:history": "node scripts/prove-storico.mjs",
     "measure:speed": "node scripts/misura-velocita.mjs",
+    "test:news": "node scripts/prove-novita.mjs",
     "test:taxcal": "node scripts/prove-scadenze-fiscali.mjs",
     "test:many-sections": "node scripts/prove-molti-dati-sezioni.mjs",
     "test:pets": "node scripts/prove-animali.mjs"
