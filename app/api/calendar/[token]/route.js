@@ -33,9 +33,10 @@ async function petEvents(admin,userId,homes,today){
  return petCalendarEvents(pets,tasks,today);
 }
 // Visite e vaccinazioni (migrate_v60): il titolo solo se chi ha il calendario vuole i dettagli
-// (user_alert_preferences.health_push_details), altrimenti il tipo. Senza la v60 nessun evento.
+// (user_alert_preferences.health_push_details) e solo per le persone che ha inserito lui (scelta
+// dell'utente del 1° dicembre 2026), altrimenti il tipo. Senza la v60 nessun evento.
 async function healthEvents(admin,userId,homes,today){
- const columns='id,name',people=[];
+ const columns='id,name,user_id',people=[];
  try{
   people.push(...await readAll(admin,'health_people',columns,q=>q.eq('user_id',userId).is('home_id',null).order('id')));
   if(homes.length)people.push(...await readIn(admin,'health_people',columns,'home_id',homes,q=>q.order('id')));
@@ -44,7 +45,7 @@ async function healthEvents(admin,userId,homes,today){
  const appointments=await readIn(admin,'health_appointments','id,person_id,kind,title,on_date,at_time,place,done_on','person_id',people.map(p=>p.id),q=>q.is('done_on',null).gte('on_date',addDaysISO(today,-7)).order('id'));
  const {data:pref}=await admin.from('user_alert_preferences').select('health_push_details').eq('user_id',userId).maybeSingle();
  const details=pref?.health_push_details===true;
- return healthCalendarEvents(people,appointments,today).map(e=>({...e,what:details?e.title:'',place:details?e.place:''}));
+ return healthCalendarEvents(people,appointments,today).map(({owner,...e})=>{const show=details&&owner===userId;return {...e,what:show?e.title:'',place:show?e.place:''};});
 }
 // Rate non pagate (migrate_v64) e documenti con la scadenza (migrate_v63): senza le tabelle nessun evento.
 async function deadlineEvents(admin,userId,homes,today){

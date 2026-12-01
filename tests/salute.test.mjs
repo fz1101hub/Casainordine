@@ -233,3 +233,28 @@ test('collegamenti: menu, pagina, notifiche, giro ogni 5 minuti, lavoro giornali
   assert.match(read('lib/daily-jobs.mjs'), /await processHealthStock\(admin,today,counts,/);
   assert.match(read('lib/extra-alerts.mjs'), /ignoreQuiet\?pushKindAllowed\(pref,row\.kind\):pushAllowed\(pref,row\.kind,now\)/);
 });
+
+// Scelta dell'utente del 1° dicembre 2026 (dopo l'audit): i dettagli solo per le persone che chi riceve
+// ha inserito. La mamma l'ha inserita Anna: Bruno, anche con i dettagli accesi, vede solo «è l'ora».
+test('dettagli della salute: solo per le persone inserite da chi riceve', async () => {
+  const { processHealthReminders, showHealthDetails } = await import('../lib/health-reminders.mjs');
+  const wants = new Set(['anna', 'bruno']);
+  assert.equal(showHealthDetails(wants, { user_id: 'anna' }, 'anna'), true);
+  assert.equal(showHealthDetails(wants, { user_id: 'anna' }, 'bruno'), false);
+  assert.equal(showHealthDetails(new Set(), { user_id: 'anna' }, 'anna'), false, 'senza la scelta, niente nomi');
+  const tables = {
+    health_people: [{ id: 'mamma', user_id: 'anna', home_id: 'h1', name: 'Mamma' }],
+    health_therapies: [{ id: 't1', person_id: 'mamma', name: 'Cardioaspirina', dose: '1 compressa', times: ['08:00:00'], every_days: 1, weekdays: null, start_on: '2026-11-01', end_on: null, remind: true }],
+    health_doses: [], health_appointments: [],
+    home_members: [{ home_id: 'h1', user_id: 'anna' }, { home_id: 'h1', user_id: 'bruno' }],
+    user_language_preferences: [],
+    user_alert_preferences: [{ user_id: 'anna', health_push_details: true }, { user_id: 'bruno', health_push_details: true }],
+    push_subscriptions: [], user_alerts: [],
+  };
+  const counts = { errors: [] };
+  await processHealthReminders(fakeAdmin(tables), new Date('2026-11-25T07:05:00Z'), counts, {});
+  assert.deepEqual(counts.errors, []);
+  const body = who => tables.user_alerts.find(a => a.user_id === who)?.body;
+  assert.equal(body('anna'), 'Sono le 08:00: Cardioaspirina (1 compressa).');
+  assert.equal(body('bruno'), 'Sono le 08:00: è l’ora della terapia.');
+});
