@@ -17,6 +17,8 @@ import { titleKey } from '../lib/stock.mjs';
 import DecimalInput from './DecimalInput';
 import HealthCards from './HealthCard';
 import ShowMore from './ShowMore';
+import OlderHistory from './OlderHistory';
+import { historyStart, mergeById } from '../lib/history-window.mjs';
 import HealthExpenses, { blankExpense } from './HealthExpenses';
 import { saveDose } from '../lib/health-doses.mjs';
 import {
@@ -45,6 +47,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   const [doneForm, setDoneForm] = useState(null);
   const [dosesShown, setDosesShown] = useState(40); // dosi di oggi mostrate (con tante terapie la pagina restava ferma)
   const [expenses, setExpenses] = useState([]), [taxLinks, setTaxLinks] = useState(() => new Map()), [expenseForm, setExpenseForm] = useState(null), [cardFor, setCardFor] = useState(null);
+  const [olderFrom, setOlderFrom] = useState(null);
   const today = todayRome(now);
   const writable = demo || canWrite;
   const day = iso => (iso ? date(iso, { weekday: 'short', day: 'numeric', month: 'short' }) : '—');
@@ -62,13 +65,15 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     const list = await selectAll(count => scope(client.from('health_people').select('*', count ? { count: 'exact' } : undefined)).order('name').order('id'));
     if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else onNotify(friendlyError(list.error, tr)); return; }
     const ids = (list.data || []).map(p => p.id);
+    // Storico dall'inizio dell'anno scorso; tappe dei piani e visite da fare sempre tutte (lib/history-window.mjs).
+    const from = historyStart(todayRome());
     const [plan, visits, items, list2, prefs, spent, links] = await Promise.all([
       selectIn((part, count) => client.from('health_therapies').select('*', count ? { count: 'exact' } : undefined).in('person_id', part).order('person_id').order('id'), ids),
-      selectIn((part, count) => client.from('health_appointments').select('*', count ? { count: 'exact' } : undefined).in('person_id', part).order('on_date').order('id'), ids),
+      selectIn((part, count) => client.from('health_appointments').select('*', count ? { count: 'exact' } : undefined).in('person_id', part).or(`schedule_key.not.is.null,done_on.is.null,on_date.gte.${from}`).order('on_date').order('id'), ids),
       scope(client.from('home_stock_items').select('id,name,unit,quantity,threshold,usual_buy')).order('name').limit(300),
       homeId ? client.from('home_shopping').select('title').eq('home_id', homeId).eq('checked', false).limit(300) : { data: [] },
       client.from('user_alert_preferences').select('user_id,health_push_details').eq('user_id', user.id).maybeSingle(),
-      selectIn((part, count) => client.from('health_expenses').select('*', count ? { count: 'exact' } : undefined).in('person_id', part).order('spent_on', { ascending: false }).order('id'), ids),
+      selectIn((part, count) => client.from('health_expenses').select('*', count ? { count: 'exact' } : undefined).in('person_id', part).gte('spent_on', from).order('spent_on', { ascending: false }).order('id'), ids),
       selectAll(count => scope(client.from('home_tax_items').select('id,source_id', count ? { count: 'exact' } : undefined)).eq('source', 'health_expense').order('id')),
     ]);
     const failed = plan.error || visits.error;
@@ -81,7 +86,22 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     setExpenses(spent.error ? [] : spent.data || []); setTaxLinks(new Map(links.error ? [] : (links.data || []).map(l => [l.source_id, l.id])));
     if (!prefs.error) { setPrefsRow(prefs.data || null); setDetails(prefs.data?.health_push_details === true); }
     setSelected(s => (s && (list.data || []).some(p => p.id === s) ? s : (list.data || [])[0]?.id || null));
+    setOlderFrom(ids.length ? from : null);
   }, [client, demo, scope, user?.id]);
+  // Visite fatte e spese prima dell'inizio dell'anno scorso, a richiesta.
+  async function loadOlder() {
+    const from = olderFrom, ids = people.map(p => p.id);
+    if (!from || !ids.length) return;
+    const [visits, spent] = await Promise.all([
+      selectIn((part, count) => client.from('health_appointments').select('*', count ? { count: 'exact' } : undefined).in('person_id', part).is('schedule_key', null).not('done_on', 'is', null).lt('on_date', from).order('on_date').order('id'), ids),
+      selectIn((part, count) => client.from('health_expenses').select('*', count ? { count: 'exact' } : undefined).in('person_id', part).lt('spent_on', from).order('spent_on', { ascending: false }).order('id'), ids),
+    ]);
+    if (visits.error || spent.error) { onNotify(friendlyError(visits.error || spent.error, tr)); return; }
+    setAppointments(list => mergeById(list, visits.data || [], (a, b) => a.on_date.localeCompare(b.on_date) || String(a.id).localeCompare(String(b.id))));
+    setExpenses(list => mergeById(list, spent.data || [], (a, b) => b.spent_on.localeCompare(a.spent_on) || String(a.id).localeCompare(String(b.id))));
+    setOlderFrom(null);
+    if (!(visits.data || []).length && !(spent.data || []).length) onNotify(tr('older.none'));
+  }
   useEffect(() => { setPeople([]); setTherapies([]); setAppointments([]); setDoses([]); setExpenses([]); setTaxLinks(new Map()); setPersonForm(null); setTherapyForm(null); setAppointmentForm(null); setExpenseForm(null); setCardFor(null); load(); }, [load]);
 
   const peopleById = useMemo(() => new Map(people.map(p => [p.id, p])), [people]);
@@ -518,6 +538,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
                     {!expenses.some(e => e.appointment_id === a.id) && <button className="btn btn-soft" aria-label={tr('health.expenseForAria', { title: a.title })} onClick={() => expenseFor(a)}><Receipt size={15} /> {tr('health.expenseFor')}</button>}
                     <button className="icon-button danger" aria-label={tr('health.deleteAppointmentAria', { title: a.title })} title={tr('health.delete')} onClick={() => deleteAppointment(a)}><Trash2 size={16} /></button></span>}</li>)}</ul>}
               </details>}
+              <OlderHistory from={olderFrom} onLoad={loadOlder} />
             </>;
           })()}
           {writable && !appointmentForm && <button className="btn btn-soft" onClick={() => { setAppointmentForm(blankAppointment(person.id, today)); setTherapyForm(null); setExpenseForm(null); }}><Plus size={15} /> {tr('health.addAppointment')}</button>}
@@ -546,7 +567,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
           </form>}
 
           {writable || expenses.some(e => e.person_id === person.id) ? <HealthExpenses client={client} demo={demo} user={user} homeId={homeId} person={person} appointments={appointments}
-            expenses={expenses} setExpenses={setExpenses} taxLinks={taxLinks} setTaxLinks={setTaxLinks} writable={writable} today={today}
+            expenses={expenses} setExpenses={setExpenses} taxLinks={taxLinks} setTaxLinks={setTaxLinks} writable={writable} today={today} olderFrom={olderFrom} onLoadOlder={loadOlder}
             form={expenseForm} setForm={f => { setExpenseForm(f); if (f) { setTherapyForm(null); setAppointmentForm(null); } }} onNotify={onNotify} /> : null}
 
           {young(person) && <div className="health-vaccines">
