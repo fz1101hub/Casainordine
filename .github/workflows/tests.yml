@@ -189,6 +189,9 @@ jobs:
       - name: Lingua dell'account (rete lenta, due persone sullo stesso dispositivo)
         timeout-minutes: 5
         run: node scripts/prove-lingua-account.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Resoconto dell'anno (totali, confronto, stampa)
+        timeout-minutes: 5
+        run: node scripts/prove-resoconto.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Previsione delle uscite
         timeout-minutes: 4
         run: node scripts/prove-previsione.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
