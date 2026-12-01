@@ -7,6 +7,9 @@
 // - Eliminare toglie solo quella voce, nello spazio scelto.
 // - Cambiando spazio mentre una lettura lenta è in corso, la risposta vecchia non compare.
 // - Chi può solo leggere la casa non vede i moduli per scrivere.
+// - Inventario e decisioni (V21, 1° dicembre 2026, seconda parte): eliminare chiede conferma (annullando
+//   non si tocca niente) e la richiesta porta lo spazio scelto; chiudere una votazione cambia solo
+//   quella della casa scelta. Prende il posto di tests/v32-v21-mutation-scope.test.mjs.
 // Uso: node scripts/prove-hub-spazi.mjs [http://localhost:3000]
 import { checker, startScenario, openPage, launch } from './accesso-comune.mjs';
 import { translate } from '../lib/i18n.mjs';
@@ -23,6 +26,12 @@ fake.seed('home_members', [
   { home_id: HOME, user_id: M, email: marta.email, role: 'viewer', joined_at: '2026-01-02T00:00:00Z' },
 ]);
 // Un obiettivo personale di Marta: non deve mai comparire ad Anna.
+const BIKE = '30000000-0000-4000-8000-0000000000b1', WASHER = '30000000-0000-4000-8000-0000000000b2', SOFA = '30000000-0000-4000-8000-0000000000d1';
+fake.seed('home_inventory_items', [
+  { id: BIKE, user_id: A, home_id: null, name: 'Bici personale', room: '', estimated_value: 400, created_at: '2026-11-01T00:00:00Z' },
+  { id: WASHER, user_id: A, home_id: HOME, name: 'Lavatrice', room: 'Bagno', estimated_value: 500, created_at: '2026-11-01T00:00:00Z' },
+]);
+fake.seed('home_decisions', [{ id: SOFA, user_id: A, home_id: HOME, title: 'Nuovo divano', description: '', status: 'open', proposed_budget: 800, closes_on: '2026-12-20', created_at: '2026-11-20T00:00:00Z' }]);
 fake.seed('home_savings_goals', [{ id: '30000000-0000-4000-8000-000000000099', user_id: M, home_id: null, label: 'Obiettivo segreto di Marta', target_amount: 500, current_amount: 0, deadline: '2027-06-01', created_at: '2026-11-01T00:00:00Z' }]);
 
 const browser = await launch();
@@ -115,6 +124,38 @@ try {
   await ui.go(tr('nav.inventory'));
   await page.waitForTimeout(800);
   check(!(await text()).includes('Televisore del salotto'), 'nello spazio personale il bene della casa non c\'è');
+
+  // 5b. Eliminare un bene: conferma; annullando non succede niente; la richiesta porta lo spazio.
+  const removeItem = name => main.locator('.extra-item', { hasText: name }).getByRole('button', { name: tr('briefing.confirmDeletePermanent') }).click();
+  const deletes = () => fake.state.requests.filter(r => r.method === 'DELETE' && r.path === '/rest/v1/home_inventory_items');
+  await removeItem('Bici personale');
+  await page.locator('dialog.app-dialog').waitFor({ timeout: 5000 });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(600);
+  check(!deletes().length && fake.rows('home_inventory_items').some(i => i.id === BIKE), 'annullando la conferma il bene resta');
+  await removeItem('Bici personale');
+  await ui.confirm();
+  await page.waitForTimeout(800);
+  const personalDelete = deletes().at(-1)?.query || '';
+  check(!fake.rows('home_inventory_items').some(i => i.id === BIKE) && personalDelete.includes(`user_id=eq.${A}`) && personalDelete.includes('home_id=is.null'), `spazio personale: eliminato solo il suo bene, con account e «senza casa» nella richiesta (${personalDelete})`);
+  await space(HOME);
+  await ui.go(tr('nav.inventory'));
+  await main.getByText('Lavatrice').first().waitFor({ timeout: 8000 });
+  await removeItem('Lavatrice');
+  await ui.confirm();
+  await page.waitForTimeout(800);
+  const homeDelete = deletes().at(-1)?.query || '';
+  check(!fake.rows('home_inventory_items').some(i => i.id === WASHER) && fake.rows('home_inventory_items').some(i => i.name === 'Televisore del salotto') && homeDelete.includes(`home_id=eq.${HOME}`),
+    `casa: eliminata solo la lavatrice, con la casa nella richiesta (${homeDelete})`);
+
+  // 5c. Chiudere una votazione cambia solo quella, nella casa scelta.
+  await ui.go(tr('nav.decisions'));
+  await main.getByText('Nuovo divano').first().waitFor({ timeout: 8000 });
+  await main.getByRole('button', { name: tr('briefing.closeVoting') }).first().click();
+  await page.waitForTimeout(900);
+  const close = fake.state.requests.filter(r => r.method === 'PATCH' && r.path === '/rest/v1/home_decisions').at(-1)?.query || '';
+  check(fake.rows('home_decisions').find(d => d.id === SOFA)?.status === 'closed' && close.includes(`id=eq.${SOFA}`) && close.includes(`home_id=eq.${HOME}`), `votazione chiusa solo nella casa scelta (${close})`);
+  await space('');
   check(!ui.errors.length, `nessun errore nella pagina${ui.errors.length ? ': ' + ui.errors.slice(0, 3).join(' | ') : ''}`);
   await ui.context.close();
 
