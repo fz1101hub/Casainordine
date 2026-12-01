@@ -880,3 +880,37 @@ label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--gr
 @media screen{:root[data-theme=dark] .btn-primary,:root[data-theme=dark] .testdrive-logo,:root[data-theme=dark] .testdrive-navigation button.active{color:#0b1f1b}}
 /* Campi senza uno sfondo proprio: nel tema scuro come le schede, non il grigio del browser. */
 @media screen{:where(:root[data-theme=dark]) :where(input,select,textarea){background-color:var(--surface)}}
+/* Resoconto dell'anno (1° dicembre 2026). Solo variabili: vale anche per il tema scuro. */
+.year-report h1{display:flex;align-items:center;gap:10px}
+.year-select{display:inline-flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--muted)}
+.year-select select{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;color:var(--ink);background:var(--surface)}
+.year-note{margin:0 0 14px}
+.year-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.year-stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.year-stat dt{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.year-stat dd{margin:0;font-size:22px;font-weight:800;color:var(--ink);overflow-wrap:anywhere}
+.year-stat small{display:block;margin-top:4px;color:var(--muted);font-size:12px;font-weight:400;line-height:1.5}
+.year-section{margin-bottom:16px}
+.year-table{width:100%;border-collapse:collapse;font-size:14px}
+.year-table th,.year-table td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.year-table thead th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.year-table td small{display:block;color:var(--muted);font-size:12px}
+.year-bar{display:block;height:6px;margin-top:6px;border-radius:3px;background:var(--soft);max-width:220px}
+.year-bar span{display:block;height:100%;border-radius:3px;background:var(--green)}
+.year-chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;list-style:none;padding:0;margin:8px 0 0;align-items:end}
+.year-chart li{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.year-chart-plot{height:140px;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}
+.year-chart-plot span{display:block;width:min(22px,70%);border-radius:4px 4px 0 0;background:var(--green-tint);box-shadow:inset 0 0 0 1px var(--green)}
+.year-chart li.top .year-chart-plot span{background:var(--green)}
+.year-chart-label{font-size:12px;color:var(--muted);white-space:nowrap}
+.year-narrow{display:none}
+.year-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.year-details{margin-top:12px}
+.year-details summary{cursor:pointer;font-weight:700;color:var(--green);min-height:44px;display:flex;align-items:center}
+.year-list{margin:0 0 12px;padding-left:18px;line-height:1.8}
+.year-warn{font-weight:700;color:var(--ink)}
+.year-print-head{display:none}
+@media(max-width:900px){.year-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.year-report .page-heading{flex-direction:column;align-items:stretch}.year-report .heading-actions{align-items:flex-end}}
+@media(max-width:520px){.year-stats{grid-template-columns:1fr}.year-chart{gap:2px}.year-wide{display:none}.year-narrow{display:inline}}
+@media print{.year-print-head{display:block}.year-report .page-heading p:not(.year-print-head),.year-report .informative{display:none}.year-details{display:none!important}.year-report .year-stat,.year-report .panel{break-inside:avoid;box-shadow:none}.year-report .table-scroll{overflow:visible}}

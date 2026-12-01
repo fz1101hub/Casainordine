@@ -5,7 +5,7 @@ import {
   Plus, Search, CheckCircle2, CalendarDays, LogOut, ArrowUpRight, TrendingDown,
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
-  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Landmark, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
+  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
   Sparkles, Moon,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
@@ -53,6 +53,7 @@ const Pets=lazy(()=>import('./Pets'));
 const FamilyDocuments=lazy(()=>import('./FamilyDocuments'));
 const Installments=lazy(()=>import('./Installments'));
 const Agenda=lazy(()=>import('./Agenda'));
+const YearReport=lazy(()=>import('./YearReport'));
 const Taxes=lazy(()=>import('./Taxes'));
 const Health=lazy(()=>import('./Health'));
 const Projects=lazy(()=>import('./Projects'));
@@ -69,6 +70,7 @@ const menu = [
   {id:'dashboard',icon:LayoutDashboard},
   {id:'agenda',icon:CalendarDays},
   {id:'overview',icon:BarChart3},
+  {id:'year',icon:ScrollText},
   {id:'control',icon:Gauge},
   {id:'bills',icon:ReceiptText},
   {id:'utilities',icon:PlugZap},
@@ -861,6 +863,7 @@ export default function Page() {
         {tab==='agenda'&&<Agenda client={client} demo={demo} user={user} homeId={activeHomeId} demoData={demo?{bills:data.bills,tasks:data.tasks}:null} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onOpen={changePage} onNotify={notify}/>}
         {tab==='installments'&&<Installments client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='taxes'&&<Taxes client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='year'&&<YearReport client={client} demo={demo} user={user} homeId={activeHomeId} bills={bills} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onOpen={changePage} onNotify={notify}/>}
         {tab==='health'&&<Health client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='seasonal'&&<Seasonal client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onAddTask={addTaskQuick}/>}
         {tab==='professionals'&&<Professionals client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
