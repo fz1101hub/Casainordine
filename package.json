@@ -60,6 +60,8 @@
     "test:high-bills": "node scripts/prove-bollette-care.mjs",
     "test:duplicates": "node scripts/prove-bollette-doppie.mjs",
     "test:unit-price": "node scripts/prove-prezzo-unitario.mjs",
+    "test:switch-space": "node scripts/prove-cambio-casa.mjs",
+    "test:former-members": "node scripts/prove-ex-membri.mjs",
     "test:taxcal": "node scripts/prove-scadenze-fiscali.mjs",
     "test:many-sections": "node scripts/prove-molti-dati-sezioni.mjs",
     "test:pets": "node scripts/prove-animali.mjs"

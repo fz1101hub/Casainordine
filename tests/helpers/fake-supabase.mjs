@@ -112,6 +112,8 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
     if (name === 'home_members') return memberOf(user, row.home_id);
     if (name === 'home_invites') return table('homes').some(h => h.id === row.home_id && h.owner_id === user.id) || row.email === user.email;
     if (name === 'profiles') return row.id === user.id;
+    // Quote delle spese: come nel database, visibili a chi vede la spesa (anche quelle degli ex membri).
+    if (name === 'home_expense_shares') { const expense = table('home_expenses').find(e => e.id === row.expense_id); return expense ? visible('home_expenses', expense, user) : row.user_id === user.id; }
     if (row.home_id) return memberOf(user, row.home_id);
     if ('user_id' in row) return row.user_id === user.id;
     return true;
