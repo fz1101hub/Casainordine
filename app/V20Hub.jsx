@@ -1,6 +1,6 @@
 'use client';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {AlertTriangle,Check,Download,History,House,MailWarning,Plus,ShieldAlert,Trash2,WifiOff,RefreshCw,Wallet,ScanLine,Car,FileText} from 'lucide-react';
+import {History,House,MailWarning,ShieldAlert,Trash2,WifiOff,RefreshCw,Wallet,ScanLine} from 'lucide-react';
 import {todayRome} from '../lib/dates.mjs';
 import {formatV20Date, formatTimestampForDevice} from '../lib/v20-timestamp.mjs';
 import {useLanguage,useSection} from './LanguageProvider';
@@ -17,7 +17,6 @@ import DecimalInput from './DecimalInput';
 const today=todayRome;
 function Field({label,children}){return <label className="extra-field">{label}{children}</label>}
 function Item({children,action}){return <div className="extra-item"><div>{children}</div>{action}</div>}
-const key=()=>crypto.randomUUID();
 // I testi della sezione arrivano quando la apri (lib/i18n-dicts/<lingua>.v20.json).
 export default function V20Section(props){
  const ready=useSection('v20');
@@ -44,7 +43,6 @@ function V20Hub({client,user,homeId,canWrite,demo,bills=[],utilities=[],tab,onNo
  const [riskPreview,setRiskPreview]=useState(null),[drafts,setDrafts]=useState([]),[offlineError,setOfflineError]=useState('');
  const scope=(q)=>homeId?q.eq('home_id',homeId):q.eq('user_id',user?.id).is('home_id',null);
  // Mutations must stay within the current home/account, independently of RLS.
- const scopedMutation=q=>homeId?q.eq('home_id',homeId):q.eq('user_id',user?.id).is('home_id',null);
  const loadSeq=useRef(0);
  const draftSeq=useRef(0);
  const activeAccount=useRef(user?.id);
@@ -87,7 +85,6 @@ function V20Hub({client,user,homeId,canWrite,demo,bills=[],utilities=[],tab,onNo
   }
   return ()=>{draftSeq.current++};
  },[tab,user?.id,language]);
- const common={user_id:user?.id,home_id:homeId||null};
  async function save(table,content,message,options={}){if(!client||!canWrite||!user?.id)return onNotify(ui.editPermissionRequired);
   const accountId=user.id,saveHomeId=homeId;
   const sameContext=()=>activeAccount.current===accountId&&activeHome.current===saveHomeId;

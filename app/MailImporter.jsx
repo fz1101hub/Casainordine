@@ -5,7 +5,7 @@ import { IMAP_PROVIDERS, providerLabel } from '../lib/mail-providers.mjs';
 import {useLanguage} from './LanguageProvider';
 import {apiErrorText,apiText,friendlyError,shownError} from '../lib/friendly-error.mjs';
 import {formatMailDate} from '../lib/mail-date.mjs';
-import { askConfirm, askText } from './ConfirmDialog';
+import { askConfirm } from './ConfirmDialog';
 
 // Le API rispondono con un codice; il testo arriva dal dizionario nella lingua dell'app.
 async function mailRequest(client,path,method='GET',payload,tr){

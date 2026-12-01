@@ -5,7 +5,7 @@ import {useLanguage} from './LanguageProvider';
 import {apiErrorText,friendlyError,shownError} from '../lib/friendly-error.mjs';
 function toBytes(base64){const padding='='.repeat((4-base64.length%4)%4);const s=atob((base64+padding).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(s,x=>x.charCodeAt(0));}
 export default function PushSettings({client,onNotify}){
- const {t,language}=useLanguage();
+ const {t}=useLanguage();
  const [enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[supported,setSupported]=useState(false);
  const key=process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
  // Attive solo se l'iscrizione di questo browser appartiene all'account corrente (su un

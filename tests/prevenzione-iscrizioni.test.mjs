@@ -9,7 +9,6 @@ import { schoolEnrollments, enrollmentNotices, suggestedRenewal, DOC_KINDS, DOC_
 import { enrollmentAlertCopy } from '../lib/document-alerts.mjs';
 import { calendarText } from '../lib/calendar.mjs';
 import { HOME_WIDGETS } from '../lib/home-preferences.mjs';
-import { translate } from '../lib/i18n.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const sql = read('supabase/migrate_v65_scadenze_prevenzione.sql');

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Lock, LockOpen, KeyRound } from 'lucide-react';
 import { deriveKey, makeVerifier, newSalt, openCard, phraseMatches, phraseProblem, scopeOf, sealCard } from '../lib/sos-vault.mjs';
-import { askConfirm, askText } from './ConfirmDialog';
+import { askConfirm } from './ConfirmDialog';
 
 const PROBLEM_KEYS = { short: 'sos.phraseShort', mismatch: 'sos.phraseMismatch' };
 const BLANK = { title: '', location_hint: '', instructions: '', contact_label: '', contact_phone: '' };
