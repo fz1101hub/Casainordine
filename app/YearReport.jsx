@@ -5,7 +5,7 @@
 // I calcoli sono in lib/year-report.mjs; le bollette arrivano dalla pagina, il resto si legge qui.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Printer, ScrollText } from 'lucide-react';
-import { useLanguage } from './LanguageProvider';
+import { useLanguage, withSection } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
 import { todayRome } from '../lib/dates.mjs';
@@ -18,7 +18,7 @@ const MISSING = new Set(['42P01', 'PGRST205', '42703', 'PGRST204']);
 const safe = result => (result?.error ? [] : result?.data || []);
 const EMPTY = Object.freeze({ expenses: [], installments: [], plans: [], healthExpenses: [], petLog: [], projectExpenses: [], taxItems: [], upcoming: [] });
 
-export default function YearReport({ client, demo, user, homeId, bills = [], utilities = [], spaceName = '', onNotify = () => {}, onOpen = () => {} }) {
+function YearReport({ client, demo, user, homeId, bills = [], utilities = [], spaceName = '', onNotify = () => {}, onOpen = () => {} }) {
   const { t: tr, money, date } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const today = todayRome();
@@ -183,3 +183,6 @@ export default function YearReport({ client, demo, user, homeId, bills = [], uti
     </>}
   </div>;
 }
+
+// Testi della sezione scaricati quando si apre (lib/i18n-core.mjs, SECTIONS).
+export default withSection('year', YearReport);

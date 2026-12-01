@@ -92,7 +92,7 @@ test('Il browser non scarica il dizionario intero: nessun componente lo importa'
 test('Dizionari per il browser: una lingua alla volta, sezione V20 a parte, niente testi del server', () => {
   const all = dictionaries();
   assert.deepEqual(Object.keys(all), LANGS);
-  assert.deepEqual(SECTIONS, ['v20', 'automation', 'professional', 'seasonal', 'stock', 'project', 'replacement', 'rental', 'control', 'garden', 'pets', 'taxes', 'health', 'iddocs', 'inst']);
+  assert.deepEqual(SECTIONS, ['v20', 'automation', 'professional', 'seasonal', 'stock', 'project', 'replacement', 'rental', 'control', 'garden', 'pets', 'taxes', 'health', 'iddocs', 'inst', 'agenda', 'year', 'config', 'sos']);
   for (const lang of LANGS) {
     const { app, v20, automation, offline, server } = all[lang];
     assert.ok(Object.keys(app).length > 1000);
@@ -110,6 +110,9 @@ test('Dizionari per il browser: una lingua alla volta, sezione V20 a parte, nien
   assert.match(provider, /import\(`\.\.\/lib\/i18n-dicts\/\$\{lang\}\.json`\)/);
   assert.match(provider, /import\(`\.\.\/lib\/i18n-dicts\/\$\{lang\}\.\$\{section\}\.json`\)/);
   assert.match(read('app/V20Hub.jsx'), /const ready=useSection\('v20'\)/);
+  // Sezioni con i testi a parte (1° dicembre 2026): si aprono solo quando sono arrivati.
+  for (const [file, section] of [['app/Agenda.jsx', 'agenda'], ['app/YearReport.jsx', 'year'], ['app/ConfigStatus.jsx', 'config'], ['app/V21Hub.jsx', 'sos']])
+    assert.match(read(file), new RegExp(`export default withSection\\('${section}'`), file);
   assert.match(read('.gitignore'), /^lib\/i18n-dicts\/$/m);
   assert.match(read('.gitignore'), /^public\/offline-copy\.js$/m);
   assert.match(read('public/sw.js'), /'\/offline-copy\.js'/);
