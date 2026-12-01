@@ -109,8 +109,13 @@ test('testi: dettagli della salute solo per chi li vuole', async () => {
   assert.match(anna[0].rows[0], /^Retta scuola · Retta di novembre: era il 16 nov 2026, 350,00\s€ \(in ritardo\)$/);
   assert.match(anna[0].rows[2], /^Colf · Contributi INPS: 1 dic 2026, importo da definire$/);
   assert.match(anna[1].rows[0], /^Carta d.identità di Luca: scaduto il 20 nov 2026$/);
-  assert.match(anna[2].rows[0], /^Nonna: Cardiologo, 2 dic 2026 09:30$/);
+  // Dettagli solo per le persone inserite da chi riceve (scelta dell'utente del 1° dicembre 2026): la nonna
+  // l'ha inserita Bruno, quindi Anna vede il tipo; Luca l'ha inserito Anna, quindi i nomi dei vaccini.
+  assert.match(anna[2].rows[0], /^Nonna: visita, 2 dic 2026 09:30$/);
+  assert.ok(!JSON.stringify(anna).includes('Cardiologo'));
   assert.match(anna[2].rows[1], /^Luca: da prenotare .*Esavalente/);
+  const own = await loadSummaryExtras(fakeAdmin({ ...db(), user_alert_preferences: [{ user_id: 'bruno', health_push_details: true }] }), { ids: ['bruno'], memberships, today: TODAY });
+  assert.match(summaryExtrasCopy({ language: 'it', extra: own.get('bruno') }).find(s => s.heading === 'Salute').rows[0], /^Nonna: Cardiologo, 2 dic 2026 09:30$/, 'chi l\'ha inserita vede il nome');
   const bruno = summaryExtrasCopy({ language: 'it', extra: extras.get('bruno') });
   const health = bruno.find(s => s.heading === 'Salute');
   assert.match(health.rows[0], /^Nonna: visita, 2 dic 2026 09:30$/, 'senza dettagli: il tipo, non il nome');

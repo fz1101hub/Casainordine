@@ -293,3 +293,22 @@ test('collegamento della casella: stato non valido, scaduto, riusato o di un alt
     assert.equal(fake.rows('mail_connections').length, connectionsBefore, 'nessuna casella collegata');
   } finally { globalThis.fetch = realFetch; }
 });
+
+// Calendario per link: con i dettagli della salute accesi, titolo e luogo delle visite solo per le persone
+// inserite da chi ha il calendario (scelta dell'utente del 1° dicembre 2026); per le altre il tipo.
+test('calendario per link: dettagli delle visite solo per le persone inserite da sé', async () => {
+  const token = 'z'.repeat(43);
+  fake.seed('calendar_feeds', [{ user_id: A, token_hash: hashToken(token) }]);
+  fake.seed('home_members', [{ home_id: HOME, user_id: A, role: 'editor' }]);
+  fake.seed('user_alert_preferences', [{ user_id: A, health_push_details: true }]);
+  fake.seed('health_people', [{ id: 'p-anna', user_id: A, home_id: null, name: 'Anna' }, { id: 'p-nonno', user_id: B, home_id: HOME, name: 'Nonno' }]);
+  fake.seed('health_appointments', [
+    { id: 'v-anna', person_id: 'p-anna', kind: 'visit', title: 'Dermatologo', on_date: soon(5), at_time: '10:00:00', place: 'Studio Bianchi', done_on: null },
+    { id: 'v-nonno', person_id: 'p-nonno', kind: 'visit', title: 'Oncologo', on_date: soon(6), at_time: '11:00:00', place: 'Ospedale', done_on: null },
+  ]);
+  const res = await call('calendar/[token]', 'GET', { params: { token } });
+  assert.equal(res.status, 200);
+  assert.match(res.text, /Dermatologo/, 'la visita della persona inserita da Anna: con il titolo');
+  assert.match(res.text, /SUMMARY:Nonno: /, 'quella del nonno c\'è');
+  assert.doesNotMatch(res.text, /Oncologo|Ospedale/, 'ma senza titolo né luogo: il nonno l\'ha inserito Bruno');
+});
