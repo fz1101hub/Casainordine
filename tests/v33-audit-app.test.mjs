@@ -4,28 +4,19 @@ import { readFileSync } from 'node:fs';
 const source=path=>readFileSync(new URL(`../${path}`,import.meta.url),'utf8');
 const page=source('app/MainApp.jsx'),v21=source('app/V21Hub.jsx'),v20=source('app/V20Hub.jsx'),push=source('app/PushSettings.jsx'),css=source('app/globals.css');
 
-test('Uscita: dopo SIGNED_OUT la pagina si ricarica e non resta nulla dell’account precedente',()=>{
-  assert.match(page,/if\(event==='SIGNED_OUT'\)\{window\.location\.replace\('\/'\);return;\}/);
-  assert.doesNotMatch(page,/onClick=\{\(\)=>client\.auth\.signOut\(\)\}/);
-  assert.equal((page.match(/onClick=\{signOut\}/g)||[]).length,2);
-});
-test('Uscita: solo questo dispositivo, anche senza rete, e niente più notifiche dell’account uscito',()=>{
+// Uscita (solo questo dispositivo, anche senza rete, nessuna sessione salvata) e collegamento QR (una
+// volta sola) si provano nel browser: scripts/prove-cambio-casa.mjs. Qui resta l'ordine delle notifiche,
+// che nel browser senza schermo non si può iscrivere.
+test('Uscita: prima si cancellano le notifiche dell’account (serve ancora il token), poi si esce',()=>{
   const fn=page.match(/async function signOut\(\)\{([\s\S]*?)\n  \}/)?.[1];
   assert.ok(fn,'signOut esiste');
-  assert.match(fn,/signOut\(\{scope:'local'\}\)/);
-  assert.match(fn,/localStorage\.removeItem/);
   assert.match(fn,/method:'DELETE'[\s\S]*\/api\/push\/subscribe|\/api\/push\/subscribe[\s\S]*method:'DELETE'/);
   assert.match(fn,/subscription\.unsubscribe\(\)/);
-  assert.ok(fn.indexOf('unsubscribe')<fn.indexOf("signOut({scope:'local'})"),'prima le notifiche, poi l’uscita (serve ancora il token)');
+  assert.ok(fn.indexOf('unsubscribe')<fn.indexOf("signOut({scope:'local'})"),'prima le notifiche, poi l’uscita');
 });
 test('Notifiche: risultano attive solo se l’iscrizione del browser è dell’account corrente',()=>{
   assert.match(push,/subscriptions\.some\(x=>x\.endpoint===subscription\.endpoint\)/);
   assert.match(push,/if\(existing&&enabled\)/);
-});
-test('QR: il salto alla scheda dell’oggetto avviene una sola volta',()=>{
-  assert.match(page,/const assetHandled=useRef\(false\)/);
-  assert.match(page,/if\(!client\|\|!user\?\.id\|\|assetHandled\.current\)return;/);
-  assert.match(page,/assetHandled\.current=true;/);
 });
 test('Voti: nessun upsert (servirebbe il permesso di modificare decision_id e user_id)',()=>{
   const fn=v21.match(/async function vote\(decisionId,choice\)\{([\s\S]*?)briefingCopy\.voteSaved\);\}/)?.[1];
