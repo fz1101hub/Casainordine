@@ -6,7 +6,7 @@ import {
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
   Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
-  Sparkles, Moon, TrendingUp,
+  Sparkles, Moon,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
 import { db } from '../lib/supabase-browser';
@@ -33,7 +33,6 @@ import DecimalInput from './DecimalInput';
 import { inertOutside } from './inert-outside';
 import ThemeSelector from './ThemeSelector';
 import HighBillTag,{highBillDetail} from './HighBillTag';
-import { highBills } from '../lib/bill-anomaly.mjs';
 import { useStableCallback } from './use-stable';
 
 // Le sezioni che non si vedono all'avvio si scaricano solo quando si aprono (secondo audit, A1):
@@ -777,8 +776,11 @@ export default function Page() {
   // bollette si rifiltrava ogni volta.
   const shown=useMemo(()=>demo?localizeMainDemo(data,tr):data,[demo,data,tr]);
   const bills=useMemo(()=>shown.bills||[],[shown.bills]), utilities=shown.utilities||[],tasks=shown.tasks||[],suppliers=shown.suppliers||[];
-  // Bollette più care del solito (lib/bill-anomaly.mjs): etichetta nell'elenco e nella Home, voce nella campanella.
-  const high=useMemo(()=>highBills(bills),[bills]);
+  // Bollette più care del solito (lib/bill-anomaly.mjs): etichetta nell'elenco e nella Home, voce nella
+  // campanella. Il calcolo si scarica dopo la prima pagina: il JavaScript della prima visita ha un limite
+  // (scripts/prove-telefono-lento.mjs).
+  const [high,setHigh]=useState(()=>new Map());
+  useEffect(()=>{let live=true;import('../lib/bill-anomaly.mjs').then(m=>{if(live)setHigh(m.highBills(bills));}).catch(()=>{});return()=>{live=false;};},[bills]);
   const open=bills.filter(b=>!b.paid_at), urgent=open.filter(b=>b.due_date<=soon);
   const highOpen=open.filter(b=>high.has(b.id)&&b.due_date>=addDaysISO(today,-30));
   const currentMonth=today.slice(0,7), monthBills=bills.filter(b=>b.due_date.startsWith(currentMonth));
@@ -858,7 +860,7 @@ export default function Page() {
     </aside>
     <main className="main">
       <header className="topbar"><button className="icon-button burger" onClick={()=>setMobile(true)} aria-label={tr('ui.openMenu')}><Menu size={23}/></button><div className="crumb"><span>{activeHomeId?homeMembership?.homes?.name||tr('v32.overview.sharedHome'):tr('v32.overview.personalSpace')}</span><ChevronRight size={15}/><b>{tr('nav.'+tab)}</b></div>
-        <div className="topbar-right"><UniversalSearch client={client} userId={user?.id} homeId={activeHomeId} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} demoData={demo?{bills:shown.bills,tasks:shown.tasks,utilities:shown.utilities}:null} localData={{bills:shown.bills,tasks:shown.tasks,utilities:shown.utilities}} onOpen={changePage}/><LanguageSelector id="topbar-language" className="topbar-language" label={false}/><select className="house-switch" aria-label={tr('ui.selectSpace')} value={activeHomeId||''} onChange={e=>switchHome(e.target.value||null)}><option value="">{tr('general.private')}</option>{homes.map(h=><option key={h.home_id} value={h.home_id}>{h.homes?.name||tr('general.house')}</option>)}</select><span className="today-label"><CalendarDays size={16}/> <TodayText iso={today}/></span><div className="bell-parent"><button className="icon-button bell-button" onClick={()=>setBellOpen(!bellOpen)} aria-label={tr('ui.reminders')}><Bell size={20}/>{(data.reminders.length>0||highOpen.length>0)&&<span className="notification-dot"/>}</button>{bellOpen&&<div className="bell-popover"><b>{tr('v32.notifications.reminderHeading')}</b>{shown.reminders.length?shown.reminders.slice(0,6).map(r=><div className="bell-entry" key={r.id}><p><Bell size={14}/> <span><strong>{tr('v32.notifications.reminderQuestion')}</strong><span>{r.bills?.title||tr('v32.notifications.billFallback')} · {tr('v32.notifications.dueOn')} <DateText iso={r.bills?.due_date||r.reminder_date}/></span></span></p>{r.bills&&!r.bills.paid_at&&<button className="text-link" onClick={()=>{const b=bills.find(x=>x.id===r.bills.id);if(b)pay(b);setBellOpen(false);}}>{tr('v32.notifications.markPaid')} <Check size={13}/></button>}</div>):<p>{tr('v32.notifications.noReminders')}</p>}{highOpen.length>0&&<><b className="bell-subhead">{tr('bill.high.heading')}</b>{highOpen.slice(0,4).map(b=><div className="bell-entry" key={'high-'+b.id}><p><TrendingUp size={14} aria-hidden="true"/> <span><strong>{b.title}</strong><span>{highBillDetail(high.get(b.id),tr,formatDay)} · {money(b.amount)}</span></span></p><button className="text-link" onClick={()=>{setBellOpen(false);changePage('bills');}}>{tr('bill.high.open')} <ChevronRight size={13}/></button></div>)}</>}</div>}</div><span className="top-avatar"><UserRound size={18}/></span></div>
+        <div className="topbar-right"><UniversalSearch client={client} userId={user?.id} homeId={activeHomeId} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} demoData={demo?{bills:shown.bills,tasks:shown.tasks,utilities:shown.utilities}:null} localData={{bills:shown.bills,tasks:shown.tasks,utilities:shown.utilities}} onOpen={changePage}/><LanguageSelector id="topbar-language" className="topbar-language" label={false}/><select className="house-switch" aria-label={tr('ui.selectSpace')} value={activeHomeId||''} onChange={e=>switchHome(e.target.value||null)}><option value="">{tr('general.private')}</option>{homes.map(h=><option key={h.home_id} value={h.home_id}>{h.homes?.name||tr('general.house')}</option>)}</select><span className="today-label"><CalendarDays size={16}/> <TodayText iso={today}/></span><div className="bell-parent"><button className="icon-button bell-button" onClick={()=>setBellOpen(!bellOpen)} aria-label={tr('ui.reminders')}><Bell size={20}/>{(data.reminders.length>0||highOpen.length>0)&&<span className="notification-dot"/>}</button>{bellOpen&&<div className="bell-popover"><b>{tr('v32.notifications.reminderHeading')}</b>{shown.reminders.length?shown.reminders.slice(0,6).map(r=><div className="bell-entry" key={r.id}><p><Bell size={14}/> <span><strong>{tr('v32.notifications.reminderQuestion')}</strong><span>{r.bills?.title||tr('v32.notifications.billFallback')} · {tr('v32.notifications.dueOn')} <DateText iso={r.bills?.due_date||r.reminder_date}/></span></span></p>{r.bills&&!r.bills.paid_at&&<button className="text-link" onClick={()=>{const b=bills.find(x=>x.id===r.bills.id);if(b)pay(b);setBellOpen(false);}}>{tr('v32.notifications.markPaid')} <Check size={13}/></button>}</div>):<p>{tr('v32.notifications.noReminders')}</p>}{highOpen.length>0&&<><b className="bell-subhead">{tr('bill.high.heading')}</b>{highOpen.slice(0,4).map(b=><div className="bell-entry" key={'high-'+b.id}><p><AlertCircle size={14} aria-hidden="true"/> <span><strong>{b.title}</strong><span>{highBillDetail(high.get(b.id),tr,formatDay)} · {money(b.amount)}</span></span></p><button className="text-link" onClick={()=>{setBellOpen(false);changePage('bills');}}>{tr('bill.high.open')} <ChevronRight size={13}/></button></div>)}</>}</div>}</div><span className="top-avatar"><UserRound size={18}/></span></div>
       </header>
       <div className="content" id="contenuto" tabIndex={-1}>
         {activeHomeId&&!canWrite&&<div className="informative"><ShieldCheck size={17}/><p>{tr('v32.shell.readOnly')}</p></div>}

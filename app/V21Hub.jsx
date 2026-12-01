@@ -5,7 +5,7 @@ import {Trash2,Download,Share2} from 'lucide-react';
 import {todayRome} from '../lib/dates.mjs';
 import {formatCount as formatLocalizedCount,textGroup} from '../lib/i18n-core.mjs';
 import {formatTimestampForDevice} from '../lib/v20-timestamp.mjs';
-import {useLanguage} from './LanguageProvider';
+import { useLanguage, withSection } from './LanguageProvider';
 import {v21LoadErrorKind} from '../lib/v21-load-errors.mjs';
 import {detectBillingInconsistencies,simulateScenario,VACATION_CHECKLIST,tallyVotes,inventorySummary,safePropertyPassport,buildFiveMinuteBriefing,assetQrUrl,v21ExportName} from '../lib/v21-core.mjs';
 import {clearSos,hasSos} from '../lib/sos-private.js';
@@ -27,7 +27,7 @@ function QrPreview({asset,copy,categoryLabel}){
  useEffect(()=>{let live=true;setImage('');if(!url)return;import('qrcode').then(m=>m.default.toDataURL(url,{errorCorrectionLevel:'M',width:220,margin:2})).then(data=>{if(live)setImage(data)}).catch(()=>{});return()=>{live=false}},[url]);
  return <div className="extra-passport qr-print"><b>{asset.name}</b><small>{asset.model||categoryLabel(asset.category)} · {asset.room||copy.roomNotSpecified}</small>{image?<img width="220" height="220" alt={`${copy.qrAltPrefix}${asset.name}`} src={image} style={{display:'block',maxWidth:'100%',imageRendering:'pixelated'}}/>:<p>{copy.qrModuleUnavailable}</p>}<p style={{overflowWrap:'anywhere'}}><small>{url||copy.qrHttpsRequired}</small></p><button className="btn btn-soft" type="button" onClick={()=>window.print()}>{copy.printQr}</button><p><small>{copy.qrAccessNotice}</small></p></div>;
 }
-export default function V21Hub({client,user,homeId,homeName='',canWrite,demo,bills=[],tasks=[],tab,onNotify=()=>{}}){
+function V21Hub({client,user,homeId,homeName='',canWrite,demo,bills=[],tasks=[],tab,onNotify=()=>{}}){
  const {money,date:formatDate,locale,language,t:tr}=useLanguage();
  // Ora italiana, più quella del dispositivo quando è diversa (per esempio all'estero).
  const stamp=(value,fallback)=>formatTimestampForDevice(value,locale,{fallback,italyLabel:tr('time.italy'),deviceLabel:tr('time.device')});
@@ -202,3 +202,6 @@ export default function V21Hub({client,user,homeId,homeName='',canWrite,demo,bil
   {tab==='briefing'&&<div className="extra-layout"><Card title={briefingCopy.topFiveActions}><p>{briefingCopy.briefingExplanation}</p>{briefing.length?<div className="extra-list">{briefing.map((b,i)=><Item key={b.id}><b>{formatCount(i+1)}. {b.label}</b><small>{b.detail}</small></Item>)}</div>:<p>{briefingCopy.noUrgentActions}</p>}</Card><Card title={briefingCopy.savedSummary}><p>{briefingCopy.summaryPrivacy}</p><DownloadJson name={v21ExportName(tr,'briefing',todayRome())} object={{created_on:todayRome(),items:briefing.map(({label,detail,section})=>({label,detail,section}))}} label={briefingCopy.exportSummary}/><p><small>{briefingCopy.reminderSettings}</small></p></Card></div>}
  </div>;
 }
+
+// Testi della sezione scaricati quando si apre (lib/i18n-core.mjs, SECTIONS).
+export default withSection('sos', V21Hub);
