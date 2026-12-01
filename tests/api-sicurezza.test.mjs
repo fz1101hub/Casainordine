@@ -275,6 +275,9 @@ test('collegamento della casella: stato non valido, scaduto, riusato o di un alt
       const res = await call('mail/callback', 'GET', { query, headers: cookie ? { cookie } : {} });
       assert.equal(res.status, 303);
       assert.match(res.headers.get('set-cookie') || '', /cio_mail_oauth=;.*Max-Age=0/, 'il cookie del collegamento si cancella sempre');
+      assert.match(res.headers.get('cache-control') || '', /no-store/, 'mai in cache');
+      // Solo codici di stato fissi nell'indirizzo (tradotti dall'app), mai testi o errori del provider.
+      assert.match(new URL(res.headers.get('location')).search, /^\?mail=[a-z_]+$/);
       return new URL(res.headers.get('location')).searchParams.get('mail');
     };
     assert.equal(await back('?state=corto&code=x'), 'invalid_state');
@@ -286,7 +289,7 @@ test('collegamento della casella: stato non valido, scaduto, riusato o di un alt
     assert.equal(await back(`?state=${state(3)}&code=x`, `cio_mail_oauth=${state(99)}`), 'other_browser', 'il browser ha avviato un altro collegamento');
     assert.equal(await back(`?state=${state(3)}&code=x`, `cio_mail_oauth=${state(3)}`), 'expired', 'lo stesso stato una seconda volta non vale');
     seed(4);
-    assert.equal(await back(`?state=${state(4)}&error=access_denied`, `cio_mail_oauth=${state(4)}`), 'denied');
+    assert.equal(await back(`?state=${state(4)}&error=access_denied&error_description=${encodeURIComponent('<b>Testo del provider</b>')}`, `cio_mail_oauth=${state(4)}`), 'denied');
     seed(5);
     assert.equal(await back(`?state=${state(5)}`, `cio_mail_oauth=${state(5)}`), 'failed', 'senza codice');
     assert.deepEqual(outside, [], 'nessuna richiesta a Google o Microsoft');

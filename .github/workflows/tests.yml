@@ -172,6 +172,9 @@ jobs:
       - name: Audit dell'interfaccia (campanella, doppi clic, finestre, tastiera)
         timeout-minutes: 5
         run: node scripts/prove-audit-interfaccia.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Sezioni con due spazi (risparmio e inventario)
+        timeout-minutes: 5
+        run: node scripts/prove-hub-spazi.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Previsione delle uscite
         timeout-minutes: 4
         run: node scripts/prove-previsione.mjs http://localhost:3000 || (tail -50 next.log; exit 1)

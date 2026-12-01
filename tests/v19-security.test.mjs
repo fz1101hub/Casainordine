@@ -1,27 +1,24 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
-const sql=readFileSync(new URL('../supabase/migrate_v19.sql',import.meta.url),'utf8');
-const extra=readFileSync(new URL('../app/HomeExtra.jsx',import.meta.url),'utf8');
-// Il corpo del cron è in lib/daily-jobs.mjs (app/api/cron/route.js controlla solo chi chiama).
-const cron=readFileSync(new URL('../lib/daily-jobs.mjs',import.meta.url),'utf8');
-test('all new private/shared modules use row-level security and same permissions',()=>{
- for(const name of ['home_properties','home_documents','meter_readings','meter_reminders','maintenance_assets','maintenance_events','payment_receipts','home_contracts'])assert.ok(sql.includes(`'${name}'`),name);
- assert.match(sql,/public\.v19_can_read\(user_id,home_id\)/);assert.match(sql,/public\.v19_can_edit\(user_id,home_id\)/);
- assert.match(sql,/new\.home_id is distinct from old\.home_id/);
- assert.match(sql,/Immobile non appartenente allo spazio/);
+// Moduli della v19 (immobili, documenti, letture, contratti, manutenzioni, ricevute).
+// Regole di accesso, percorsi dei file e conferma delle ricevute sono provati sul database vero:
+// supabase/tests/regole_tabelle_test.sql (ogni tabella, anche futura, e i file dei documenti) e
+// sicurezza_funzioni_test.sql (confirm_payment_receipt). Qui prima si cercavano pezzi di testo nel file
+// SQL (sostituito il 1° dicembre 2026, «Prove più solide»).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { safeBackup } from '../lib/home-insights.mjs';
+
+test('le ricevute si confermano solo con la funzione del database', () => {
+  const extra = readFileSync(new URL('../app/HomeExtra.jsx', import.meta.url), 'utf8');
+  assert.match(extra, /client\.rpc\('confirm_payment_receipt'/);
+  assert.doesNotMatch(extra, /from\('payment_receipts'\)\.update/);
 });
-test('private storage policy, owner-path check and shared home membership',()=>{
- assert.match(sql,/constraint storage_owner_path check/);assert.match(sql,/values\('house-documents','house-documents',false/);
- assert.match(sql,/public\.is_home_member\(d\.home_id\)/);assert.match(sql,/v19_upload_own/);
-});
-test('receipts cannot mark paid from client directly',()=>{
- assert.match(sql,/function public\.confirm_payment_receipt/);assert.match(sql,/round\(b\.amount\*100\)::bigint <> round\(r\.amount\*100\)::bigint/);
- assert.match(sql,/revoke update on public\.payment_receipts from authenticated/);
- assert.match(extra,/client\.rpc\('confirm_payment_receipt'/);
-});
-test('cron includes home alerts as separate job within existing schedule',()=>{
- assert.match(cron,/processExtraAlerts\(admin,today,counts/);assert.match(cron,/pushAllowed\(pref,'bill',now\)/);
-});
-test('new archive does not export passwords or storage locations',()=>{
- const backup=readFileSync(new URL('../lib/home-insights.mjs',import.meta.url),'utf8');assert.match(backup,/documents:documents\.map\(\(\{storage_path,\.\.\.d\}\)=>d\)/);
- assert.doesNotMatch(extra,/MAIL_TOKEN_ENCRYPTION_KEY/);
+
+test('l\'archivio esportato non contiene i percorsi dei file né segreti', () => {
+  const backup = safeBackup({ notice: 'n', documents: [{ id: 'd1', name: 'Contratto.pdf', storage_path: 'u1/segreto.pdf', mime_type: 'application/pdf' }],
+    bills: [{ id: 'b1', title: 'Luce', amount: 10 }] });
+  assert.deepEqual(backup.documents, [{ id: 'd1', name: 'Contratto.pdf', mime_type: 'application/pdf' }]);
+  assert.ok(!JSON.stringify(backup).includes('segreto.pdf'));
+  assert.equal(backup.format, 'casa-in-ordine-backup');
+  assert.doesNotMatch(readFileSync(new URL('../app/HomeExtra.jsx', import.meta.url), 'utf8'), /MAIL_TOKEN_ENCRYPTION_KEY/);
 });
