@@ -6,7 +6,7 @@ import {
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
   Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
-  Sparkles, Moon,
+  Sparkles, Moon, Files,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
 import { db } from '../lib/supabase-browser';
@@ -161,6 +161,21 @@ function Status({bill}) {
   if (bill.due_date < today) return <Tag tone="red">{t('bill.overdue')}</Tag>;
   if (bill.due_date <= addDaysISO(today,7)) return <Tag tone="amber">{t('bill.dueSoon')}</Tag>;
   return <Tag>{t('bill.toPay')}</Tag>;
+}
+// Una coppia di possibili doppioni (lib/bill-duplicates.mjs): le due bollette, il motivo e le scelte.
+function DuplicatePair({pair,canWrite,onDelete,onDismiss}) {
+  const {t,money,date}=useLanguage();
+  const label=b=>b.title||b.supplier||t('billCategory.'+b.category);
+  const day=iso=>date(iso,{day:'numeric',month:'short',year:'numeric'});
+  return <li className="duplicate-item"><div className="duplicate-pair">{[pair.first,pair.second].map(b=><div className="duplicate-bill" key={b.id}>
+      <div className="mini-bill-info"><b>{label(b)} {b.is_estimate&&<Tag tone="amber">{t('duplicates.estimateTag')}</Tag>}</b>
+        <small>{[b.supplier,day(b.due_date),money(b.amount),t('duplicates.source.'+(b.source||'manual'))].filter(Boolean).join(' · ')}</small>
+        {b.created_at&&<small>{t('duplicates.addedOn',{date:day(b.created_at)})}</small>}</div>
+      {canWrite&&<button type="button" className="btn btn-soft duplicate-delete" onClick={()=>onDelete(b)} aria-label={t('duplicates.deleteBill',{title:label(b),date:day(b.due_date),source:t('duplicates.source.'+(b.source||'manual'))})}><Trash2 size={15} aria-hidden="true"/> {t('duplicates.delete')}</button>}
+    </div>)}</div>
+    <div className="duplicate-foot"><p>{t(pair.kind==='estimate'?'duplicates.whyEstimate':'duplicates.whySame')}</p>
+      <button type="button" className="text-link" onClick={()=>onDismiss(pair)} aria-label={t('duplicates.notDuplicateLabel',{first:label(pair.first),second:label(pair.second)})}>{t('duplicates.notDuplicate')}</button></div>
+  </li>;
 }
 function DateText({iso}) { const {date}=useLanguage(); return <>{date(iso,{day:'numeric',month:'short',year:'numeric'})}</>; }
 // La data di oggi in alto: la pagina viene preparata al momento della pubblicazione, quindi la
@@ -433,6 +448,13 @@ export default function MainApp({initialRecovery=false}) {
       if(form.consumption_value!==''&&Number.isFinite(value)&&value>=0&&['kWh','Smc','m³'].includes(form.consumption_unit))Object.assign(item,{consumption_value:value,consumption_unit:form.consumption_unit});
     }
     if(item.source==='document' && data.bills.some(b=>b.source==='document'&&b.external_id===item.external_id)){notify(tr('v32.feedback.5'));setBusy(false);return;}
+    // Bollette doppie (lib/bill-duplicates.mjs): la stessa bolletta già registrata da un'altra strada
+    // (a mano, documento, email, CSV) si segnala prima di salvare; si può salvare lo stesso.
+    const twins=await import('../lib/bill-duplicates.mjs');
+    const twin=twins.findDuplicate(item,data.bills);
+    if(twin&&!(await askConfirm(tr('duplicates.confirmSave',{title:twin.title||twin.supplier,amount:money(twin.amount),date:longDate(twin.due_date)}),{confirmLabel:tr('duplicates.saveAnyway')}))){setBusy(false);return;}
+    // Stima ancora aperta della stessa utenza: dopo il salvataggio si propone di toglierla.
+    const estimate=twins.matchingEstimate(item,data.bills);
     let savedBillId=null;
     if(demo)localUpdate('bills',x=>[...x,{...item,id:uuid()}]);
     else {const {data:created,error}=await client.from('bills').insert({...item,user_id:user.id,home_id:activeHomeId}).select('id').single(); if(error){notify(error.code==='23505'?tr('v32.payment.duplicate'):friendlyError(error,tr));setBusy(false);return;}savedBillId=created.id;await reload();}
@@ -467,6 +489,17 @@ export default function MainApp({initialRecovery=false}) {
       try {const {data:{session}}=await client.auth.getSession();const response=await fetch('/api/mail/documents',{method:'PATCH',headers:{Authorization:`Bearer ${session?.access_token||''}`,'Content-Type':'application/json'},body:JSON.stringify({id:form.mail_doc_id,action:'imported',bill_id:savedBillId})});const outcome=await response.json().catch(()=>({}));if(!response.ok)throw shownError(apiErrorText(outcome,tr,'import.mailArchiveFailed'));const warning=apiText(outcome.warning,tr);if(warning)postSaveWarning=[postSaveWarning,warning].filter(Boolean).join(' · ');setMailRefresh(x=>x+1);}catch(error){postSaveWarning=tr('import.mailStillPending',{detail:friendlyError(error,tr)});}
     }
     setModal(null);setBusy(false);notify(postSaveWarning||tr('v32.payment.saved'));
+    if(estimate)await removeEstimate(estimate);
+  }
+  const longDate=iso=>formatDay(iso,{day:'numeric',month:'long',year:'numeric'});
+  // Togliere la stima di un'utenza quando è arrivata la bolletta vera (solo se è ancora una stima aperta).
+  async function removeEstimate(estimate){
+    if(!canWrite)return;
+    if(!(await askConfirm(tr('duplicates.estimateConfirm',{title:estimate.title||estimate.supplier,amount:money(estimate.amount),date:longDate(estimate.due_date)}),{confirmLabel:tr('duplicates.removeEstimate')})))return;
+    if(demo){localUpdate('bills',x=>x.filter(b=>b.id!==estimate.id));notify(tr('duplicates.estimateRemoved'));return;}
+    const {data:gone,error}=await client.from('bills').delete().eq('id',estimate.id).eq('is_estimate',true).is('paid_at',null).select('id');
+    if(error){notify(friendlyError(error,tr));return;}
+    await reload();notify(tr(gone?.length?'duplicates.estimateRemoved':'v32.flow.changedByOther'));
   }
   async function saveUtility(e) {
     e.preventDefault();if(!canWrite)return notify(tr('v32.feedback.3'));setBusy(true);
@@ -628,10 +661,16 @@ export default function MainApp({initialRecovery=false}) {
       const bills=parsed.bills.map(b=>{const category=categoryCode(b.category);return {...b,category,title:b.title||billTitle(tr,{category,supplier:b.supplier})};});
       // shownError: il motivo (righe non valide) si mostra; con un Error semplice compariva l'errore generico.
       if(!bills.length) throw shownError(errors.slice(0,3).join(' · ') || tr('csv.noValidRows'));
-      if(!(await askConfirm(tr('v32.import.csvConfirm',{count:bills.length,excluded:errors.length?tr('v32.import.csvExcluded',{count:errors.length}):''}))))return;
-      if(demo)localUpdate('bills',x=>[...x,...bills.map(b=>({...b,id:uuid()}))]);
-      else {const {error}=await client.from('bills').insert(bills.map(b=>({...b,user_id:user.id,home_id:activeHomeId})));if(error)throw error;await reload();}
-      notify(tr('v32.import.csvSaved',{count:bills.length,ignored:errors.length?tr('v32.import.csvIgnored',{count:errors.length}):''}));
+      // Bollette già registrate (o due volte nello stesso file): non si aggiungono. Prima lo stesso
+      // file caricato due volte raddoppiava tutto.
+      const {splitNew}=await import('../lib/bill-duplicates.mjs');
+      const {fresh,repeated}=splitNew(bills,data.bills);
+      if(!fresh.length) throw shownError(tr('duplicates.csvAllKnown',{count:repeated.length}));
+      const excluded=(errors.length?tr('v32.import.csvExcluded',{count:errors.length}):'')+(repeated.length?tr('duplicates.csvSkipped',{count:repeated.length}):'');
+      if(!(await askConfirm(tr('v32.import.csvConfirm',{count:fresh.length,excluded}))))return;
+      if(demo)localUpdate('bills',x=>[...x,...fresh.map(b=>({...b,id:uuid()}))]);
+      else {const {error}=await client.from('bills').insert(fresh.map(b=>({...b,user_id:user.id,home_id:activeHomeId})));if(error)throw error;await reload();}
+      notify(tr('v32.import.csvSaved',{count:fresh.length,ignored:(errors.length?tr('v32.import.csvIgnored',{count:errors.length}):'')+(repeated.length?tr('duplicates.csvSavedSkipped',{count:repeated.length}):'')}));
     } catch(e){notify(tr('v32.import.csvError',{detail:friendlyError(e,tr)}));}
     finally{event.target.value='';}
   }
@@ -756,6 +795,20 @@ export default function MainApp({initialRecovery=false}) {
   const [high,setHigh]=useState(()=>new Map());
   useEffect(()=>{let live=true;import('../lib/bill-anomaly.mjs').then(m=>{if(live)setHigh(m.highBills(bills));}).catch(()=>{});return()=>{live=false;};},[bills]);
   const open=bills.filter(b=>!b.paid_at), urgent=open.filter(b=>b.due_date<=soon);
+  // Possibili doppioni (lib/bill-duplicates.mjs): solo con «Bollette» aperta. «Non sono doppioni» si
+  // ricorda su questo dispositivo, per persona e spazio.
+  const [duplicates,setDuplicates]=useState([]),[dismissVersion,setDismissVersion]=useState(0);
+  useEffect(()=>{
+    if(!billsOpen)return;
+    let live=true;
+    import('../lib/bill-duplicates.mjs').then(m=>{if(live)setDuplicates(m.duplicatePairs(bills,{dismissed:m.readDismissed(localStorage,m.dismissedKey(user?.id,activeHomeId)),limit:200}));}).catch(()=>{});
+    return()=>{live=false;};
+  },[billsOpen,bills,user?.id,activeHomeId,dismissVersion]);
+  async function notDuplicates(pair){
+    const m=await import('../lib/bill-duplicates.mjs'),key=m.dismissedKey(user?.id,activeHomeId);
+    const set=m.readDismissed(localStorage,key);set.add(pair.key);m.saveDismissed(localStorage,key,set);
+    setDismissVersion(v=>v+1);notify(tr('duplicates.dismissed'));
+  }
   const highOpen=open.filter(b=>high.has(b.id)&&b.due_date>=addDaysISO(today,-30));
   const currentMonth=today.slice(0,7), monthBills=bills.filter(b=>b.due_date.startsWith(currentMonth));
   const spent=monthBills.filter(b=>b.paid_at).reduce((a,b)=>a+Number(b.amount),0);
@@ -875,6 +928,9 @@ export default function MainApp({initialRecovery=false}) {
           <div className="home-bottom"><div className="quick-panel"><div className="quick-icon"><PlugZap size={21}/></div><div><b>{tr('v32.batch.addRecurring')}</b><p>{tr('v32.batch.recurringHelp')}</p></div><button className="btn btn-soft" onClick={()=>openModal('utility')}>{tr('v32.overview.add')} <Plus size={16}/></button></div><div className="quick-panel"><div className="quick-icon lavender"><House size={21}/></div><div><b>{tr('v32.batch.tasksTitle')}</b><p>{tr('v32.batch.tasksHelp')}</p></div><button className="btn btn-soft" onClick={()=>changePage('tasks')}>{tr('v32.overview.open')} <ChevronRight size={16}/></button></div></div>
         </>}
         {tab==='bills'&&<><div className="page-heading"><div><div className="eyebrow">{tr('bills.eyebrow')}</div><h1>{tr('bills.heading')}</h1><p>{tr('bills.help')}</p></div><div className="heading-actions"><label className="btn btn-soft upload-label"><FileImage size={17}/> {tr('bills.upload')}<input type="file" accept=".pdf,application/pdf,.jpg,.jpeg,image/jpeg,.png,image/png,.webp,image/webp,.heic,.heif,image/heic,image/heif" onChange={documentImport} disabled={documentState.busy} hidden/></label><button className="btn btn-primary" onClick={()=>openModal('bill')}><Plus size={18}/> {tr('bills.add')}</button></div></div>
+          {duplicates.length>0&&<section className="panel duplicates-panel" aria-labelledby="duplicates-title"><div className="panel-header"><div><h2 id="duplicates-title"><Files size={17} aria-hidden="true"/> {tr('duplicates.title',{count:duplicates.length})}</h2><p>{tr('duplicates.help')}</p></div></div>
+            <ul className="duplicate-list">{duplicates.slice(0,10).map(pair=><DuplicatePair key={pair.key} pair={pair} canWrite={canWrite} onDelete={b=>deleteRow('bills',b.id)} onDismiss={notDuplicates}/>)}</ul>
+            {duplicates.length>10&&<p className="helper-text duplicate-more">{tr('duplicates.more',{count:duplicates.length-10})}</p>}</section>}
           <section className="panel padded"><div className="table-controls"><div className="searchbox"><Search size={18} aria-hidden="true"/><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder={tr('bills.search')} aria-label={tr('bills.search')}/></div><div className="filter-tabs">{[['all',tr('general.all')],['unpaid',tr('bills.filter.unpaid')],['soon',tr('bills.filter.soon')],['paid',tr('bills.filter.paid')]].map(([k,label])=><button key={k} onClick={()=>setBillFilter(k)} className={billFilter===k?'selected':''} aria-pressed={billFilter===k}>{label}</button>)}</div></div>
             {filteredBills.length?<div className="table-scroll"><table className="bills-table"><thead><tr><th>{tr('bills.column.bill')}</th><th>{tr('bills.column.due')}</th><th>{tr('bills.column.amount')}</th><th>{tr('bills.column.status')}</th><th>{tr('bills.column.actions')}</th></tr></thead><tbody>{visibleBills.map(b=><tr key={b.id}><td><div className="table-identity"><CategoryIcon value={b.category}/><div><b>{b.title}</b><small>{b.supplier||tr('billCategory.'+b.category)} {b.is_estimate?' · '+tr('bills.estimated'):''}</small></div></div></td><td><DateText iso={b.due_date}/></td><td className="amount-cell">{money(b.amount)}</td><td><Status bill={b}/>{high.has(b.id)&&<HighBillTag info={high.get(b.id)}/>}</td><td><div className="actions"><button className={`action-btn ${b.paid_at?'muted-action':'pay-action'}`} title={b.paid_at?tr('demo.bill.reopen'):tr('demo.bill.markPaid')} onClick={()=>pay(b)}>{b.paid_at?<RefreshCcw size={16}/>:<Check size={17}/>}</button>{billFiles.has(b.id)&&<button className="action-btn muted-action" title={tr('bill.downloadFile',{name:billFiles.get(b.id).name})} aria-label={tr('bill.downloadFile',{name:billFiles.get(b.id).name})} onClick={()=>downloadBillFile(b)}><Download size={16}/></button>}<button className="action-btn muted-action" title={tr('ui.delete')} onClick={()=>deleteRow('bills',b.id)}><Trash2 size={16}/></button></div></td></tr>)}</tbody></table>{filteredBills.length>visibleBills.length&&<div className="bills-more"><button type="button" className="btn btn-soft" onClick={()=>setBillRows(n=>n+BILL_PAGE)}>{tr('bills.showMore',{count:Math.min(BILL_PAGE,filteredBills.length-visibleBills.length)})}</button><small className="muted">{tr('bills.shownOf',{shown:visibleBills.length,total:filteredBills.length})}</small></div>}</div>:<Empty icon={Filter} title={tr('bills.empty.title')} body={tr('bills.empty.help')} action={()=>openModal('bill')} button={tr('form.addBill')}/>}</section>
         </>}
