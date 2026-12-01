@@ -15,7 +15,7 @@ create temp table results(test text, ok boolean);
 grant all on results to authenticated;
 create or replace function pg_temp.refused(label text, stmt text) returns void language plpgsql as $$
 begin execute stmt; insert into results values (label, false);
-exception when others then insert into results values (label, true); end $$;
+exception when others then insert into results values (label || case when sqlstate like '42%' and sqlstate <> '42501' then ' — errore della prova, non un rifiuto: ' || sqlstate || ' ' || sqlerrm else '' end, sqlstate = '42501' or sqlstate not like '42%'); end $$;
 create or replace function pg_temp.works(label text, stmt text) returns void language plpgsql as $$
 begin execute stmt; insert into results values (label, true);
 exception when others then insert into results values (label || ' — ' || sqlerrm, false); end $$;
@@ -40,8 +40,8 @@ select pg_temp.works('antirabbica ogni 3 anni con la scorta della casa', $$inser
  ('61000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','vaccine','Antirabbica',1095,'2027-03-01','40000000-0000-0000-0000-000000000001',1)$$);
 select pg_temp.refused('ripetizione oltre 3 anni rifiutata', $$update public.home_pet_tasks set every_days=1096 where id='61000000-0000-0000-0000-000000000001'$$);
 select pg_temp.refused('scorta personale nel piano di un animale della casa rifiutata', $$update public.home_pet_tasks set stock_item_id='40000000-0000-0000-0000-000000000002' where id='61000000-0000-0000-0000-000000000001'$$);
-select pg_temp.works('visita con spesa, peso e fattura della casa', $$insert into public.home_pet_log(pet_id,task_id,done_on,kind,title,weight_kg,cost_cents,document_id) values
- ('60000000-0000-0000-0000-000000000001','61000000-0000-0000-0000-000000000001','2026-03-01','vaccine','Antirabbica',18.2,6500,'30000000-0000-0000-0000-000000000001')$$);
+select pg_temp.works('visita con spesa, peso e fattura della casa', $$insert into public.home_pet_log(id,pet_id,task_id,done_on,kind,title,weight_kg,cost_cents,document_id) values
+ ('62000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','61000000-0000-0000-0000-000000000001','2026-03-01','vaccine','Antirabbica',18.2,6500,'30000000-0000-0000-0000-000000000001')$$);
 select pg_temp.works('nota di diario dell''animale', $$insert into public.home_pet_log(pet_id,done_on,kind,title) values ('60000000-0000-0000-0000-000000000001','2026-03-02','note','Mangia meno')$$);
 select pg_temp.refused('fattura personale su un animale della casa rifiutata', $$insert into public.home_pet_log(pet_id,done_on,kind,title,document_id) values
  ('60000000-0000-0000-0000-000000000001','2026-03-01','vet_visit','Visita','30000000-0000-0000-0000-000000000002')$$);
