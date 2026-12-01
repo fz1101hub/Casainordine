@@ -207,6 +207,9 @@ jobs:
       - name: Bollette doppie (elenco, salvataggio, stime, CSV)
         timeout-minutes: 5
         run: node scripts/prove-bollette-doppie.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Quanto paghi al kWh e al Smc (consumi e contratti)
+        timeout-minutes: 4
+        run: node scripts/prove-prezzo-unitario.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Scadenze fiscali di famiglia
         timeout-minutes: 4
         run: node scripts/prove-scadenze-fiscali.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
