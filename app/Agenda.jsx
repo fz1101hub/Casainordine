@@ -4,7 +4,7 @@
 // la sua sezione. I calcoli sono in lib/agenda.mjs.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Printer } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, withSection } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
@@ -15,7 +15,7 @@ const MISSING = new Set(['42P01', 'PGRST205', '42703']);
 const EMPTY = {};
 const KINDS_KEY = 'casainordine-agenda-kinds';
 
-export default function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', onOpen = () => {}, onNotify = () => {} }) {
+function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', onOpen = () => {}, onNotify = () => {} }) {
   const { t: tr, date, locale } = useLanguage();
   // Nomi delle scadenze fiscali e dei tipi di documento: dizionari delle loro sezioni.
   const taxTexts = useSection('taxes'), docTexts = useSection('iddocs');
@@ -172,3 +172,6 @@ export default function Agenda({ client, demo, user, homeId, demoData = null, sp
     {printing && <WeeklySheet sheet={printing} spaceName={spaceName} titleOf={titleOf} detailOf={detailOf} />}
   </div>;
 }
+
+// Testi della sezione scaricati quando si apre (lib/i18n-core.mjs, SECTIONS).
+export default withSection('agenda', Agenda);

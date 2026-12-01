@@ -149,6 +149,18 @@ export function useSection(section){
  },[id,language,section]);
  return !section||Boolean(sections[id]);
 }
+// Una sezione che si apre a parte con i suoi testi (lib/i18n-dicts/<lingua>.<sezione>.json): finché non
+// sono arrivati si vede «Caricamento…». Così i testi delle sezioni non pesano sulla prima pagina
+// (scripts/prove-telefono-lento.mjs, limite del JavaScript della prima visita).
+export function withSection(section,Component){
+ function SectionTexts(props){
+  const ready=useSection(section);
+  const {t}=useLanguage();
+  return ready?<Component {...props}/>:<p className="import-progress" role="status">{t('general.loading')}</p>;
+ }
+ SectionTexts.displayName=`WithSection(${section})`;
+ return SectionTexts;
+}
 export function useLanguage(){
  const value=useContext(LanguageContext);
  if(!value)throw new Error('useLanguage must be used within LanguageProvider');
