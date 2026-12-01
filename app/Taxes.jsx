@@ -16,6 +16,8 @@ import { saveBlob } from '../lib/file-download.js';
 import { preparePhoto, looksHeic } from '../lib/image-prepare.js';
 import DecimalInput from './DecimalInput';
 import TaxCalendar from './TaxCalendar';
+import OlderHistory from './OlderHistory';
+import { mergeById } from '../lib/history-window.mjs';
 import CafDossier from './CafDossier';
 import { cafDossier, cafWorkbook } from '../lib/caf-dossier.mjs';
 import { TAX_CATEGORIES, PAYMENT_METHODS, TAX_LIMITS, PAYMENT_NEEDED, taxRuleKey, normalizeTaxItem, itemWarnings, yearSummary, taxYears, taxCandidates, taxCsv, validTaxCode } from '../lib/taxes.mjs';
@@ -43,14 +45,29 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   const load = useCallback(async () => {
     if (demo || !client || !user?.id) { setLoading(false); return; }
     setLoading(true);
-    const list = await selectAll(count => scope(client.from('home_tax_items').select('*', count ? { count: 'exact' } : undefined)).order('paid_on', { ascending: false }).order('id'));
+    // Gli ultimi tre anni d'imposta (bastano per il 730 di quest'anno e del prossimo); i più vecchi a richiesta.
+    const firstYear = Number(todayRome().slice(0, 4)) - 2;
+    const list = await selectAll(count => scope(client.from('home_tax_items').select('*', count ? { count: 'exact' } : undefined)).gte('tax_year', firstYear).order('paid_on', { ascending: false }).order('id'));
     if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else onNotify(friendlyError(list.error, tr)); return; }
-    setMissing(false); setItems(list.data || []);
-    const ids = [...new Set((list.data || []).map(i => i.document_id).filter(Boolean))];
-    const found = ids.length ? await selectIn((part, count) => client.from('home_documents').select('id,name', count ? { count: 'exact' } : undefined).in('id', part).order('id'), ids) : { data: [] };
-    setDocs(Object.fromEntries((found.data || []).map(d => [d.id, d])));
+    setMissing(false); setItems(list.data || []); setOlderYear(firstYear);
+    await loadDocs(list.data || []);
     setLoading(false);
   }, [client, demo, scope, user?.id]);
+  async function loadDocs(rows) {
+    const ids = [...new Set(rows.map(i => i.document_id).filter(Boolean))];
+    const found = ids.length ? await selectIn((part, count) => client.from('home_documents').select('id,name', count ? { count: 'exact' } : undefined).in('id', part).order('id'), ids) : { data: [] };
+    setDocs(old => ({ ...old, ...Object.fromEntries((found.data || []).map(d => [d.id, d])) }));
+  }
+  const [olderYear, setOlderYear] = useState(null);
+  async function loadOlder() {
+    if (!olderYear) return;
+    const older = await selectAll(count => scope(client.from('home_tax_items').select('*', count ? { count: 'exact' } : undefined)).lt('tax_year', olderYear).order('paid_on', { ascending: false }).order('id'));
+    if (older.error) { onNotify(friendlyError(older.error, tr)); return; }
+    setItems(list => mergeById(list, older.data || [], (a, b) => String(b.paid_on || '').localeCompare(String(a.paid_on || '')) || String(a.id).localeCompare(String(b.id))));
+    await loadDocs(older.data || []);
+    setOlderYear(null);
+    if (!(older.data || []).length) onNotify(tr('older.none'));
+  }
   useEffect(() => { setItems([]); setDocs({}); setSources({}); setForm(null); setShowCandidates(false); load(); }, [load]);
 
   // Spese dell'anno da cui partire: lette quando si apre l'elenco. Se una sezione manca, si salta.
@@ -193,6 +210,7 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
         <div className="taxes-year">
           <Field label={tr('taxes.year')}><select value={year} onChange={e => { setYear(Number(e.target.value)); setForm(null); setItemsShown(100); setCandidatesShown(50); }}>{years.map(y => <option key={y} value={y}>{y}</option>)}</select></Field>
           <small className="muted">{tr('taxes.yearHelp', { year, next: year + 1 })}</small>
+          {!demo && <OlderHistory from={olderYear ? `${olderYear}-01-01` : null} onLoad={loadOlder} />}
         </div>
         <h2><Receipt size={19} /> {tr('taxes.summary', { year })}</h2>
         {loading ? <p className="muted">{tr('general.loading')}</p> : !summary.length ? <p className="muted">{tr('taxes.summaryEmpty')}</p> : <>

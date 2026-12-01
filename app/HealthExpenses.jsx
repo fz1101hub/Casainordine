@@ -10,13 +10,14 @@ import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import DecimalInput from './DecimalInput';
 import ShowMore from './ShowMore';
+import OlderHistory from './OlderHistory';
 import { EXPENSE_KINDS, EXPENSE_PAYMENTS, CASH_OK_KINDS, HEALTH_LIMITS, normalizeExpense, expenseTaxItem, expenseNeedsTraceable, expenseYear } from '../lib/health.mjs';
 
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 export const blankExpense = (today, patch = {}) => ({ id: null, spent_on: today, kind: 'pharmacy', description: '', amount: '', payment_method: 'traceable', appointment_id: '', in730: true, ...patch });
 
-export default function HealthExpenses({ client, demo, user, homeId, person, appointments, expenses, setExpenses, taxLinks, setTaxLinks, writable, today, form, setForm, onNotify }) {
+export default function HealthExpenses({ client, demo, user, homeId, person, appointments, expenses, setExpenses, taxLinks, setTaxLinks, writable, today, form, setForm, onNotify, olderFrom = null, onLoadOlder = () => {} }) {
   const { t: tr, locale, date } = useLanguage();
   const [working, setWorking] = useState(false);
   const thisYear = Number(today.slice(0, 4));
@@ -104,6 +105,8 @@ export default function HealthExpenses({ client, demo, user, homeId, person, app
     <div className="health-expense-years" role="group" aria-label={tr('health.expenseYears')}>
       {years.map(y => <button key={y} className={`btn ${y === year ? 'btn-primary' : 'btn-soft'}`} aria-pressed={y === year} onClick={() => { setYear(y); setListed(50); }}>{y}</button>)}
     </div>
+    {/* Gli anni prima dell'inizio dell'anno scorso si caricano a richiesta. */}
+    <OlderHistory from={olderFrom} onLoad={onLoadOlder} />
     <p className="health-expense-total">{tr('health.expenseTotal', { year, amount: money(summary.total_cents), count: summary.count })}</p>
     {!shown.length ? <p className="muted">{tr('health.expensesEmpty')}</p> : <><ul className="health-list">{shown.slice(0, listed).map(e => {
       const linked = taxLinks.has(e.id);

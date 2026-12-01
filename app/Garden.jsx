@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Sprout, CalendarCheck, CalendarDays, Clock, BellOff, Pencil, Trash2, Plus, Info, Check, NotebookPen, ShoppingBasket, ShieldAlert, LayoutGrid, Archive, RotateCcw, Camera, CloudSun, Snowflake, CloudRain, Search } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import ShowMore from './ShowMore';
+import OlderHistory from './OlderHistory';
+import { historyStart, mergeById } from '../lib/history-window.mjs';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError, apiErrorText } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
@@ -101,6 +103,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   const [placeQuery, setPlaceQuery] = useState(''), [places, setPlaces] = useState(null), [placeEditing, setPlaceEditing] = useState(false);
   const [photos, setPhotos] = useState([]), [docs, setDocs] = useState({}), [photosOn, setPhotosOn] = useState(true), [photoForm, setPhotoForm] = useState(null), [photoBusy, setPhotoBusy] = useState(false);
   const today = todayRome();
+  const [olderFrom, setOlderFrom] = useState(null);
   const writable = demo || canWrite;
   const day = iso => (iso ? date(iso, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
@@ -138,7 +141,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     setShopping(list2.error ? [] : (list2.data || []).map(r => r.title));
     const [plan, done] = await Promise.all([
       selectIn((part, count) => client.from('home_garden_tasks').select('*', count ? { count: 'exact' } : undefined).in('plant_id', part).order('plant_id').order('id'), ids),
-      selectIn((part, count) => client.from('home_garden_log').select('*', count ? { count: 'exact' } : undefined).in('plant_id', part).order('done_on', { ascending: false }).order('id'), ids),
+      selectIn((part, count) => client.from('home_garden_log').select('*', count ? { count: 'exact' } : undefined).in('plant_id', part).gte('done_on', historyStart(todayRome())).order('done_on', { ascending: false }).order('id'), ids),
     ]);
     setLoading(false);
     const failed = plan.error || done.error;
@@ -147,6 +150,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     const probe = list.data?.length ? { error: 'planted_on' in list.data[0] ? null : { code: '42703' } } : await client.from('home_garden_plants').select('planted_on').limit(1);
     setV58(!(probe.error && ['42703', 'PGRST204'].includes(probe.error.code)));
     setMissing(false); setPlants(list.data || []); setTasks(plan.data || []); setLog(done.data || []);
+    setOlderFrom(ids.length ? historyStart(todayRome()) : null);
     // Foto: senza la v59 la tabella non c'è e la sezione resta senza foto e senza note di diario.
     const pics = await selectIn((part, count) => client.from('home_garden_photos').select('*', count ? { count: 'exact' } : undefined).in('plant_id', part).order('taken_on', { ascending: false }).order('id'), ids);
     if (pics.error) { setPhotosOn(false); setPhotos([]); return; }
@@ -167,6 +171,16 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   // Prodotti del giardino da ricomprare: scorte collegate a un intervento, finite o sotto la soglia.
   const toBuy = useMemo(() => [...new Set(activeTasks.map(t => t.stock_item_id).filter(Boolean))].map(id => stockById.get(id)).filter(item => item && stockStatus(item) !== 'ok'), [activeTasks, stockById]);
   const tasksBy = useMemo(() => { const m = new Map(); for (const t of tasks) { if (!m.has(t.plant_id)) m.set(t.plant_id, []); m.get(t.plant_id).push(t); } return m; }, [tasks]);
+  // Voci del diario prima dell'inizio dell'anno scorso, a richiesta (lib/history-window.mjs).
+  async function loadOlder() {
+    const from = olderFrom, ids = plants.map(x => x.id);
+    if (!from || !ids.length) return;
+    const older = await selectIn((part, count) => client.from('home_garden_log').select('*', count ? { count: 'exact' } : undefined).in('plant_id', part).lt('done_on', from).order('done_on', { ascending: false }).order('id'), ids);
+    if (older.error) { onNotify(friendlyError(older.error, tr)); return; }
+    setLog(list => mergeById(list, older.data || [], (a, b) => b.done_on.localeCompare(a.done_on) || String(a.id).localeCompare(String(b.id))));
+    setOlderFrom(null);
+    if (!(older.data || []).length) onNotify(tr('older.none'));
+  }
   const logBy = useMemo(() => { const m = new Map(); for (const l of log) { if (!m.has(l.plant_id)) m.set(l.plant_id, []); m.get(l.plant_id).push(l); } return m; }, [log]);
   const agenda = useMemo(() => gardenAgenda(activeTasks, today), [activeTasks, today]);
   const frost = useMemo(() => (forecast ? frostAhead(forecast, today) : null), [forecast, today]);
@@ -754,6 +768,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
                 {writable && <button className="icon-button danger" aria-label={tr('garden.logDeleteAria', { title: entry.title, date: day(entry.done_on) })} title={tr('garden.delete')} onClick={() => deleteLog(entry)}><Trash2 size={14} /></button>}
               </li>)}</ul>}
               {entries.length > shownLog.length && <button className="btn btn-soft" onClick={() => setFullLog(f => ({ ...f, [plant.id]: true }))}>{tr('garden.logMore')}</button>}
+              <OlderHistory from={olderFrom} onLoad={loadOlder} />
               {photosOn && <>
                 <h3>{tr('garden.photos')}</h3>
                 {!plantPhotos.length ? <p className="muted">{tr('garden.photosEmpty')}</p> : <div className="project-photo-row garden-photos">{plantPhotos.map(photoFigure)}</div>}
