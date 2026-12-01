@@ -14,6 +14,7 @@ import {preparePhoto} from '../lib/image-prepare.js';
 import {listDrafts,removeDraft} from '../lib/offline-queue.js';
 import { askConfirm, askText } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
+import { useStableCallback } from './use-stable';
 const today=todayRome;
 function Field({label,children}){return <label className="extra-field">{label}{children}</label>}
 function Item({children,action}){return <div className="extra-item"><div>{children}</div>{action}</div>}
@@ -24,11 +25,13 @@ export default function V20Section(props){
  return ready?<V20Hub {...props}/>:<p className="import-progress" role="status">{t('general.loading')}</p>;
 }
 function V20Hub({client,user,homeId,canWrite,demo,bills=[],utilities=[],tab,onNotify=()=>{},onRefresh=()=>{}}){
- const {money,date:formatDate,locale,language,t}=useLanguage();
+ const {money,date:formatDate,locale,t}=useLanguage();
+ // Messaggi sempre con la pagina di adesso (app/use-stable.js); t cambia solo con la lingua.
+ const notifyNow=useStableCallback(onNotify);
  // Ora italiana, più quella del dispositivo quando è diversa (per esempio all'estero).
  const stamp=(value,fallback)=>formatTimestampForDevice(value,locale,{fallback,italyLabel:t('time.italy'),deviceLabel:t('time.device')});
  const formatCount=value=>new Intl.NumberFormat(locale,{maximumFractionDigits:0}).format(value);
- const ui=textGroup(t,'v20.ui.');
+ const ui=useMemo(()=>textGroup(t,'v20.ui.'),[t]);
  // Registro delle modifiche: chi l'ha fatta con il suo nome (o «Nome (ex membro)») e l'azione a parole.
  // Chi non è né membro né ex membro registrato (voci più vecchie della v4.1) resta «Utente 1a2b3c4d».
  const actorName=id=>{const members=[...rows.people,...(user?.id&&!homeId?[{user_id:user.id,email:user.email}]:[])];return members.some(m=>m.user_id===id)||rows.former.some(f=>f.user_id===id)?memberName(id,{members,former:rows.former,formerLabel:t('family.formerMember')}):ui.userLabel+' '+String(id).slice(0,8);};
@@ -41,7 +44,7 @@ function V20Hub({client,user,homeId,canWrite,demo,bills=[],utilities=[],tab,onNo
  const [rawNotice,setRawNotice]=useState(''),[noticeMessage,setNoticeMessage]=useState(''),[noticeOptions,setNoticeOptions]=useState([]);
  const [selectedBill,setSelectedBill]=useState(''),[sender,setSender]=useState(''),[auth,setAuth]=useState('unknown'),[iban,setIban]=useState('');
  const [riskPreview,setRiskPreview]=useState(null),[drafts,setDrafts]=useState([]),[offlineError,setOfflineError]=useState('');
- const scope=(q)=>homeId?q.eq('home_id',homeId):q.eq('user_id',user?.id).is('home_id',null);
+ const scope=useCallback(q=>homeId?q.eq('home_id',homeId):q.eq('user_id',user?.id).is('home_id',null),[homeId,user?.id]);
  // Mutations must stay within the current home/account, independently of RLS.
  const loadSeq=useRef(0);
  const draftSeq=useRef(0);
@@ -68,12 +71,12 @@ function V20Hub({client,user,homeId,canWrite,demo,bills=[],utilities=[],tab,onNo
   // Cambiando casa in fretta può arrivare per ultima la risposta della casa precedente: si scarta.
   if(seq!==loadSeq.current||activeAccount.current!==accountId||activeHome.current!==homeId)return;
   const errorKind=v21LoadErrorKind(res);
-  if(errorKind)onNotify((errorKind==='migrationRequired'?ui.migrationRequired:ui.operationFailed+': ')+friendlyError(res.find(r=>r.error)?.error,t));
+  if(errorKind)notifyNow((errorKind==='migrationRequired'?ui.migrationRequired:ui.operationFailed+': ')+friendlyError(res.find(r=>r.error)?.error,t));
   const next={};for(let i=0;i<specs.length;i++)next[specs[i][0]]=res[i].data||[];
   next.alerts=res[specs.length].data||[];next.connections=res[specs.length+1].data||[];next.preferences=res[specs.length+2].data||null;
   next.people=res[specs.length+3].data||[];next.former=res[specs.length+4].data||[];
   setRows(next);setLoading(false);
- },[client,homeId,user?.id,language]);
+ },[client,homeId,user?.id,scope,t,ui,notifyNow]);
  // Invalidate pending reads when the component unmounts or its language/context changes.
  useEffect(()=>{load();return ()=>{loadSeq.current+=1;draftSeq.current+=1;}},[load]);
   useEffect(()=>{
@@ -84,7 +87,7 @@ function V20Hub({client,user,homeId,canWrite,demo,bills=[],utilities=[],tab,onNo
    listDrafts(accountId).then(items=>{if(seq===draftSeq.current&&activeAccount.current===accountId)setDrafts(items)}).catch(()=>{if(seq===draftSeq.current&&activeAccount.current===accountId)setOfflineError(t('errors.generic'))});
   }
   return ()=>{draftSeq.current++};
- },[tab,user?.id,language]);
+ },[tab,user?.id,t]);
  async function save(table,content,message,options={}){if(!client||!canWrite||!user?.id)return onNotify(ui.editPermissionRequired);
   const accountId=user.id,saveHomeId=homeId;
   const sameContext=()=>activeAccount.current===accountId&&activeHome.current===saveHomeId;

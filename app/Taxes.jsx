@@ -21,6 +21,7 @@ import { mergeById } from '../lib/history-window.mjs';
 import CafDossier from './CafDossier';
 import { cafDossier, cafWorkbook } from '../lib/caf-dossier.mjs';
 import { TAX_CATEGORIES, PAYMENT_METHODS, TAX_LIMITS, PAYMENT_NEEDED, taxRuleKey, normalizeTaxItem, itemWarnings, yearSummary, taxYears, taxCandidates, taxCsv, validTaxCode } from '../lib/taxes.mjs';
+import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -30,6 +31,8 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 
 function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, locale, date } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest(), beginSources = useLatestRequest();
   const today = todayRome();
   const [items, setItems] = useState([]), [docs, setDocs] = useState({}), [sources, setSources] = useState({});
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
@@ -42,22 +45,27 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   const day = iso => (iso ? date(iso, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
   const scope = useCallback(query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user?.id).is('home_id', null)), [homeId, user?.id]);
 
+  // Nomi dei documenti collegati: si aggiungono a quelli già letti.
+  const loadDocs = useCallback(async rows => {
+    const ids = [...new Set(rows.map(i => i.document_id).filter(Boolean))];
+    const found = ids.length ? await selectIn((part, count) => client.from('home_documents').select('id,name', count ? { count: 'exact' } : undefined).in('id', part).order('id'), ids) : { data: [] };
+    setDocs(old => ({ ...old, ...Object.fromEntries((found.data || []).map(d => [d.id, d])) }));
+  }, [client]);
+
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo || !client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     // Gli ultimi tre anni d'imposta (bastano per il 730 di quest'anno e del prossimo); i più vecchi a richiesta.
     const firstYear = Number(todayRome().slice(0, 4)) - 2;
     const list = await selectAll(count => scope(client.from('home_tax_items').select('*', count ? { count: 'exact' } : undefined)).gte('tax_year', firstYear).order('paid_on', { ascending: false }).order('id'));
-    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else onNotify(friendlyError(list.error, tr)); return; }
+    if (!fresh()) return;
+    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow)); return; }
     setMissing(false); setItems(list.data || []); setOlderYear(firstYear);
     await loadDocs(list.data || []);
+    if (!fresh()) return;
     setLoading(false);
-  }, [client, demo, scope, user?.id]);
-  async function loadDocs(rows) {
-    const ids = [...new Set(rows.map(i => i.document_id).filter(Boolean))];
-    const found = ids.length ? await selectIn((part, count) => client.from('home_documents').select('id,name', count ? { count: 'exact' } : undefined).in('id', part).order('id'), ids) : { data: [] };
-    setDocs(old => ({ ...old, ...Object.fromEntries((found.data || []).map(d => [d.id, d])) }));
-  }
+  }, [client, demo, scope, user?.id, loadDocs, beginLoad, notifyNow, trNow]);
   const [olderYear, setOlderYear] = useState(null);
   async function loadOlder() {
     if (!olderYear) return;
@@ -72,6 +80,7 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 
   // Spese dell'anno da cui partire: lette quando si apre l'elenco. Se una sezione manca, si salta.
   const loadSources = useCallback(async () => {
+    const fresh = beginSources();
     if (demo || !client || !user?.id) return;
     const from = `${year}-01-01`, to = `${year}-12-31`;
     const safe = result => (result?.error ? [] : result?.data || []);
@@ -83,6 +92,7 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
       scope(client.from('health_people').select('id,name')).limit(100),
       scope(client.from('payment_plans').select('id,title,payee,tax_category')).not('tax_category', 'is', null).limit(300),
     ]);
+    if (!fresh()) return;
     const projectIds = safe(projects).map(p => p.id), petIds = safe(pets).map(p => p.id), billIds = safe(bills).map(b => b.id), personIds = safe(people).map(p => p.id), planIds = safe(plans).map(p => p.id);
     const [projectExpenses, petLog, billDocuments, healthExpenses, installments] = await Promise.all([
       projectIds.length ? selectIn((part, count) => client.from('home_project_expenses').select('id,project_id,description,amount,paid_on,document_id', count ? { count: 'exact' } : undefined).in('project_id', part).gte('paid_on', from).lte('paid_on', to).order('id'), projectIds) : { data: [] },
@@ -91,9 +101,10 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
       personIds.length ? selectIn((part, count) => client.from('health_expenses').select('id,person_id,kind,description,amount_cents,spent_on,payment_method', count ? { count: 'exact' } : undefined).in('person_id', part).gte('spent_on', from).lte('spent_on', to).order('id'), personIds) : { data: [] },
       planIds.length ? selectIn((part, count) => client.from('payment_installments').select('id,plan_id,label,amount_cents,paid_on,paid_cents', count ? { count: 'exact' } : undefined).in('plan_id', part).gte('paid_on', from).lte('paid_on', to).order('id'), planIds) : { data: [] },
     ]);
+    if (!fresh()) return;
     setSources({ year, bills: safe(bills), expenses: safe(expenses), projects: safe(projects), projectExpenses: safe(projectExpenses), pets: safe(pets), petLog: safe(petLog), billDocuments: safe(billDocuments),
       healthPeople: safe(people), healthExpenses: safe(healthExpenses), plans: safe(plans), installments: safe(installments) });
-  }, [client, demo, homeId, scope, user?.id, year]);
+  }, [client, demo, homeId, scope, user?.id, year, beginSources]);
   useEffect(() => { if (showCandidates && sources.year !== year) loadSources(); }, [showCandidates, year, sources.year, loadSources]);
 
   const years = useMemo(() => taxYears(items, today), [items, today]);

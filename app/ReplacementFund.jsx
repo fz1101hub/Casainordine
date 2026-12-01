@@ -9,6 +9,7 @@ import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
 import { REPLACEMENT_TYPES, REPLACEMENT_TYPE_KEYS, REPLACEMENT_LIMITS, normalizePlan, replacementEstimate, fundSummary } from '../lib/replacement.mjs';
 import DecimalInput from './DecimalInput';
+import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205']);
 // Oggetti d'esempio per la prova senza account (nomi tradotti, date fisse).
@@ -21,6 +22,8 @@ const DEMO_PLANS = Object.freeze({ 'demo-boiler': { item_type: 'boiler', cost: 2
 
 function ReplacementSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, money, date } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const monthYear = iso => date(iso, { month: 'long', year: 'numeric' });
   const today = todayRome();
   const [assets, setAssets] = useState([]), [plans, setPlans] = useState({}), [drafts, setDrafts] = useState({});
@@ -28,26 +31,29 @@ function ReplacementSection({ client, demo, user, homeId, canWrite, onNotify = (
   const writable = demo || canWrite;
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo) { setAssets([...DEMO_ASSETS]); setPlans({ ...DEMO_PLANS }); setLoading(false); return; }
     if (!client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     const query = client.from('maintenance_assets').select('id,name,category,purchased_on');
     const list = await (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user.id).is('home_id', null)).order('name').limit(600);
-    if (list.error) { setLoading(false); onNotify(friendlyError(list.error, tr)); return; }
+    if (!fresh()) return;
+    if (list.error) { setLoading(false); notifyNow(friendlyError(list.error, trNow)); return; }
     const ids = (list.data || []).map(a => a.id);
     // A gruppi di 100 id: fino a 600 oggetti nell'indirizzo superavano il limite di Supabase (16 KB).
     const saved = ids.length ? await selectIn((part, count) => client.from('home_replacement_plans').select('*', count ? { count: 'exact' } : undefined).in('asset_id', part).order('asset_id'), ids) : { data: [] };
+    if (!fresh()) return;
     setLoading(false);
     setAssets(list.data || []);
-    if (saved.error) { if (MISSING_TABLE.has(saved.error.code)) setMissing(true); else onNotify(friendlyError(saved.error, tr)); setPlans({}); return; }
+    if (saved.error) { if (MISSING_TABLE.has(saved.error.code)) setMissing(true); else notifyNow(friendlyError(saved.error, trNow)); setPlans({}); return; }
     setMissing(false);
     setPlans(Object.fromEntries((saved.data || []).map(p => [p.asset_id, p])));
-  }, [client, demo, homeId, user?.id]);
+  }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setDrafts({}); load(); }, [load]);
 
-  const nameOf = asset => (asset.nameKey ? tr(asset.nameKey) : asset.name);
-  const planFor = asset => ({ ...(plans[asset.id] || {}), ...(drafts[asset.id] || {}) });
-  const estimates = useMemo(() => Object.fromEntries(assets.map(asset => [asset.id, replacementEstimate({ ...asset, name: nameOf(asset) }, planFor(asset), today)])), [assets, plans, drafts, today, tr]);
+  const nameOf = useCallback(asset => (asset.nameKey ? tr(asset.nameKey) : asset.name), [tr]);
+  const planFor = useCallback(asset => ({ ...(plans[asset.id] || {}), ...(drafts[asset.id] || {}) }), [plans, drafts]);
+  const estimates = useMemo(() => Object.fromEntries(assets.map(asset => [asset.id, replacementEstimate({ ...asset, name: nameOf(asset) }, planFor(asset), today)])), [assets, nameOf, planFor, today]);
   const summary = fundSummary(Object.values(estimates));
 
   async function save(asset) {

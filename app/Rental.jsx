@@ -12,6 +12,7 @@ import { validDocument, IMAGE_MIME_TYPES } from '../lib/document-upload.mjs';
 import { preparePhoto } from '../lib/image-prepare.js';
 import { REPORT_KINDS, ROOM_STATES, RENTAL_LIMITS, normalizeLease, normalizeRooms, normalizeReadings, reportState, compareReports, leasePhotoPath } from '../lib/rental.mjs';
 import DecimalInput from './DecimalInput';
+import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205']);
 const BUCKET = 'lease-files';
@@ -22,6 +23,8 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 
 function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, money, date } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest(), beginReports = useLatestRequest();
   const day = iso => (iso ? date(iso, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
   const today = todayRome();
   const [own, setOwn] = useState([]), [rented, setRented] = useState([]), [invites, setInvites] = useState([]), [properties, setProperties] = useState([]);
@@ -31,8 +34,9 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   const myEmail = String(user?.email || '').toLowerCase();
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo) {
-      setOwn(current => current.length ? current : [{ id: 'demo-lease', user_id: 'demo', property_label: tr('rental.demo.property'), property_address: tr('rental.demo.address'), tenant_email: tr('rental.demo.tenant'), tenant_id: 'demo-tenant', status: 'active', start_on: '2026-09-01', end_on: '2030-08-31', rent: 750, deposit: 1500, notes: '' }]);
+      setOwn(current => current.length ? current : [{ id: 'demo-lease', user_id: 'demo', property_label: trNow('rental.demo.property'), property_address: trNow('rental.demo.address'), tenant_email: trNow('rental.demo.tenant'), tenant_id: 'demo-tenant', status: 'active', start_on: '2026-09-01', end_on: '2030-08-31', rent: 750, deposit: 1500, notes: '' }]);
       setSelectedId(current => current || 'demo-lease'); setLoading(false); return;
     }
     if (!client || !user?.id) { setLoading(false); return; }
@@ -44,13 +48,14 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       myEmail ? client.from('home_leases').select('id,property_label,property_address,start_on,end_on,rent,deposit,user_id').is('tenant_id', null).eq('status', 'invited').eq('tenant_email', myEmail).limit(20) : { data: [] },
       (homeId ? client.from('home_properties').select('id,label,address').eq('home_id', homeId) : client.from('home_properties').select('id,label,address').eq('user_id', user.id).is('home_id', null)).limit(100),
     ]);
+    if (!fresh()) return;
     setLoading(false);
-    if (ownResult.error) { if (MISSING_TABLE.has(ownResult.error.code)) setMissing(true); else onNotify(friendlyError(ownResult.error, tr)); return; }
+    if (ownResult.error) { if (MISSING_TABLE.has(ownResult.error.code)) setMissing(true); else notifyNow(friendlyError(ownResult.error, trNow)); return; }
     setMissing(false);
     setOwn(ownResult.data || []); setRented(rentedResult.data || []);
     setInvites((inviteResult.data || []).filter(invite => invite.user_id !== user.id));
     setProperties(propertyResult.data || []);
-  }, [client, demo, homeId, user?.id, myEmail]);
+  }, [client, demo, homeId, user?.id, myEmail, beginLoad, notifyNow, trNow]);
   useEffect(() => { setSelectedId(null); setReports([]); setPhotos([]); setShowForm(false); load(); }, [load]);
 
   const lease = useMemo(() => own.find(l => l.id === selectedId) || rented.find(l => l.id === selectedId) || null, [own, rented, selectedId]);
@@ -58,19 +63,24 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   const canEdit = Boolean(lease) && lease.status === 'active' && (demo || (role === 'landlord' ? canWrite : true));
 
   // Verbali e foto del contratto scelto, con collegamenti temporanei alle foto.
+  const leaseId = lease?.id || null;
   const loadReports = useCallback(async () => {
-    if (!lease || demo || missing) return;
-    const { data, error } = await client.from('home_lease_reports').select('*').eq('lease_id', lease.id);
-    if (error) { onNotify(friendlyError(error, tr)); return; }
+    const fresh = beginReports();
+    if (!leaseId || demo || missing) return;
+    const { data, error } = await client.from('home_lease_reports').select('*').eq('lease_id', leaseId);
+    if (!fresh()) return;
+    if (error) { notifyNow(friendlyError(error, trNow)); return; }
     const ids = (data || []).map(r => r.id);
     const pics = ids.length ? await client.from('home_lease_photos').select('*').in('report_id', ids).order('created_at') : { data: [] };
+    if (!fresh()) return;
     const paths = (pics.data || []).map(p => p.storage_path);
     const signed = paths.length ? await client.storage.from(BUCKET).createSignedUrls(paths, 3600) : { data: [] };
+    if (!fresh()) return;
     setReports(data || []); setPhotos(pics.data || []);
     setUrls(Object.fromEntries((signed.data || []).map(s => [s.path, s.signedUrl])));
     setDrafts({});
-  }, [client, demo, lease?.id, missing]);
-  useEffect(() => { if (!demo) { setReports([]); setPhotos([]); } loadReports(); }, [loadReports]);
+  }, [client, demo, leaseId, missing, beginReports, notifyNow, trNow]);
+  useEffect(() => { if (!demo) { setReports([]); setPhotos([]); } loadReports(); }, [demo, loadReports]);
 
   async function createLease(event) {
     event.preventDefault();

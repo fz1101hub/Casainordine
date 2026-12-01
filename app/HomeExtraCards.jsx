@@ -22,7 +22,9 @@ const safe = result => (result?.error ? [] : result?.data || []);
 
 export function useExtraCards({ ids, client, demo, user, homeId, canWrite, limit, refreshKey, onNavigate, onNotify, HomeWidget, bills = [], utilities = [] }) {
   const { t: tr, date, money } = useLanguage();
-  const wanted = useMemo(() => EXTRA_WIDGETS.filter(id => ids.includes(id)), [ids.join('|')]);
+  // La pagina passa un elenco nuovo a ogni disegno: conta solo quali riquadri ci sono.
+  const idsKey = ids.join('|');
+  const wanted = useMemo(() => EXTRA_WIDGETS.filter(id => idsKey.split('|').includes(id)), [idsKey]);
   // Nomi dei vaccini, dei bilanci e stati delle dosi: testi della sezione Salute, caricati solo se servono.
   const healthTexts = useSection(wanted.includes('medicines') || wanted.includes('health') ? 'health' : null);
   const [data, setData] = useState(EMPTY), [loading, setLoading] = useState(false), [busy, setBusy] = useState(false);
@@ -30,7 +32,7 @@ export function useExtraCards({ ids, client, demo, user, homeId, canWrite, limit
   const today = todayRome(now);
   const day = iso => date(iso, { weekday: 'short', day: 'numeric', month: 'short' });
   // L'ora passa: una dose «più tardi» diventa «da prendere» senza ricaricare.
-  useEffect(() => { if (!wanted.includes('medicines')) return undefined; const timer = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(timer); }, [wanted.join('|')]);
+  useEffect(() => { if (!wanted.includes('medicines')) return undefined; const timer = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(timer); }, [wanted]);
 
   // Risposte vecchie: dopo un cambio di spazio (la Home resta montata) una lettura lenta dello spazio di
   // prima arrivava dopo e sovrascriveva le schede, con il nome della casa nuova in alto (audit, 1° dicembre
@@ -83,7 +85,7 @@ export function useExtraCards({ ids, client, demo, user, homeId, canWrite, limit
       pets: safe(pets), petTasks: safe(petTasks), plants: safe(plants), gardenTasks: safe(gardenTasks), documents: safe(documents), plans: safe(plans), installments: safe(installments),
       spendPlans: safe(spendPlans), spendInstallments: safe(spendInstallments) });
     setLoading(false);
-  }, [client, demo, homeId, user?.id, wanted.join('|')]);
+  }, [client, demo, homeId, user?.id, wanted]);
   useEffect(() => { load(); }, [load, refreshKey]);
 
   const peopleById = useMemo(() => new Map(data.people.map(p => [p.id, p])), [data.people]);
@@ -99,7 +101,7 @@ export function useExtraCards({ ids, client, demo, user, homeId, canWrite, limit
   const instItems = useMemo(() => installmentAgenda(data.installments, data.plans, today, 30), [data.installments, data.plans, today]);
   // Uscite di questo mese e del prossimo: bollette e utenze arrivano dalla pagina (anche nella prova).
   const spending = useMemo(() => (wanted.includes('spending') ? spendingForecast({ bills, utilities, plans: data.spendPlans, installments: data.spendInstallments, months: 2, today }) : null),
-    [wanted.join('|'), bills, utilities, data.spendPlans, data.spendInstallments, today]);
+    [wanted, bills, utilities, data.spendPlans, data.spendInstallments, today]);
   const docItems = useMemo(() => documentAgenda(data.documents, today).filter(a => a.state === 'expired' || a.state === 'renew'), [data.documents, today]);
 
   async function take(entry) {

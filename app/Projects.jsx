@@ -12,6 +12,7 @@ import { uploadHouseDocument, IMAGE_MIME_TYPES } from '../lib/document-upload.mj
 import { preparePhoto } from '../lib/image-prepare.js';
 import { PROJECT_STATUSES, QUOTE_STATUSES, PHOTO_KINDS, PROJECT_LIMITS, normalizeProject, normalizePhase, normalizeQuote, normalizeExpense, projectSummary, sortPhases, photosByKind } from '../lib/projects.mjs';
 import DecimalInput from './DecimalInput';
+import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205']);
 const TABLES = Object.freeze({ phases: 'home_project_phases', quotes: 'home_project_quotes', expenses: 'home_project_expenses', photos: 'home_project_photos' });
@@ -24,6 +25,8 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 
 function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, money, date } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const day = iso => (iso ? date(iso, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
   const today = todayRome();
   const [projects, setProjects] = useState([]), [items, setItems] = useState(EMPTY), [docs, setDocs] = useState({}), [pros, setPros] = useState([]);
@@ -45,12 +48,14 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
   }, [client]);
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo || !client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     const list = await scope(client.from('home_projects').select('*')).order('updated_at', { ascending: false }).limit(PROJECT_LIMITS.perSpace);
+    if (!fresh()) return;
     if (list.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else onNotify(friendlyError(list.error, tr));
+      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow));
       return;
     }
     const ids = (list.data || []).map(p => p.id);
@@ -58,14 +63,16 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
       Promise.all(Object.entries(TABLES).map(([key, table]) => (ids.length ? client.from(table).select('*').in('project_id', ids).order('created_at').limit(2000) : Promise.resolve({ data: [] })).then(r => [key, r]))),
       scope(client.from('home_professionals').select('id,name,trade')).order('name').limit(300),
     ]);
+    if (!fresh()) return;
     const next = { ...EMPTY };
-    for (const [key, result] of children) { if (result.error) { onNotify(friendlyError(result.error, tr)); } next[key] = result.data || []; }
+    for (const [key, result] of children) { if (result.error) { notifyNow(friendlyError(result.error, trNow)); } next[key] = result.data || []; }
     const docIds = [...new Set([...next.quotes, ...next.expenses, ...next.photos].map(r => r.document_id).filter(Boolean))];
     const documents = await attachDocuments(docIds);
+    if (!fresh()) return;
     setLoading(false); setMissing(false);
     setProjects(list.data || []); setItems(next); setDocs(documents); setPros(professionals.error ? [] : professionals.data || []);
     setSelectedId(current => (current && ids.includes(current) ? current : ids[0] || null));
-  }, [client, demo, user?.id, scope, attachDocuments]);
+  }, [client, demo, user?.id, scope, attachDocuments, beginLoad, notifyNow, trNow]);
   useEffect(() => { setProjects([]); setItems(EMPTY); setDocs({}); setSelectedId(null); setShowForm(false); load(); }, [load]);
 
   const project = projects.find(p => p.id === selectedId) || null;

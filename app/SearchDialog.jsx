@@ -10,11 +10,11 @@ import {inertOutside} from './inert-outside';
 // Finestra della ricerca universale (Fase 2). Cerca solo nello spazio attivo; scegliere un
 // risultato apre la sezione che lo contiene.
 export default function SearchDialog({client,userId,homeId,spaceName,demoData,localData,onOpen,onClose}){
- const {t,date,language}=useLanguage();
+ const {t,date}=useLanguage();
  // Categorie scritte nella lingua dell'app («Electricity», «Strom») → codice salvato («Luce»).
  // Tipi di documento («Passaporto» → passport) per la ricerca nei Documenti di famiglia.
  const categories=useMemo(()=>({...Object.fromEntries(BILL_CATEGORIES.flatMap(code=>[[t('billCategory.'+code),code],[code,code]])),
-  iddocs:Object.fromEntries(DOC_KINDS.map(code=>[t('home.docKind.'+code),code]))}),[t,language]);
+  iddocs:Object.fromEntries(DOC_KINDS.map(code=>[t('home.docKind.'+code),code]))}),[t]);
  // Bollette, attività e utenze già caricate: per i suggerimenti con un errore di battitura.
  const localRef=useRef(localData);localRef.current=localData;
  const [text,setText]=useState(''),[state,setState]=useState({results:[],failed:0,busy:false});
@@ -25,7 +25,7 @@ export default function SearchDialog({client,userId,homeId,spaceName,demoData,lo
  // Il resto della pagina non si raggiunge con Tab mentre la ricerca è aperta (app/inert-outside.js).
  const overlay=useRef(null);
  useEffect(()=>inertOutside(overlay.current),[]);
- useEffect(()=>{input.current?.focus();return()=>{sequence.current++;};},[]);
+ useEffect(()=>{input.current?.focus();const searches=sequence;return()=>{searches.current++;};},[]);
  // Cambiando spazio (personale o un'altra casa) i risultati vecchi non valgono più.
  useEffect(()=>{sequence.current++;setState({results:[],failed:0,busy:false});},[homeId,userId]);
  useEffect(()=>{
