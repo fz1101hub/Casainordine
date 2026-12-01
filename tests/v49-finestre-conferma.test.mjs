@@ -3,7 +3,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { LANGUAGES, translate } from '../lib/i18n.mjs';
 const app = new URL('../app/', import.meta.url);
 const files = readdirSync(app).filter(name => name.endsWith('.jsx'));
 
@@ -16,16 +15,8 @@ test('Nessuna finestra nativa del browser nei componenti', () => {
   assert.deepEqual(found, []);
 });
 
-test('Finestra dell’app: modale, Esc annulla, pulsanti tradotti, montata una volta sola', () => {
-  const dialog = readFileSync(new URL('ConfirmDialog.jsx', app), 'utf8'), layout = readFileSync(new URL('layout.jsx', app), 'utf8');
-  assert.match(dialog, /node\.showModal\(\)/);
-  assert.match(dialog, /onCancel=\{event => \{ event\.preventDefault\(\); cancel\(\); \}\}/);
-  assert.match(dialog, /t\('general\.cancel'\)/); assert.match(dialog, /t\('general\.confirm'\)/);
-  assert.match(dialog, /aria-labelledby="app-dialog-message"/);
-  assert.match(dialog, /node\.querySelector\('\[data-cancel\]'\)\?\.focus\(\)/, 'nelle conferme il focus va su «Annulla»');
-  assert.match(layout, /<LanguageProvider>\{children\}<ConfirmHost\/><\/LanguageProvider>/);
-  for (const { code } of LANGUAGES) assert.notEqual(translate(code, 'general.confirm'), 'general.confirm', code);
-});
+// Finestra modale, nome = messaggio, focus su «Annulla», pulsanti tradotti, Esc / «Annulla» / clic fuori
+// che non eliminano e una sola finestra nella pagina: scripts/prove-finestre.mjs nel browser.
 
 test('Le conferme di cancellazione usano il pulsante rosso', () => {
   for (const [name, key] of [['HouseholdHub.jsx', 'family.deleteExpenseConfirm'], ['HomeExtra.jsx', 'extra.archive.deleteConfirm'], ['SosProtection.jsx', 'sos.resetConfirm']]) {

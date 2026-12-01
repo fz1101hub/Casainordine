@@ -215,10 +215,15 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
       return send(200, { access_token, token_type: 'bearer', expires_in: tokenTtl, expires_at: Math.floor(Date.now() / 1000) + tokenTtl, refresh_token: `r-${user.id}`, user });
     }
     if (path === '/auth/v1/logout') return send(204);
+    // Recupero della password: come Supabase, risposta uguale che l'indirizzo esista o no.
+    if (path === '/auth/v1/recover') return send(200, {});
     if (path === '/auth/v1/user') {
       const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       const user = state.tokens.get(token);
-      return user ? send(200, user) : send(401, { code: 401, msg: 'invalid JWT', error_code: 'bad_jwt' });
+      if (!user) return send(401, { code: 401, msg: 'invalid JWT', error_code: 'bad_jwt' });
+      // Cambio della password (updateUser): la nuova vale per gli accessi successivi.
+      if (req.method === 'PUT' && typeof body?.password === 'string') state.passwords.set(user.id, body.password);
+      return send(200, user);
     }
     const admin = path.match(/^\/auth\/v1\/admin\/users\/([^/]+)$/);
     if (admin) {
