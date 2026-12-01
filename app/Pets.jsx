@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PawPrint, CalendarCheck, Clock, Pencil, Trash2, Plus, Info, Check, NotebookPen, ShoppingBasket, Archive, RotateCcw, Phone, Scale } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import ShowMore from './ShowMore';
+import OlderHistory from './OlderHistory';
+import { historyStart, mergeById } from '../lib/history-window.mjs';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
@@ -73,6 +75,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
   const [open, setOpen] = useState({}), [taskForm, setTaskForm] = useState(null), [extra, setExtra] = useState(null), [logForm, setLogForm] = useState(null), [fullLog, setFullLog] = useState({});
   const [agendaShown, setAgendaShown] = useState(40); // voci dell'agenda mostrate
   const today = todayRome();
+  const [olderFrom, setOlderFrom] = useState(null);
   const writable = demo || canWrite;
   const day = iso => (iso ? date(iso, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
   const number = value => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Number(value) || 0);
@@ -93,7 +96,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
       scope(client.from('home_stock_items').select('id,name,unit,quantity,threshold,usual_buy,updated_at')).order('name').limit(300),
       homeId ? client.from('home_shopping').select('title').eq('home_id', homeId).eq('checked', false).limit(300) : { data: [] },
       selectIn((part, count) => client.from('home_pet_tasks').select('*', count ? { count: 'exact' } : undefined).in('pet_id', part).order('pet_id').order('id'), ids),
-      selectIn((part, count) => client.from('home_pet_log').select('*', count ? { count: 'exact' } : undefined).in('pet_id', part).order('done_on', { ascending: false }).order('id'), ids),
+      selectIn((part, count) => client.from('home_pet_log').select('*', count ? { count: 'exact' } : undefined).in('pet_id', part).gte('done_on', historyStart(todayRome())).order('done_on', { ascending: false }).order('id'), ids),
     ]);
     setLoading(false);
     setStock(items.error ? [] : items.data || []);
@@ -101,6 +104,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     const failed = plan.error || done.error;
     if (failed) { onNotify(friendlyError(failed, tr)); return; }
     setMissing(false); setPets(list.data || []); setTasks(plan.data || []); setLog(done.data || []);
+    setOlderFrom(ids.length ? historyStart(todayRome()) : null);
   }, [client, demo, homeId, user?.id]);
   useEffect(() => { setPets([]); setTasks([]); setLog([]); setStock([]); setShopping([]); setForm(blankPet()); setProposal([]); setTaskForm(null); setExtra(null); setLogForm(null); load(); }, [load]);
 
@@ -112,6 +116,16 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
   const stockById = useMemo(() => new Map(stock.map(s => [s.id, s])), [stock]);
   const food = useMemo(() => [...foodEstimates(pets, stock, today).values()], [pets, stock, today]);
   const tasksBy = useMemo(() => { const m = new Map(); for (const t of tasks) { if (!m.has(t.pet_id)) m.set(t.pet_id, []); m.get(t.pet_id).push(t); } return m; }, [tasks]);
+  // Voci del diario prima dell'inizio dell'anno scorso, a richiesta (lib/history-window.mjs).
+  async function loadOlder() {
+    const from = olderFrom, ids = pets.map(x => x.id);
+    if (!from || !ids.length) return;
+    const older = await selectIn((part, count) => client.from('home_pet_log').select('*', count ? { count: 'exact' } : undefined).in('pet_id', part).lt('done_on', from).order('done_on', { ascending: false }).order('id'), ids);
+    if (older.error) { onNotify(friendlyError(older.error, tr)); return; }
+    setLog(list => mergeById(list, older.data || [], (a, b) => b.done_on.localeCompare(a.done_on) || String(a.id).localeCompare(String(b.id))));
+    setOlderFrom(null);
+    if (!(older.data || []).length) onNotify(tr('older.none'));
+  }
   const logBy = useMemo(() => { const m = new Map(); for (const l of log) { if (!m.has(l.pet_id)) m.set(l.pet_id, []); m.get(l.pet_id).push(l); } return m; }, [log]);
   const presetChoices = useMemo(() => PET_PRESET_KEYS.map(key => ({ key, label: tr('pets.preset.' + key) })), [tr]);
   const year = Number(today.slice(0, 4));
@@ -425,6 +439,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
           {writable && <button className="icon-button danger" aria-label={tr('pets.deleteLogAria', { title: entry.title, date: day(entry.done_on) })} title={tr('pets.deleteLog')} onClick={() => deleteLog(entry)}><Trash2 size={16} /></button>}
         </div></li>)}</ul>}
         {entries.length > 5 && <button className="btn btn-soft" onClick={() => setFullLog(f => ({ ...f, [pet.id]: !f[pet.id] }))}>{fullLog[pet.id] ? tr('pets.showLess') : tr('pets.showAll', { count: entries.length })}</button>}
+        <OlderHistory from={olderFrom} onLoad={loadOlder} />
         {writable && !(logForm?.petId === pet.id) && <button className="btn btn-soft" onClick={() => setLogForm({ petId: pet.id, ...blankLog(today) })}><Plus size={15} /> {tr('pets.addLog')}</button>}
         {logForm?.petId === pet.id && <form className="extra-form garden-inline" onSubmit={saveLog}>
           <h4>{tr('pets.addLog')}</h4>

@@ -41,6 +41,8 @@
     "test:documents": "node scripts/prove-documenti-home.mjs",
     "test:installments": "node scripts/prove-rate.mjs",
     "test:forecast": "node scripts/prove-previsione.mjs",
+    "test:history": "node scripts/prove-storico.mjs",
+    "measure:speed": "node scripts/misura-velocita.mjs",
     "test:news": "node scripts/prove-novita.mjs",
     "test:taxcal": "node scripts/prove-scadenze-fiscali.mjs",
     "test:many-sections": "node scripts/prove-molti-dati-sezioni.mjs",
