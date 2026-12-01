@@ -281,7 +281,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
   }
 
   // Scala dalle Scorte quanto si usa ogni volta (funzione del database, come «−» nelle Scorte).
-  async function useStock(item, amount, messages) {
+  async function consumeStock(item, amount, messages) {
     let quantity = Math.max(0, Math.round((Number(item.quantity) - amount) * 100) / 100);
     if (!demo) {
       const { data, error } = await client.rpc('v46_adjust_stock', { p_item: item.id, p_delta: -amount });
@@ -299,7 +299,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     await writeLog(task.pet_id, { task_id: task.id, done_on: today, kind: task.kind, title: task.title, product: task.product || '', dose: task.dose || '', notes: '' });
     const messages = [patch.next_on ? tr('pets.doneSaved', { date: day(patch.next_on) }) : tr('pets.doneOnce')];
     const item = task.stock_item_id ? stockById.get(task.stock_item_id) : null;
-    if (item && Number(task.stock_use) > 0) await useStock(item, Number(task.stock_use), messages);
+    if (item && Number(task.stock_use) > 0) await consumeStock(item, Number(task.stock_use), messages);
     onNotify(messages.join(' '));
   }
 

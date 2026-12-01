@@ -33,7 +33,7 @@ export default function PersonalizedHome({
  client,demo,user,homeId,canWrite,bills=[],utilities=[],tasks=[],displayName='',
  sampleExtras=null,onSampleShoppingChange=()=>{},onNavigate,onNewBill,onNewTask,onPay,onToggleTask,onRefresh,onNotify=()=>{},loaded=true
 }){
- const {t:tr,money,date,language}=useLanguage();
+ const {t:tr,money,date}=useLanguage();
  const shortDate=iso=>date(iso,{day:'numeric',month:'short'});
  const [prefs,setPrefs]=useState(()=>normalizeHomePreferences(DEFAULT_HOME_PREFERENCES));
  const [savedPrefs,setSavedPrefs]=useState(()=>normalizeHomePreferences(DEFAULT_HOME_PREFERENCES));

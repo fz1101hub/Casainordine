@@ -105,7 +105,7 @@ try {
   const taxInfo = await open(tr('nav.taxes'), () => /Voce \d/.test(document.querySelector('main')?.innerText || ''), 'Spese detraibili');
   check(taxInfo.count < 6000, `Spese detraibili: la pagina non disegna migliaia di righe (${taxInfo.count} elementi)`);
   check(await page.locator('.taxes-items li').count() === 100 && /Mostrate 100 di 1500/.test(await ui.main()), 'Spese detraibili: 100 voci alla volta, «Mostrate 100 di 1500»');
-  const docsInfo = await open(tr('nav.iddocs'), () => /Persona \d\d/.test(document.querySelector('main')?.innerText || ''), 'Documenti di famiglia');
+  await open(tr('nav.iddocs'), () => /Persona \d\d/.test(document.querySelector('main')?.innerText || ''), 'Documenti di famiglia');
   check(await page.locator('.iddocs-list li').count() === 150, 'Documenti: tutti e 150');
 
   // Home con tutti i riquadri nuovi.
