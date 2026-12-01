@@ -4,7 +4,7 @@
 // a mano; cosa controllare (pagamento, documento, codice fiscale); riepilogo, CSV e stampa per il
 // commercialista. Non calcola il rimborso: mostra le regole principali e rimanda al commercialista.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Receipt, Plus, Pencil, Trash2, Info, Download, Printer, AlertTriangle, FileText, Inbox } from 'lucide-react';
+import { Receipt, Plus, Pencil, Trash2, Info, Download, Printer, AlertTriangle, FileText, Inbox, FileSpreadsheet } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import ShowMore from './ShowMore';
 import { askConfirm } from './ConfirmDialog';
@@ -16,6 +16,8 @@ import { saveBlob } from '../lib/file-download.js';
 import { preparePhoto, looksHeic } from '../lib/image-prepare.js';
 import DecimalInput from './DecimalInput';
 import TaxCalendar from './TaxCalendar';
+import CafDossier from './CafDossier';
+import { cafDossier, cafWorkbook } from '../lib/caf-dossier.mjs';
 import { TAX_CATEGORIES, PAYMENT_METHODS, TAX_LIMITS, PAYMENT_NEEDED, taxRuleKey, normalizeTaxItem, itemWarnings, yearSummary, taxYears, taxCandidates, taxCsv, validTaxCode } from '../lib/taxes.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
@@ -150,6 +152,22 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     onNotify(tr('taxes.deleted'));
   }
 
+  // Fascicolo per il CAF: si mostra solo durante la stampa (PDF) e sparisce dopo.
+  const [printing, setPrinting] = useState(false);
+  const [calSettings, setCalSettings] = useState({});
+  useEffect(() => {
+    if (!printing) return undefined;
+    const done = () => setPrinting(false);
+    window.addEventListener('afterprint', done);
+    const timer = setTimeout(() => window.print(), 60);
+    return () => { clearTimeout(timer); window.removeEventListener('afterprint', done); };
+  }, [printing]);
+  const docName = item => docs[item.document_id]?.name || (item.document_id ? tr('taxes.csv.yes') : '');
+  function exportXlsx() {
+    const bytes = cafWorkbook(cafDossier(items, year, calSettings), tr, docName);
+    saveBlob(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), tr('taxes.caf.xlsxName', { year }));
+  }
+
   function exportCsv() {
     const rows = yearItems.map(i => ({ ...i, document_name: docs[i.document_id]?.name || '' }));
     saveBlob(new Blob([taxCsv(rows, year, tr)], { type: 'text/csv;charset=utf-8' }), tr('taxes.csvName', { year }));
@@ -165,7 +183,8 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     {missing && <div className="informative"><Info size={17} /><p>{tr('taxes.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('taxes.demo')}</p></div>}
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('taxes.readOnly')}</p></div>}
-    {!missing && <TaxCalendar client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} items={items} onNotify={onNotify} />}
+    {!missing && <TaxCalendar client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} items={items} onNotify={onNotify} onSettings={setCalSettings} />}
+    {printing && <CafDossier dossier={cafDossier(items, year, calSettings)} docName={docName} today={today} />}
     {!missing && <div className="extra-layout">
       <section className="panel extra-panel">
         <div className="taxes-year">
@@ -181,8 +200,10 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
           </li>)}</ul>
           <p className="taxes-total"><span>{tr('taxes.total')}</span><b>{money(total)}</b></p>
           <div className="extra-buttons">
+            <button className="btn btn-soft" onClick={() => setPrinting(true)}><FileText size={15} aria-hidden="true" /> {tr('taxes.caf.pdf')}</button>
+            <button className="btn btn-soft" onClick={exportXlsx}><FileSpreadsheet size={15} aria-hidden="true" /> {tr('taxes.caf.xlsx')}</button>
             <button className="btn btn-soft" onClick={exportCsv}><Download size={15} /> {tr('taxes.exportCsv')}</button>
-            <button className="btn btn-soft" onClick={() => window.print()}><Printer size={15} /> {tr('taxes.print')}</button>
+            <button className="btn btn-soft" onClick={() => { setPrinting(false); setTimeout(() => window.print(), 60); }}><Printer size={15} /> {tr('taxes.print')}</button>
           </div>
         </>}
         {writable && !form && <div className="extra-buttons">
