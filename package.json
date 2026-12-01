@@ -55,6 +55,7 @@
     "test:fresh-data": "node scripts/prove-dati-recenti.mjs",
     "test:account-language": "node scripts/prove-lingua-account.mjs",
     "test:year": "node scripts/prove-resoconto.mjs",
+    "test:high-bills": "node scripts/prove-bollette-care.mjs",
     "test:taxcal": "node scripts/prove-scadenze-fiscali.mjs",
     "test:many-sections": "node scripts/prove-molti-dati-sezioni.mjs",
     "test:pets": "node scripts/prove-animali.mjs"

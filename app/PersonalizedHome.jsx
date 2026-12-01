@@ -12,6 +12,7 @@ import {textGroup} from '../lib/i18n-core.mjs';
 import { friendlyError, shownError } from '../lib/friendly-error.mjs';
 import WhatsNew from './WhatsNew';
 import { useStableCallback } from './use-stable';
+import HighBillTag from './HighBillTag';
 import {
   DEFAULT_HOME_PREFERENCES,HOME_WIDGETS,normalizeHomePreferences,
   moveHomeWidget,toggleHomeWidget
@@ -31,7 +32,7 @@ function HomeWidget({title,icon:Icon,count,actionLabel,onAction,children}){
 }
 
 export default function PersonalizedHome({
- client,demo,user,homeId,canWrite,bills=[],utilities=[],tasks=[],displayName='',
+ client,demo,user,homeId,canWrite,bills=[],highBills=null,utilities=[],tasks=[],displayName='',
  sampleExtras=null,onSampleShoppingChange=()=>{},onNavigate,onNewBill,onNewTask,onPay,onToggleTask,onRefresh,onNotify=()=>{},loaded=true
 }){
  const {t:tr,money,date}=useLanguage();
@@ -155,7 +156,7 @@ export default function PersonalizedHome({
     onAction={()=>onNavigate('bills')} actionLabel={tr('home.openAll')}>
     {urgent>0&&<p className="home3-alert"><Bell size={15}/> {tr('home.widget.bills.alert',{count:urgent})}</p>}
     {openBills.length?<div className="home3-rows">{openBills.slice(0,limit).map(b=><div className="home3-item" key={b.id}>
-      <div><b>{b.title}</b><small>{b.supplier||b.category} · {shortDate(b.due_date)}</small></div>
+      <div><b>{b.title}</b><small>{b.supplier||b.category} · {shortDate(b.due_date)}</small>{highBills?.has(b.id)&&<HighBillTag info={highBills.get(b.id)}/>}</div>
       <div className="home3-item-actions"><strong>{money(Number(b.amount)||0)}</strong>
        <button type="button" className="home3-check" title={tr('home.bill.markPaid',{title:b.title})} aria-label={tr('home.bill.markPaid',{title:b.title})} disabled={!canWrite} onClick={()=>onPay(b)}><Check size={17}/></button>
       </div></div>)}</div>:<p className="home3-empty">{tr('home.widget.bills.empty')}</p>}

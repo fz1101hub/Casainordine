@@ -192,6 +192,9 @@ jobs:
       - name: Resoconto dell'anno (totali, confronto, stampa)
         timeout-minutes: 5
         run: node scripts/prove-resoconto.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Bolletta più cara del solito (elenco, Home, campanella)
+        timeout-minutes: 5
+        run: node scripts/prove-bollette-care.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Previsione delle uscite
         timeout-minutes: 4
         run: node scripts/prove-previsione.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
