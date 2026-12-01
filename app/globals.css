@@ -774,3 +774,20 @@ select{min-height:24px}
 .taxcal-docs label{display:flex;gap:.5rem;align-items:flex-start}
 @media(max-width:550px){.taxcal-list li{flex-wrap:wrap}.taxcal-list li .btn{width:100%;justify-content:center}}
 .taxcal>p.muted:last-child{margin-top:1rem}
+/* Fascicolo per il CAF: solo in stampa (PDF). */
+.caf-dossier{color:#000;font-size:11pt}
+@media print{
+.extra-main:has(>.caf-dossier)>:not(.caf-dossier){display:none!important}
+.caf-dossier h1{font-size:17pt;margin:0 0 4pt}
+.caf-dossier h2{font-size:12.5pt;margin:14pt 0 6pt;break-after:avoid}
+.caf-dossier table{width:100%;border-collapse:collapse;font-size:9.5pt}
+.caf-dossier th,.caf-dossier td{border-bottom:1px solid #999;padding:3pt 4pt;text-align:left;vertical-align:top}
+.caf-dossier td:last-child,.caf-dossier th:last-child,.caf-dossier .num{text-align:right;white-space:nowrap}
+.caf-dossier tfoot th,.caf-dossier tfoot td{font-weight:700;border-top:1.5px solid #000}
+.caf-dossier tr{break-inside:avoid}
+.caf-dossier .caf-warn td{background:#fff1e6}
+.caf-dossier ul{list-style:none;padding:0;margin:0}
+.caf-dossier li{margin:0 0 3pt}
+.caf-dossier small{color:#333}
+.caf-made,.caf-note{color:#333;font-size:9pt;margin:8pt 0 0}
+}

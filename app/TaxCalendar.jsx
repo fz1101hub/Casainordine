@@ -12,7 +12,7 @@ import { TAX_GROUPS, normalizeTaxSettings, taxAgenda, taxChecklist, taxYearFor, 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205']);
 const REMIND = [7, 14, 30];
 
-export default function TaxCalendar({ client, demo, user, homeId, canWrite, items = [], onNotify = () => {} }) {
+export default function TaxCalendar({ client, demo, user, homeId, canWrite, items = [], onNotify = () => {}, onSettings = () => {} }) {
   const { t: tr, date } = useLanguage();
   const today = todayRome();
   const [settings, setSettings] = useState(() => normalizeTaxSettings({})), [rowId, setRowId] = useState(null);
@@ -56,6 +56,8 @@ export default function TaxCalendar({ client, demo, user, homeId, canWrite, item
     } finally { setSaving(false); }
   }
 
+  // La pagina usa le stesse impostazioni per i documenti pronti nel fascicolo per il CAF.
+  useEffect(() => { onSettings(settings); }, [settings]);
   const agenda = useMemo(() => taxAgenda(settings, today), [settings, today]);
   const taxYear = taxYearFor(today);
   const checklist = useMemo(() => taxChecklist(settings, items, taxYear), [settings, items, taxYear]);

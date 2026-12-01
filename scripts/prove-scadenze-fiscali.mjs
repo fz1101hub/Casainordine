@@ -2,10 +2,13 @@
 // accesso e il Supabase finto. Il giorno è fisso: 26 novembre 2026 alle 10 di Roma.
 // Controlla: scelta di 730 e IMU salvata; prossime scadenze con le date giuste; «Fatto» e «Riapri»;
 // preavviso; documenti per il 730/2027 con le voci registrate e «pronto»; tutto resta dopo aver
-// ricaricato; interruttore delle notifiche; telefono e accessibilità.
+// ricaricato; fascicolo per il CAF (foglio Excel e PDF); interruttore delle notifiche; telefono e
+// accessibilità.
 // Uso: node scripts/prove-scadenze-fiscali.mjs [http://localhost:3000]
 import { checker, startScenario, openPage, launch } from './accesso-comune.mjs';
 import { translate } from '../lib/i18n.mjs';
+import { readFileSync } from 'node:fs';
+import { unzipSync, strFromU8 } from 'fflate';
 
 const { check, finish } = checker('Scadenze fiscali di famiglia');
 const tr = (key, params) => translate('it', key, params);
@@ -81,6 +84,35 @@ try {
     && (await text(rows.first())).includes('Fatta'), 'dopo aver ricaricato: scelte, fatto e documenti');
 
   if (process.env.SHOT) await panel.screenshot({ path: `${process.env.SHOT}-computer.png` });
+  // 5b. Fascicolo per il CAF: foglio Excel e PDF (stampa) con il riepilogo e i documenti pronti.
+  const summaryPanel = main.locator('.extra-layout .extra-panel').first();
+  await summaryPanel.getByRole('combobox', { name: new RegExp('^' + tr('taxes.year')) }).selectOption('2026');
+  await page.waitForTimeout(300);
+  const [download] = await Promise.all([page.waitForEvent('download'), main.getByRole('button', { name: tr('taxes.caf.xlsx') }).click()]);
+  check(download.suggestedFilename() === 'spese-detraibili-2026.xlsx', `nome del foglio (${download.suggestedFilename()})`);
+  const xlsxPath = '/tmp/prova-fascicolo-caf.xlsx';
+  await download.saveAs(xlsxPath);
+  const files = unzipSync(readFileSync(xlsxPath));
+  const summarySheet = strFromU8(files['xl/worksheets/sheet1.xml'] || new Uint8Array()), itemsSheet = strFromU8(files['xl/worksheets/sheet2.xml'] || new Uint8Array());
+  check(/Spese per il 730\/2027 \(redditi 2026\)/.test(summarySheet) && /<v>3<\/v>/.test(summarySheet) && /<v>375<\/v>/.test(summarySheet), 'Excel: riepilogo con 3 voci e 375 €');
+  check(/Certificazione Unica \(CU\)[^]*?sì/.test(summarySheet), 'Excel: CU pronta');
+  check((itemsSheet.match(/<row /g) || []).length === 4 && /<v>210<\/v>/.test(itemsSheet), 'Excel: tre voci con gli importi come numeri');
+  await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
+  await main.getByRole('button', { name: tr('taxes.caf.pdf') }).click();
+  await main.locator('.caf-dossier').waitFor({ state: 'attached', timeout: 5000 });
+  await page.waitForTimeout(200);
+  check(await page.evaluate(() => window.__printed) === 1, 'PDF: si apre la stampa');
+  check(!(await main.locator('.caf-dossier').isVisible()), 'sullo schermo il fascicolo non si vede');
+  await page.emulateMedia({ media: 'print' });
+  const dossier = await text(main.locator('.caf-dossier'));
+  check(await main.locator('.caf-dossier').isVisible() && !(await panel.isVisible()), 'in stampa si vede solo il fascicolo');
+  check(dossier.startsWith('Spese per il 730/2027 (redditi 2026)') && /Totale delle spese 3 375,00 €/.test(dossier) && /☑ Certificazione Unica/.test(dossier) && /Sport dei ragazzi · 210,00 €/.test(dossier), `PDF: riepilogo, documenti e dettaglio (${dossier.slice(0, 160)})`);
+  if (process.env.SHOT) await page.pdf({ path: `${process.env.SHOT}-fascicolo.pdf`, format: 'A4' });
+  await page.emulateMedia({ media: 'screen' });
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await page.waitForTimeout(200);
+  check(await main.locator('.caf-dossier').count() === 0, 'dopo la stampa il fascicolo sparisce');
+
   // 6. Telefono e accessibilità.
   const violations = await ui.axe();
   check(!violations.length, `accessibilità (${violations.join(', ')})`);
