@@ -140,7 +140,7 @@ test('Migrazione v4.1: ex membri con il nome, identificativi conservati, saldi c
 });
 
 test('Interfaccia: nomi degli ex membri in spese, saldi e attività', () => {
-  const hub = source('app/HouseholdHub.jsx'), page = source('app/page.jsx');
+  const hub = source('app/HouseholdHub.jsx'), page = source('app/MainApp.jsx');
   assert.match(hub, /from\('home_former_members'\)\.select\('user_id,display_name,left_at'\)/);
   assert.match(hub, /nameOf\(e\.paid_by\)/); assert.match(hub, /nameOf\(s\.user_id\)/);
   assert.match(hub, /balanceRows\(\{members:rows\.members,former:rows\.former/);

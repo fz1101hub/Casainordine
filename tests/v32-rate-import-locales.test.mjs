@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {translate, LANGUAGES} from '../lib/i18n.mjs';
 
-const page=readFileSync(new URL('../app/page.jsx',import.meta.url),'utf8');
+const page=readFileSync(new URL('../app/MainApp.jsx',import.meta.url),'utf8');
 const keys=['title','help','supplier','supplierPlaceholder','unit','unitPlaceholder','upload','localPrivacy','paste','recognize','pastedSource'];
 test('condominium installment import has all six translations',()=>{
  for(const language of LANGUAGES){

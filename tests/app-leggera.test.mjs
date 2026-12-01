@@ -54,7 +54,7 @@ test('l’app non usa Realtime, Edge Functions né bucket analytics', () => {
 });
 
 test('la Home non scarica all’avvio CSV, piani rate, lettura documenti e controlli antifrode', () => {
-  const page = read('app/page.jsx');
+  const page = read('app/MainApp.jsx');
   for (const mod of ['csv', 'bank-csv', 'rate-plan', 'document-import', 'v20-core']) {
     assert.doesNotMatch(page, new RegExp(`^import [^;]*from '\\.\\./lib/${mod}\\.mjs';`, 'm'), `${mod} importato all'avvio`);
     // import() dinamico, da solo o dentro Promise.all (CSV ed estratti conto insieme).

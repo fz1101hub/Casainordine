@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {translate,LANGUAGES} from '../lib/i18n.mjs';
 
-const page=readFileSync(new URL('../app/page.jsx',import.meta.url),'utf8');
+const page=readFileSync(new URL('../app/MainApp.jsx',import.meta.url),'utf8');
 const start=page.indexOf("{tab==='connect'&&");
 const end=page.indexOf("{['household','budget'",start);
 const section=page.slice(start,end);

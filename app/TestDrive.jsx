@@ -9,7 +9,7 @@ import {buildFiveMinuteBriefing} from '../lib/v21-core.mjs';
 import {todayRome} from '../lib/dates.mjs';
 import {textGroup} from '../lib/i18n-core.mjs';
 import {localizeDemoFixtures} from '../lib/v32-demo-fixture-labels.mjs';
-import {useLanguage,LanguageSelector} from './LanguageProvider';
+import {useLanguage,LanguageSelector,withMainTexts} from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 
 const NAV=[
@@ -22,7 +22,9 @@ const NAV=[
 ];
 const HOME_DEMO_PREFS_KEY='casainordine-home-v3-demo';
 
-export default function TestDrive(){
+// Usa i testi del resto dell'app (lib/i18n-core.mjs, CORE_PREFIXES): si apre quando sono arrivati.
+export default withMainTexts(TestDrive);
+function TestDrive(){
  const {t:tr,date,money}=useLanguage();
  const copy=textGroup(tr,'demo.copy.');
  const when=d=>date(d,{day:'numeric',month:'short',year:'numeric'});

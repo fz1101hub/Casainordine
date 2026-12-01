@@ -63,7 +63,7 @@ test('Errori del database: messaggio tradotto, dettaglio solo in console', () =>
 });
 
 test('Nei componenti non restano i testi e gli errori grezzi corretti', () => {
-  const page = source('app/page.jsx'), home = source('app/PersonalizedHome.jsx'), sample = source('app/SampleAccountSetup.jsx');
+  const page = source('app/MainApp.jsx'), home = source('app/PersonalizedHome.jsx'), sample = source('app/SampleAccountSetup.jsx');
   for (const text of ['Casella email collegata!', 'Lettura del piano rate…', 'Preparazione del documento…', 'Lettura della bolletta ricevuta via email…',
     'PDF lungo:', 'Mittente associato in passato', 'Attenzione: autenticazione del mittente']) assert.ok(!page.includes(text), text);
   assert.doesNotMatch(page, /notify\(error\.message\)/);

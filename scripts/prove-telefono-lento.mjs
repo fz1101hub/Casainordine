@@ -12,7 +12,9 @@
 import { writeFileSync } from 'node:fs';
 import { BASE, checker, startScenario, launch } from './accesso-comune.mjs';
 
-const JS_BUDGET_KB = 300;
+// 240 KB dal 1° dicembre 2026: con l'accesso separato dal resto dell'app (app/page.jsx) la prima visita
+// scarica 206 KB; prima il limite era 300 e si era arrivati a 296.
+const JS_BUDGET_KB = 240;
 const NETWORK = { offline: false, latency: 562.5, downloadThroughput: 1.44e6 / 8, uploadThroughput: 675e3 / 8 };
 const PHONE = { viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true, locale: 'it-IT',
   userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' };

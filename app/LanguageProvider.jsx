@@ -1,9 +1,11 @@
 'use client';
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {db} from '../lib/supabase-browser';
-import {browserLanguage,DEFAULT_LANGUAGE,SECTIONS,formatDate,formatMoney,interpolate,LANGUAGES,localeFor,normalizeLanguage,languageStorageKey,pluralKey} from '../lib/i18n-core.mjs';
+import {browserLanguage,DEFAULT_LANGUAGE,MAIN_TEXTS,SECTIONS,formatDate,formatMoney,interpolate,LANGUAGES,localeFor,normalizeLanguage,languageStorageKey,pluralKey} from '../lib/i18n-core.mjs';
 // Solo l'italiano arriva con l'app (serve per la prima pagina, che è in italiano); le altre lingue
 // si scaricano quando servono, una alla volta (lib/i18n-dicts/, generati da scripts/build-i18n.mjs).
+// Con la pagina arrivano solo i testi dell'accesso; quelli del resto dell'app (<lingua>.main.json)
+// quando serve l'app (useMainTexts, app/page.jsx).
 import italian from '../lib/i18n-dicts/it.json';
 
 const dictionaries={it:italian};
@@ -22,7 +24,8 @@ function loadSection(lang,section){
 function lookup(lang,key){
  const prefix=key.slice(0,key.indexOf('.')),section=SECTIONS.includes(prefix)?prefix:'';
  return section?sections[lang+'.'+section]?.[key]??sections['it.'+section]?.[key]
-  :(dictionaries[lang]||italian)[key]??italian[key];
+  :sections[lang+'.'+MAIN_TEXTS]?.[key]??(dictionaries[lang]||italian)[key]
+   ??sections['it.'+MAIN_TEXTS]?.[key]??italian[key];
 }
 function translate(lang,key,params){
  // «1 bolletta», non «1 bollette»: la variante singolare se c'è (pluralKey).
@@ -49,6 +52,8 @@ export function LanguageProvider({children}){
  // Errore di salvataggio della lingua: si scrive nella lingua scelta quando si mostra, anche se il suo
  // dizionario arriva dopo l'errore (prima poteva restare in italiano: scripts/prove-lingua-account.mjs).
  const [saveFailed,setSaveFailed]=useState(false);
+ // Testi del resto dell'app richiesti (wantMainTexts): da lì in poi arrivano in ogni lingua scelta.
+ const [mainWanted,setMainWanted]=useState(false);
  const authRequest=useRef(0);
  const selectionEpoch=useRef(0);
  const currentAccount=useRef(null);
@@ -93,11 +98,15 @@ export function LanguageProvider({children}){
  const [,setLoaded]=useState(0);
  useEffect(()=>{
   if(typeof document!=='undefined')document.documentElement.lang=language;
-  if(dictionaries[language])return;
+  const main=mainWanted&&!sections[language+'.'+MAIN_TEXTS];
+  if(dictionaries[language]&&!main)return;
   let active=true;
-  loadDictionary(language).then(()=>{if(active)setLoaded(n=>n+1);}).catch(()=>{});
+  const done=()=>{if(active)setLoaded(n=>n+1);};
+  if(!dictionaries[language])loadDictionary(language).then(done).catch(()=>{});
+  if(main)loadSection(language,MAIN_TEXTS).then(done).catch(()=>{});
   return()=>{active=false;};
- },[language]);
+ },[language,mainWanted]);
+ const wantMainTexts=useCallback(()=>setMainWanted(true),[]);
  const setLanguage=useCallback(async(code)=>{
   const next=normalizeLanguage(code);
   const epoch=++selectionEpoch.current;
@@ -118,7 +127,8 @@ export function LanguageProvider({children}){
    return false;
   }
  },[accountId]);
- const ready=Boolean(dictionaries[language]);
+ const mainReady=Boolean(sections[language+'.'+MAIN_TEXTS]);
+ const ready=Boolean(dictionaries[language])&&(!mainWanted||mainReady);
  // I testi stanno nei dizionari fuori da React: «ready» rifà le funzioni quando arriva quello della
  // lingua scelta, così chi le usa ridisegna con le parole giuste. Per il resto cambiano solo con la
  // lingua (non, per esempio, con un errore di salvataggio): le sezioni che rileggono i dati quando
@@ -131,8 +141,9 @@ export function LanguageProvider({children}){
  }),[language,ready]);
  const value=useMemo(()=>({
   language,locale:localeFor(language),languages:LANGUAGES,...formatters,setLanguage,
-  saveError:saveFailed?formatters.t('settings.language.error'):''
- }),[language,formatters,setLanguage,saveFailed]);
+  saveError:saveFailed?formatters.t('settings.language.error'):'',
+  mainReady,wantMainTexts
+ }),[language,formatters,setLanguage,saveFailed,mainReady,wantMainTexts]);
  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 // Scarica i testi di una sezione (oggi solo v20) nella lingua scelta; restituisce true quando ci sono.
@@ -160,6 +171,33 @@ export function withSection(section,Component){
  }
  SectionTexts.displayName=`WithSection(${section})`;
  return SectionTexts;
+}
+// Chi ha già una sessione su questo dispositivo vedrà subito l'app: i suoi testi si cominciano a
+// scaricare prima ancora di disegnare la pagina (app/page.jsx), nella lingua del dispositivo.
+export function preloadMainTexts(){
+ if(typeof window==='undefined')return;
+ loadSection(deviceLanguage(),MAIN_TEXTS).catch(()=>{});
+}
+// Testi del resto dell'app: li chiede (start) chi sta per mostrarla; true quando sono arrivati nella
+// lingua scelta. Resta true anche se poi si cambia lingua: intanto si vede l'italiano, come per il
+// dizionario principale, invece di chiudere e riaprire l'app.
+export function useMainTexts(){
+ const {mainReady,wantMainTexts}=useLanguage();
+ const [seen,setSeen]=useState(false);
+ if(mainReady&&!seen)setSeen(true);
+ return {ready:seen||mainReady,start:wantMainTexts};
+}
+// Una pagina che usa i testi del resto dell'app (per esempio la prova in /prova): finché non sono
+// arrivati si vede «Caricamento…».
+export function withMainTexts(Component){
+ function MainTexts(props){
+  const {ready,start}=useMainTexts();
+  const {t}=useLanguage();
+  useEffect(()=>{start();},[start]);
+  return ready?<Component {...props}/>:<p className="import-progress" role="status">{t('general.loading')}</p>;
+ }
+ MainTexts.displayName=`WithMainTexts(${Component.displayName||Component.name||'Component'})`;
+ return MainTexts;
 }
 export function useLanguage(){
  const value=useContext(LanguageContext);

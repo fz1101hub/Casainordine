@@ -80,7 +80,7 @@ test('Migrazione v45: un profilo per spazio, una voce fatta per stagione, access
 });
 
 test('Collegamenti: menu, sezione a parte, attività con la scadenza della stagione', () => {
-  const page = read('app/page.jsx');
+  const page = read('app/MainApp.jsx');
   assert.match(page, /\{id:'seasonal',icon:SunSnow\}/);
   assert.match(page, /onAddTask=\{addTaskQuick\}/);
   assert.match(page, /async function addTaskQuick\(\{title,due_date\}\)/);

@@ -57,7 +57,7 @@ test('migrazione v50: scelta personale e registro solo per il server', () => {
 });
 
 test('impostazioni: interruttore per le email, nelle 6 lingue', () => {
-  const page = read('../app/page.jsx');
+  const page = read('../app/MainApp.jsx');
   assert.match(page, /toggleReminderEmails/);
   assert.match(page, /update\(\{reminder_emails:enabled\}\)/);
   assert.match(page, /disabled=\{!data\.profile\?\.reminders_enabled\}/);
