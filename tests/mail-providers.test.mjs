@@ -71,6 +71,7 @@ test('Microsoft Graph sync stores candidate PDF once and rotates encrypted refre
       if(url.endsWith('/token'))return makeJson({access_token:'graph-token',refresh_token:'refresh-updated'});
       if(url.includes('/mailFolders/inbox/messages?'))return makeJson({value:[{id:'MSG-1',subject:'Bolletta gas',from:{emailAddress:{address:'fatture@fornitore.it'}},receivedDateTime:'2026-11-01T10:00:00Z',hasAttachments:true}]});
       if(url.includes('/MSG-1?$select=internetMessageHeaders'))return makeJson({internetMessageHeaders:[]});
+      if(url.includes('/MSG-1?$select=body'))return makeJson({body:{contentType:'text',content:'In allegato la bolletta.'}});
       if(url.includes('/MSG-1/attachments?'))return makeJson({value:[{'@odata.type':'#microsoft.graph.fileAttachment',id:'ATT-1',name:'bolletta.pdf',contentType:'application/pdf',size:pdf.length,contentBytes:pdf.toString('base64')}]});
       throw new Error(`Unexpected request: ${url}`);
     };

@@ -29,20 +29,28 @@ const pdf = lines => ({ name: 'bolletta.pdf', type: 'application/pdf', bytes: te
 const png = name => ({ name, type: 'image/png', bytes: Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4c50000000049454e44ae426082', 'hex') });
 
 // Casella finta: gli stessi metodi di ImapFlow che usa la sincronizzazione.
-function mailbox(messages, { fail = false } = {}) {
+const fetched = { heads: 0 };
+function mailbox(messages, { fail = false, validity = 777 } = {}) {
   const byUid = new Map(messages.map((m, i) => [i + 1, m]));
   return {
-    mailbox: { uidValidity: 777 },
+    mailbox: { uidValidity: validity },
     on() {},
     async connect() { if (fail) throw new Error('AUTHENTICATIONFAILED password sbagliata per mario@example.org: segreto123'); },
     async getMailboxLock() { return { release() {} }; },
-    async search() { return [...byUid.keys()]; },
+    // Ricerca nel testo (or: [{body}]) come un server vero; senza or tutte le email.
+    async search(query = {}) {
+      if (!query.or) return [...byUid.keys()];
+      return [...byUid.keys()].filter(uid => query.or.some(q => byUid.get(uid).toString('utf8').toLowerCase().includes(String(q.body).toLowerCase())));
+    },
     async fetchOne(uid, what) {
       const raw = byUid.get(uid);
       if (what.source) return { source: raw };
+      fetched.heads++;
       const head = raw.toString('latin1').split('\r\n\r\n')[0];
       const subject = head.match(/^Subject: (.*)$/m)?.[1] || '', from = head.match(/^From: .*?<?([^<>\s]+@[^<>\s]+)>?$/m)?.[1] || '';
-      return { size: raw.length, envelope: { subject, from: [{ address: from }] } };
+      // Struttura con i nomi degli allegati, come BODYSTRUCTURE.
+      const childNodes = [...raw.toString('latin1').matchAll(/filename="([^"]+)"/g)].map(m => ({ type: 'application/octet-stream', disposition: 'attachment', dispositionParameters: { filename: m[1] } }));
+      return { uid, size: raw.length, envelope: { subject, from: [{ address: from }] }, ...(what.bodyStructure ? { bodyStructure: { type: 'multipart/mixed', childNodes } } : {}) };
     },
     async logout() {}, close() {},
   };
@@ -127,4 +135,26 @@ test('casella che rifiuta l\'accesso: errore generico, senza password né dettag
   assert.match(String(cause?.message), /AUTHENTICATIONFAILED/, "l'errore originale arriva solo a onError");
   assert.equal(connection().status, 'error');
   assert.doesNotMatch(JSON.stringify(connection()) + result.error, /segreto123|AUTHENTICATIONFAILED|password-per-app/);
+});
+
+// Audit 1° dicembre 2026: si guardavano solo le 12 email più recenti. Una bolletta seguita da 20 email
+// qualsiasi e una ricevuta di pagamento con un oggetto generico vengono trovate; le altre email si
+// leggono solo nell'intestazione (nessun download).
+test('casella piena: la bolletta dietro 20 email recenti e la ricevuta con oggetto generico si trovano', async () => {
+  const bill = mime({ from: 'GasNord Energia <bollette@gasnord.example>', subject: 'Documento di novembre', attachments: [pdf(['GasNord Energia S.r.l.', 'Bolletta gas', 'TOTALE DA PAGARE 77,30 €', 'Scadenza 21/12/2026'])] });
+  const noise = Array.from({ length: 20 }, (_, i) => mime({ from: `amico${i}@example.net`, subject: `Ciao ${i}`, text: 'Ci vediamo domani?' }));
+  const before = docs().length, sources = [];
+  const box = mailbox([bill, ...noise], { validity: 901 });
+  const fetchOne = box.fetchOne.bind(box);
+  box.fetchOne = async (uid, what) => { if (what.source) sources.push(uid); return fetchOne(uid, what); };
+  const result = await syncOk({ imapClient: box, messageLimit: 12 });
+  assert.equal(result.imported, 1, JSON.stringify(result));
+  assert.equal(docs().length, before + 1);
+  assert.deepEqual(sources, [1], 'scaricata per intero solo la bolletta');
+  const receipt = mime({ from: 'Banca <avvisi@banca.example>', subject: 'Notifica', text: 'Gentile cliente, pagamento effettuato di 77,30 euro a GasNord Energia.' });
+  const box2 = mailbox([receipt, ...noise], { validity: 902 });
+  const fetchOne2 = box2.fetchOne.bind(box2), sources2 = [];
+  box2.fetchOne = async (uid, what) => { if (what.source) sources2.push(uid); return fetchOne2(uid, what); };
+  await syncOk({ imapClient: box2, messageLimit: 12 });
+  assert.deepEqual(sources2, [1], 'la ricevuta trovata dalla ricerca nel testo');
 });
