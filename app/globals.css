@@ -925,3 +925,15 @@ label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--gr
 .year-chart-forecast .year-chart-plot span{background:repeating-linear-gradient(135deg,var(--green-tint) 0 4px,var(--surface) 4px 7px)}
 .year-chart-forecast li.top .year-chart-plot span{background:repeating-linear-gradient(135deg,var(--green) 0 4px,var(--green-tint) 4px 7px)}
 @media(max-width:520px){.year-stats-2{grid-template-columns:1fr}}
+/* Possibili doppioni nelle bollette (lib/bill-duplicates.mjs) */
+.duplicates-panel{margin-bottom:18px;border-color:var(--t-bd-f4dfd2)}
+.duplicates-panel h2{display:flex;align-items:center;gap:7px}
+.duplicate-list{list-style:none;margin:0;padding:0 21px 12px}
+.duplicate-item{border-top:1px solid var(--t-bd-f0f3f0);padding:12px 0}
+.duplicate-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.duplicate-bill{display:flex;align-items:center;gap:10px;justify-content:space-between;border:1px solid var(--t-bd-f0f3f0);border-radius:11px;padding:10px 12px;min-width:0}
+.duplicate-bill .mini-bill-info b{display:flex;align-items:center;gap:6px;white-space:normal}
+.duplicate-delete{flex:none;min-height:36px;padding:6px 10px;font-size:12px}
+.duplicate-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-top:8px}
+.duplicate-foot p{margin:0;color:var(--muted);font-size:12px}
+.duplicate-more{padding:0 21px 16px}
