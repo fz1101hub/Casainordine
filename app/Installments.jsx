@@ -14,7 +14,7 @@ import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
 import DecimalInput from './DecimalInput';
 import ShowMore from './ShowMore';
-import { PLAN_KINDS, PLAN_TAX, TAX_CHOICES, TEMPLATES, KIND_TEMPLATES, REMIND_CHOICES, INST_LIMITS, normalizePlan, normalizeInstallment,
+import { PLAN_KINDS, PLAN_TAX, TAX_CHOICES, TEMPLATES, KIND_TEMPLATES, REMIND_CHOICES, INST_LIMITS, LOCAL_RATES, normalizePlan, normalizeInstallment,
   generateInstallments, installmentState, installmentAgenda, monthTotal, planSummary } from '../lib/installments.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
@@ -106,7 +106,8 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
     const template = (KIND_TEMPLATES[plan.kind] || ['custom'])[0];
     setItemForm(null); setPayForm(null);
     setGen({ planId: plan.id, template, from: today, count: template === 'domestic_pay' ? 12 : template === 'monthly' ? 10 : 2, every: 1, day: Number(today.slice(8)), amount: '', thirteenth: true,
-      schoolYear: Number(today.slice(5, 7)) >= 7 ? Number(today.slice(0, 4)) : Number(today.slice(0, 4)) - 1, skip: {} });
+      schoolYear: Number(today.slice(5, 7)) >= 7 ? Number(today.slice(0, 4)) : Number(today.slice(0, 4)) - 1, skip: {},
+      name: 'TARI', dates: Array.from({ length: LOCAL_RATES }, () => ({ due_on: '', amount: '' })) });
   }
   const preview = useMemo(() => (gen ? generateInstallments(gen.template, { ...gen, today, amount_cents: gen.amount ? Math.round(Number(gen.amount) * 100) : null }, tr, monthName) : []), [gen, today, tr, monthName]);
   // Di partenza si aggiungono le rate da oggi in poi; quelle passate si possono spuntare.
@@ -228,7 +229,15 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
               {[0, 1].map(n => { const y = Number(today.slice(0, 4)) - 1 + n; return <option key={y} value={y}>{`${y}/${y + 1}`}</option>; })}</select></Field>
             <Field label={tr('inst.dayOfMonth')}><input type="number" min="1" max="31" value={gen.day} onChange={e => setGen(g => ({ ...g, day: e.target.value, skip: {} }))} /></Field>
           </div>}
-          {!['domestic_inps', 'artisans_inps', 'income_taxes', 'vat_quarterly'].includes(gen.template) && <Field label={tr('inst.amountEach')}><DecimalInput decimals={2} min="0" max={INST_LIMITS.maxCents / 100} value={gen.amount} onChange={e => setGen(g => ({ ...g, amount: e.target.value }))} /></Field>}
+          {gen.template === 'local_dates' && <fieldset className="inst-local">
+            <legend>{tr('inst.localNotice')}</legend>
+            <Field label={tr('inst.localName')}><input maxLength={40} value={gen.name} onChange={e => setGen(g => ({ ...g, name: e.target.value, skip: {} }))} /></Field>
+            {gen.dates.map((row, index) => <div className="extra-row" key={index}>
+              <Field label={tr('inst.localDate', { number: index + 1 })}><input type="date" value={row.due_on} onChange={e => setGen(g => ({ ...g, skip: {}, dates: g.dates.map((r, i) => (i === index ? { ...r, due_on: e.target.value } : r)) }))} /></Field>
+              <Field label={tr('inst.localAmount', { number: index + 1 })}><DecimalInput decimals={2} min="0" max={INST_LIMITS.maxCents / 100} value={row.amount} onChange={e => setGen(g => ({ ...g, dates: g.dates.map((r, i) => (i === index ? { ...r, amount: e.target.value } : r)) }))} /></Field>
+            </div>)}
+          </fieldset>}
+          {!['domestic_inps', 'artisans_inps', 'income_taxes', 'vat_quarterly', 'local_dates'].includes(gen.template) && <Field label={tr('inst.amountEach')}><DecimalInput decimals={2} min="0" max={INST_LIMITS.maxCents / 100} value={gen.amount} onChange={e => setGen(g => ({ ...g, amount: e.target.value }))} /></Field>}
           {gen.template === 'domestic_pay' && <label className="extra-toggle"><input type="checkbox" checked={gen.thirteenth} onChange={e => setGen(g => ({ ...g, thirteenth: e.target.checked }))} />{tr('inst.thirteenth')}</label>}
           {preview.length > 0 ? <fieldset className="inst-preview"><legend>{tr('inst.preview', { count: preview.filter(included).length })}</legend>
             {preview.map((row, index) => <label key={index} className="extra-toggle"><input type="checkbox" checked={included(row, index)} onChange={e => setGen(g => ({ ...g, skip: { ...g.skip, [index]: !e.target.checked } }))} />

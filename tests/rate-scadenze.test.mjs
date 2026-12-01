@@ -56,7 +56,7 @@ test('rette, sport, stipendi e rate libere', () => {
   assert.deepEqual(gen('custom', { from: '2026-12-15', count: 3, every: 0 }).length, 1, 'una volta sola');
   assert.deepEqual(gen('custom', { from: '' }), []);
   for (const tpl of TEMPLATES) for (const lang of LANGS) {
-    const rows = generateInstallments(tpl, { today: TODAY, from: TODAY, count: 2, every: 1, schoolYear: 2026, thirteenth: true }, (k, p) => translate(lang, k, p), month);
+    const rows = generateInstallments(tpl, { today: TODAY, from: TODAY, count: 2, every: 1, schoolYear: 2026, thirteenth: true, dates: [{ due_on: TODAY, amount: '10' }] }, (k, p) => translate(lang, k, p), month);
     assert.ok(rows.length && rows.every(r => !/\{|inst\.gen/.test(r.label)), `${tpl} ${lang}`);
   }
 });
@@ -133,6 +133,28 @@ test('menu, backup, ricerca, migrazione', () => {
   const [row] = prepareRows('payment_installments', [{ id: 'i1', plan_id: 'p1', created_by: 'x', home_id: 'h' }], { userId: 'u', homeId: 'h2', ids });
   assert.deepEqual([row.id, row.plan_id, 'home_id' in row], ['I1', 'P1', false]);
   assert.ok(SEARCH_SOURCES.some(s => s.table === 'payment_plans' && s.tab === 'installments'));
-  for (const k of PLAN_KINDS) { assert.match(sql, new RegExp(`'${k}'`)); for (const lang of LANGS) assert.ok(TRANSLATIONS[lang]['inst.kind.' + k], `${lang} ${k}`); }
+  // L'elenco dei tipi è nell'ultima migrazione che lo cambia (v68: tributi del Comune).
+  const kinds = read('supabase/migrate_v68_tributi_comune.sql');
+  for (const k of PLAN_KINDS) { assert.match(kinds, new RegExp(`'${k}'`)); for (const lang of LANGS) for (const key of ['inst.kind.' + k, 'inst.titlePlaceholder.' + k]) assert.ok(TRANSLATIONS[lang][key], `${lang} ${key}`); }
   assert.match(sql, /'health','document','installment'\)\)/);
+});
+
+test('tributi del Comune: date dell\'avviso e IMU (1 dicembre 2026)', async () => {
+  const { KIND_TEMPLATES, LOCAL_RATES, PLAN_TAX } = await import('../lib/installments.mjs');
+  const it = (key, params) => translate('it', key, params);
+  assert.deepEqual(KIND_TEMPLATES.local_tax, ['local_dates', 'imu', 'custom']);
+  assert.equal(PLAN_TAX.local_tax, null, 'TARI e IMU non vanno nel 730');
+  const dates = [{ due_on: '2027-07-31', amount: '120.50' }, { due_on: '2027-04-30', amount: '' }, { due_on: 'non valida', amount: '9' }, { due_on: '2027-12-02', amount: '80' }, { due_on: '2027-10-31', amount: '1' }];
+  assert.deepEqual(generateInstallments('local_dates', { today: '2026-12-01', name: 'TARI', dates, amount_cents: 5000 }, it),
+    [{ label: '1ª rata TARI 2027', due_on: '2027-04-30', amount_cents: 5000 }, { label: '2ª rata TARI 2027', due_on: '2027-07-31', amount_cents: 12050 },
+      { label: '3ª rata TARI 2027', due_on: '2027-12-02', amount_cents: 8000 }], `al massimo ${LOCAL_RATES} righe lette, le date non valide saltate, in ordine`);
+  assert.deepEqual(generateInstallments('local_dates', { today: '2026-12-01', name: '', dates: [{ due_on: '2027-05-31', amount: '200' }] }, it),
+    [{ label: 'Tributo 2027 (rata unica)', due_on: '2027-05-31', amount_cents: 20000 }]);
+  assert.deepEqual(generateInstallments('imu', { today: '2026-12-01', amount_cents: 40000 }, it).map(r => [r.label, r.due_on, r.amount_cents]),
+    [['Saldo IMU 2026', '2026-12-16', 40000], ['Acconto IMU 2027', '2027-06-16', 40000]]);
+  assert.deepEqual(generateInstallments('imu', { today: '2028-06-17' }, it).map(r => [r.label, r.due_on]), [['Saldo IMU 2028', '2028-12-18'], ['Acconto IMU 2029', '2029-06-18']],
+    '16 dicembre 2028 sabato, 16 giugno 2029 sabato: primo giorno lavorativo');
+  for (const lang of LANGS) for (const key of ['inst.template.local_dates', 'inst.template.imu', 'inst.templateHelp.local_dates', 'inst.templateHelp.imu', 'inst.localNotice', 'inst.localName'])
+    assert.ok(TRANSLATIONS[lang][key], `${lang} ${key}`);
+  assert.match(read('scripts/db-tests.sh'), /migrate_v68_tributi_comune\.sql/);
 });
