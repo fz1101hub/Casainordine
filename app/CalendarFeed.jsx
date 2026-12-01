@@ -25,7 +25,14 @@ export default function CalendarFeed({client,onNotify}){
    }
   }
   refresh();
-  const {data:{subscription}}=client.auth.onAuthStateChange((event)=>{
+  // supabase-js manda SIGNED_IN anche a ogni ritorno sulla scheda, con la stessa persona: prima il
+  // collegamento appena creato (mostrato una volta sola) spariva. Si riparte solo se cambia l'account.
+  let account;
+  client.auth.getSession().then(({data})=>{if(account===undefined)account=data?.session?.user?.id||null;}).catch(()=>{});
+  const {data:{subscription}}=client.auth.onAuthStateChange((event,session)=>{
+   const next=session?.user?.id||null, same=account!==undefined&&next===account;
+   account=next;
+   if(event==='SIGNED_IN'&&same)return;
    if(event==='SIGNED_IN'||event==='SIGNED_OUT'||event==='USER_UPDATED'){
     authGeneration.current++;
     generation++;

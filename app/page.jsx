@@ -30,6 +30,7 @@ import { memberName } from '../lib/member-names.mjs';
 import dynamic from 'next/dynamic';
 import { askConfirm, askText } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
+import { inertOutside } from './inert-outside';
 
 // Le sezioni che non si vedono all'avvio si scaricano solo quando si aprono (secondo audit, A1):
 // prima arrivavano tutte insieme alla prima apertura dell'app.
@@ -260,7 +261,10 @@ export default function Page() {
       all('utilities','next_due_date'),
       all('house_tasks','due_date'),
       client.from('profiles').select('*').single(),
-      client.from('reminders').select('*,bills(id,title,supplier,due_date,amount,paid_at,home_id)').order('created_at',{ascending:false}).limit(30),
+      // Promemoria delle bollette ancora da pagare di questo spazio, filtrati nel database prima del limite:
+      // prima si prendevano gli ultimi 30 di tutti gli spazi e si filtrava dopo, e la campanella di una
+      // casa poteva restare vuota (audit, 1° dicembre 2026).
+      (q=>activeHomeId?q.eq('bills.home_id',activeHomeId):q.is('bills.home_id',null))(client.from('reminders').select('*,bills!inner(id,title,supplier,due_date,amount,paid_at,home_id)').is('bills.paid_at',null)).order('created_at',{ascending:false}).limit(30),
       client.from('user_suppliers').select('*').order('created_at',{ascending:true}),
       client.from('bill_summaries').select('*').order('summary_date',{ascending:false}).limit(12)
     ]);
@@ -279,7 +283,7 @@ export default function Page() {
     dataHome.current=err?undefined:(activeHomeId||null);
     if(!err)setDataLoaded(true);
     setData({bills:b.data||[],utilities:u.data||[],tasks:t.data||[],suppliers:sp.data||[],summaries:sm.data||[],profile:p.data||null,
-      reminders:(r.data||[]).filter(item=>item.bills&&!item.bills.paid_at&&item.bills.home_id===activeHomeId)});
+      reminders:(r.data||[]).filter(item=>item.bills&&!item.bills.paid_at&&(item.bills.home_id||null)===(activeHomeId||null))});
   },[client,activeHomeId]);
   // Tornando all'app (scheda o telefono riaperti) dopo almeno un minuto si ricaricano i dati: un altro
   // membro della casa può aver pagato, aggiunto o eliminato qualcosa nel frattempo.
@@ -315,8 +319,14 @@ export default function Page() {
       catch {setData(fakeData());}
       return;
     }
-    client.auth.getSession().then(({data:{session}})=>{setUser(session?.user||null);setInitializing(false);if(session){reloadRef.current();reloadHomesRef.current();}});
+    // Persona collegata: supabase-js manda SIGNED_IN anche a ogni ritorno sulla scheda con la stessa
+    // sessione, e prima ogni volta si ricaricava tutto (saltando il limite di un minuto più sotto).
+    let account;
+    client.auth.getSession().then(({data:{session}})=>{if(account===undefined)account=session?.user?.id||null;setUser(session?.user||null);setInitializing(false);if(session){reloadRef.current();reloadHomesRef.current();}});
     const {data:{subscription}} = client.auth.onAuthStateChange((event,session)=>{
+      const nextAccount=session?.user?.id||null, sameAccount=account!==undefined&&nextAccount===account;
+      account=nextAccount;
+      if(event==='SIGNED_IN'&&sameAccount)return;
       // Dopo un'uscita (anche per sessione scaduta) si ricarica la pagina: nello stato React
       // restano altrimenti chiave d'integrazione, testi incollati e moduli dell'account precedente.
       if(event==='SIGNED_OUT'){window.location.replace('/');return;}
@@ -352,9 +362,11 @@ export default function Page() {
     if(!dialogOpen)return;
     const previous=lastFocus.current;
     if(dialogRef.current&&!dialogRef.current.contains(document.activeElement))dialogRef.current.focus();
+    // Il resto della pagina non si raggiunge finché la finestra è aperta (app/inert-outside.js).
+    const restore=inertOutside(dialogRef.current?.closest('.modal-overlay'));
     const onKey=e=>{if(e.key!=='Escape')return;if(dialogState.current.capture)setCapture(null);else if(dialogState.current.ratePlan)setRatePlan(null);else if(!dialogState.current.documentBill)setModal(null);};
     document.addEventListener('keydown',onKey);
-    return ()=>{document.removeEventListener('keydown',onKey);if(previous?.isConnected&&typeof previous.focus==='function')previous.focus();};
+    return ()=>{document.removeEventListener('keydown',onKey);restore();if(previous?.isConnected&&typeof previous.focus==='function')previous.focus();};
   },[dialogOpen]);
   async function signOut(){
     // Questo dispositivo smette di ricevere le notifiche dell'account che esce.
@@ -379,14 +391,22 @@ export default function Page() {
   // eliminato la voce mentre questa pagina mostrava i dati vecchi. guard: condizione sul valore che
   // la pagina vedeva (per esempio «ancora da pagare»). Se nessuna riga cambia lo si dice e si
   // ricaricano i dati, invece di confermare un'operazione che non è avvenuta o di sovrascrivere.
+  // Una scrittura per voce alla volta: con un doppio clic la seconda trovava la riga già cambiata e
+  // diceva «un altro membro della casa l'ha cambiata», anche nello spazio personale (audit, 1° dicembre 2026).
+  const savingRows=useRef(new Set());
   async function updateRow(table,id,patch,key=table,guard=q=>q) {
     if(!canWrite){notify(tr('v32.feedback.1'));return false;}
     if (demo) {localUpdate(key,rows=>rows.map(x=>x.id===id?{...x,...patch}:x));return true;}
-    const {data,error} = await guard(client.from(table).update(patch).eq('id',id)).select('id');
-    if(error) {notify(friendlyError(error,tr));return false;}
-    await reload();
-    if(!data?.length){notify(tr('v32.flow.changedByOther'));return false;}
-    return true;
+    const rowKey=`${table}:${id}`;
+    if(savingRows.current.has(rowKey))return false;
+    savingRows.current.add(rowKey);
+    try {
+      const {data,error} = await guard(client.from(table).update(patch).eq('id',id)).select('id');
+      if(error) {notify(friendlyError(error,tr));return false;}
+      await reload();
+      if(!data?.length){notify(tr('v32.flow.changedByOther'));return false;}
+      return true;
+    } finally { savingRows.current.delete(rowKey); }
   }
   async function deleteRow(table,id,key=table) {
     if(!canWrite){notify(tr('v32.feedback.1'));return;}
@@ -476,9 +496,13 @@ export default function Page() {
       const {data:created,error}=await client.from('utilities').insert({...item,user_id:user.id,home_id:activeHomeId}).select('id').single();
       if(error){notify(friendlyError(error,tr));setBusy(false);return;}
       const {error:billError}=await client.from('bills').insert({...initialBill,utility_id:created.id,user_id:user.id,home_id:activeHomeId});
-      if(billError){notify(tr('v32.flow.utilityPartial',{error:billError.message}));}
-      else if(following){await client.from('utilities').update({next_due_date:following}).eq('id',created.id);}
+      // Un problema dopo aver creato l'utenza si dice, e non viene coperto dal messaggio di successo
+      // (prima «Utenza aggiunta…» sostituiva subito l'avviso: audit, 1° dicembre 2026).
+      let warning='';
+      if(billError)warning=tr('v32.flow.utilityPartial',{error:friendlyError(billError,tr)});
+      else if(following){const {error:nextError}=await client.from('utilities').update({next_due_date:following}).eq('id',created.id);if(nextError)warning=tr('v32.flow.utilityNextFailed',{error:friendlyError(nextError,tr)});}
       await reload();
+      if(warning){setModal(null);setBusy(false);notify(warning);return;}
     }
     setModal(null);setBusy(false);notify(tr('v32.feedback.7'));
   }
@@ -488,9 +512,15 @@ export default function Page() {
     const item={title:String(title||'').trim().slice(0,200),due_date:due_date||null,done_at:null};
     if(!item.title)return false;
     if(demo){localUpdate('tasks',x=>[...x,{...item,id:uuid()}]);return true;}
-    const {error}=await client.from('house_tasks').insert({...item,user_id:user.id,home_id:activeHomeId});
-    if(error){notify(friendlyError(error,tr));return false;}
-    await reload();return true;
+    // Doppio clic su «Aggiungi come attività»: una sola attività.
+    const quickKey=`task:${item.title}|${item.due_date}`;
+    if(savingRows.current.has(quickKey))return false;
+    savingRows.current.add(quickKey);
+    try {
+      const {error}=await client.from('house_tasks').insert({...item,user_id:user.id,home_id:activeHomeId});
+      if(error){notify(friendlyError(error,tr));return false;}
+      await reload();return true;
+    } finally { savingRows.current.delete(quickKey); }
   }
   async function saveTask(e) {
     e.preventDefault();if(!canWrite)return notify(tr('v32.feedback.3'));setBusy(true);
@@ -763,7 +793,9 @@ export default function Page() {
   function changeGroups(next){setOpenGroups(next);saveOpenGroups(localStorage,next);}
   useEffect(()=>{setOpenGroups(old=>withPageGroup(old.length?old:readOpenGroups(localStorage),tab));},[tab]);
   function navButton(id){const Icon=menuIcons[id]||House;return <button key={id} className={`nav-item ${tab===id?'active':''}`} aria-current={tab===id?'page':undefined} onClick={()=>changePage(id)}><Icon size={19}/><span>{tr('nav.'+id)}</span>{tab===id&&<span className="nav-active-indicator"/>}</button>;}
-  function switchHome(id){setActiveHomeId(id||null);setTab(id?'dashboard':'household');setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
+  // Fino ai dati del nuovo spazio la Home non è «caricata»: prima per mezzo secondo compariva il pannello
+  // «Per cominciare» di uno spazio vuoto (audit, 1° dicembre 2026).
+  function switchHome(id){setActiveHomeId(id||null);setTab(id?'dashboard':'household');setDataLoaded(false);setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
   // QR codes contain only the asset UUID. Resolve its home via RLS after login.
   // Never bypass the user's membership permissions or infer an inaccessible home.
   const assetHandled=useRef(false);
@@ -840,7 +872,7 @@ export default function Page() {
           <div className="home-bottom"><div className="quick-panel"><div className="quick-icon"><PlugZap size={21}/></div><div><b>{tr('v32.batch.addRecurring')}</b><p>{tr('v32.batch.recurringHelp')}</p></div><button className="btn btn-soft" onClick={()=>openModal('utility')}>{tr('v32.overview.add')} <Plus size={16}/></button></div><div className="quick-panel"><div className="quick-icon lavender"><House size={21}/></div><div><b>{tr('v32.batch.tasksTitle')}</b><p>{tr('v32.batch.tasksHelp')}</p></div><button className="btn btn-soft" onClick={()=>changePage('tasks')}>{tr('v32.overview.open')} <ChevronRight size={16}/></button></div></div>
         </>}
         {tab==='bills'&&<><div className="page-heading"><div><div className="eyebrow">{tr('bills.eyebrow')}</div><h1>{tr('bills.heading')}</h1><p>{tr('bills.help')}</p></div><div className="heading-actions"><label className="btn btn-soft upload-label"><FileImage size={17}/> {tr('bills.upload')}<input type="file" accept=".pdf,application/pdf,.jpg,.jpeg,image/jpeg,.png,image/png,.webp,image/webp,.heic,.heif,image/heic,image/heif" onChange={documentImport} disabled={documentState.busy} hidden/></label><button className="btn btn-primary" onClick={()=>openModal('bill')}><Plus size={18}/> {tr('bills.add')}</button></div></div>
-          <section className="panel padded"><div className="table-controls"><div className="searchbox"><Search size={18} aria-hidden="true"/><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder={tr('bills.search')} aria-label={tr('bills.search')}/></div><div className="filter-tabs">{[['all',tr('general.all')],['unpaid',tr('bills.filter.unpaid')],['soon',tr('bills.filter.soon')],['paid',tr('bills.filter.paid')]].map(([k,label])=><button key={k} onClick={()=>setBillFilter(k)} className={billFilter===k?'selected':''}>{label}</button>)}</div></div>
+          <section className="panel padded"><div className="table-controls"><div className="searchbox"><Search size={18} aria-hidden="true"/><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder={tr('bills.search')} aria-label={tr('bills.search')}/></div><div className="filter-tabs">{[['all',tr('general.all')],['unpaid',tr('bills.filter.unpaid')],['soon',tr('bills.filter.soon')],['paid',tr('bills.filter.paid')]].map(([k,label])=><button key={k} onClick={()=>setBillFilter(k)} className={billFilter===k?'selected':''} aria-pressed={billFilter===k}>{label}</button>)}</div></div>
             {filteredBills.length?<div className="table-scroll"><table className="bills-table"><thead><tr><th>{tr('bills.column.bill')}</th><th>{tr('bills.column.due')}</th><th>{tr('bills.column.amount')}</th><th>{tr('bills.column.status')}</th><th>{tr('bills.column.actions')}</th></tr></thead><tbody>{visibleBills.map(b=><tr key={b.id}><td><div className="table-identity"><CategoryIcon value={b.category}/><div><b>{b.title}</b><small>{b.supplier||tr('billCategory.'+b.category)} {b.is_estimate?' · '+tr('bills.estimated'):''}</small></div></div></td><td><DateText iso={b.due_date}/></td><td className="amount-cell">{money(b.amount)}</td><td><Status bill={b}/></td><td><div className="actions"><button className={`action-btn ${b.paid_at?'muted-action':'pay-action'}`} title={b.paid_at?tr('demo.bill.reopen'):tr('demo.bill.markPaid')} onClick={()=>pay(b)}>{b.paid_at?<RefreshCcw size={16}/>:<Check size={17}/>}</button>{billFiles.has(b.id)&&<button className="action-btn muted-action" title={tr('bill.downloadFile',{name:billFiles.get(b.id).name})} aria-label={tr('bill.downloadFile',{name:billFiles.get(b.id).name})} onClick={()=>downloadBillFile(b)}><Download size={16}/></button>}<button className="action-btn muted-action" title={tr('ui.delete')} onClick={()=>deleteRow('bills',b.id)}><Trash2 size={16}/></button></div></td></tr>)}</tbody></table>{filteredBills.length>visibleBills.length&&<div className="bills-more"><button type="button" className="btn btn-soft" onClick={()=>setBillRows(n=>n+BILL_PAGE)}>{tr('bills.showMore',{count:Math.min(BILL_PAGE,filteredBills.length-visibleBills.length)})}</button><small className="muted">{tr('bills.shownOf',{shown:visibleBills.length,total:filteredBills.length})}</small></div>}</div>:<Empty icon={Filter} title={tr('bills.empty.title')} body={tr('bills.empty.help')} action={()=>openModal('bill')} button={tr('form.addBill')}/>}</section>
         </>}
         {tab==='utilities'&&<><div className="page-heading"><div><div className="eyebrow">{tr('utilities.eyebrow')}</div><h1>{tr('utilities.heading')}</h1><p>{tr('utilities.help')}</p></div><button className="btn btn-primary" onClick={()=>openModal('utility')}><Plus size={18}/> {tr('utilities.new')}</button></div>
@@ -854,7 +886,7 @@ export default function Page() {
           {utilities.length?<div className="utility-grid">{utilities.map(u=><div className="utility-card" key={u.id}><div className="utility-card-head"><CategoryIcon value={u.category}/><span><Tag tone={u.active?'green':'neutral'}>{u.active?tr('utilities.active'):tr('utilities.paused')}</Tag></span></div><h3>{u.supplier}</h3><p>{tr('billCategory.'+u.category)} {u.account_reference&&`· ${u.account_reference}`}</p><div className="utility-detail"><span>{tr('utilities.estimated')}</span><strong>{money(u.estimated_amount)}</strong></div><div className="utility-detail"><span>{tr('utilities.frequency')}</span><strong>{frequencies.some(x=>x.value===u.frequency)?tr('billFrequency.'+u.frequency):'—'}</strong></div><div className="utility-detail"><span>{tr('utilities.next')}</span><strong><DateText iso={u.next_due_date}/></strong></div><div className="utility-footer"><button className="btn btn-soft" onClick={()=>updateRow('utilities',u.id,{active:!u.active})}>{u.active?tr('utilities.pause'):tr('utilities.resume')}</button><button className="icon-button danger" title={tr('ui.deleteUtility')} onClick={()=>deleteRow('utilities',u.id)}><Trash2 size={17}/></button></div></div>)}</div>:<div className="panel"><Empty icon={PlugZap} title={tr('ui.addFirstUtility')} body={tr('utilities.empty')} action={()=>openModal('utility')} button={tr('utilities.addUtility')}/></div>}
           <div className="informative"><Info size={19}/><p>{tr('utilities.disclaimer')}</p></div>
         </>}
-        {tab==='tasks'&&<><div className="page-heading"><div><div className="eyebrow">{tr('tasks.eyebrow')}</div><h1>{tr('tasks.heading')}</h1><p>{tr('tasks.help')}</p></div><button className="btn btn-primary" onClick={()=>openModal('task')}><Plus size={18}/> {tr('home.widget.tasks.new')}</button></div><section className="panel tasks-panel">{tasks.length?tasks.slice().sort((a,b)=>(a.done_at?1:0)-(b.done_at?1:0)).map(t=><div className="task-row" key={t.id}><button className={`task-check ${t.done_at?'done':''}`} onClick={()=>toggleTask(t)} aria-label={tr('tasks.complete')}>{t.done_at&&<Check size={16}/>}</button><div className={`task-title ${t.done_at?'completed':''}`}><b>{t.title}</b><small>{t.due_date?<>{tr('tasks.due')} <DateText iso={t.due_date}/></>:tr('home.task.noDate')}{t.assigned_to?' · '+tr('tasks.assignedTo',{name:homeMembers.find(m=>m.user_id===t.assigned_to)?.email||memberName(t.assigned_to,{former:formerMembers,formerLabel:tr('family.formerMember')})}):''}</small></div>{t.done_at?<Tag tone="green">{tr('tasks.done')}</Tag>:t.due_date<today?<Tag tone="red">{tr('tasks.late')}</Tag>:<Tag>{tr('tasks.todo')}</Tag>}<button className="icon-button danger" onClick={()=>deleteRow('house_tasks',t.id,'tasks')} title={tr('ui.delete')}><Trash2 size={17}/></button></div>):<Empty icon={House} title={tr('tasks.empty.title')} body={tr('tasks.empty.help')} action={()=>openModal('task')} button={tr('home.widget.tasks.new')}/>}</section></>}
+        {tab==='tasks'&&<><div className="page-heading"><div><div className="eyebrow">{tr('tasks.eyebrow')}</div><h1>{tr('tasks.heading')}</h1><p>{tr('tasks.help')}</p></div><button className="btn btn-primary" onClick={()=>openModal('task')}><Plus size={18}/> {tr('home.widget.tasks.new')}</button></div><section className="panel tasks-panel">{tasks.length?tasks.slice().sort((a,b)=>(a.done_at?1:0)-(b.done_at?1:0)).map(t=><div className="task-row" key={t.id}><button className={`task-check ${t.done_at?'done':''}`} onClick={()=>toggleTask(t)} role="checkbox" aria-checked={Boolean(t.done_at)} aria-label={tr('tasks.completeNamed',{title:t.title})}>{t.done_at&&<Check size={16}/>}</button><div className={`task-title ${t.done_at?'completed':''}`}><b>{t.title}</b><small>{t.due_date?<>{tr('tasks.due')} <DateText iso={t.due_date}/></>:tr('home.task.noDate')}{t.assigned_to?' · '+tr('tasks.assignedTo',{name:homeMembers.find(m=>m.user_id===t.assigned_to)?.email||memberName(t.assigned_to,{former:formerMembers,formerLabel:tr('family.formerMember')})}):''}</small></div>{t.done_at?<Tag tone="green">{tr('tasks.done')}</Tag>:t.due_date<today?<Tag tone="red">{tr('tasks.late')}</Tag>:<Tag>{tr('tasks.todo')}</Tag>}<button className="icon-button danger" onClick={()=>deleteRow('house_tasks',t.id,'tasks')} title={tr('ui.delete')}><Trash2 size={17}/></button></div>):<Empty icon={House} title={tr('tasks.empty.title')} body={tr('tasks.empty.help')} action={()=>openModal('task')} button={tr('home.widget.tasks.new')}/>}</section></>}
         {tab==='connect'&&<><div className="page-heading"><div><div className="eyebrow">{tr('connect.eyebrow')}</div><h1>{tr('connect.title')}</h1><p>{tr('connect.help')}</p></div></div>
           {!demo?<MailImporter client={client} notify={notify} onReview={reviewEmailDocument} onPaymentsChanged={reload} bills={bills} refresh={mailRefresh}/>:<section className="panel mail-panel"><h2>{tr('connect.demoMailTitle')}</h2><p>{tr('connect.demoMailHelp')}</p></section>}
           <div className="connect-grid"><section className="panel connect-card document-card"><span className="connect-icon"><FileImage size={25}/></span><Tag tone="green">{tr('connect.recommended')}</Tag><h2>{tr('connect.uploadTitle')}</h2><p>{tr('connect.uploadHelp')}</p><label className="btn btn-primary upload-label"><UploadCloud size={17}/> {documentState.busy?tr('connect.analyzing'):tr('connect.selectImage')}<input type="file" accept=".pdf,application/pdf,.jpg,.jpeg,image/jpeg,.png,image/png,.webp,image/webp,.heic,.heif,image/heic,image/heif" onChange={documentImport} disabled={documentState.busy} hidden/></label>{documentState.busy&&<div className="import-progress" role="status"><RefreshCcw size={15} className="spin"/>{documentState.message}</div>}<p className="document-privacy"><ShieldCheck size={16}/> {tr('connect.privacy')}</p></section>
@@ -880,7 +912,7 @@ export default function Page() {
         {tab==='settings'&&<><div className="page-heading"><div><div className="eyebrow">{tr('settings.eyebrow')}</div><h1>{tr('nav.settings')}</h1><p>{tr('settings.help')}</p></div></div><section className="panel settings-panel"><div className="settings-heading"><span className="settings-icon"><Sparkles size={20}/></span><div><h2>{tr('news.title')}</h2><p>{tr('news.settingsHelp')}</p></div></div><button type="button" className="btn btn-soft" onClick={()=>{resetNews((()=>{try{return window.localStorage;}catch{return null;}})());setTab('dashboard');}}>{tr('news.reopen')}</button></section>{!demo&&user&&<SampleAccountSetup client={client} user={user} homes={homes} onNotify={notify} onCreated={async id=>{await reloadHomes();setActiveHomeId(id);setTab('dashboard');}}/>}<section className="panel settings-panel lang-settings"><div className="settings-heading"><span className="settings-icon"><Settings size={20}/></span><div><h2>{tr('settings.language')}</h2><p>{tr('settings.language.help')}</p></div></div><LanguageSelector label={false} id="settings-language"/><p className="muted">{tr('general.currencyNote')}</p></section><div className="settings-grid"><section className="panel settings-panel"><div className="settings-heading"><span className="settings-icon"><Bell size={20}/></span><div><h2>{tr('settings.reminders')}</h2><p>{tr('settings.remindersHelp')}</p></div></div><div className="setting-row"><div><b>{tr('settings.remindersEnabled')}</b><small>{tr('settings.remindersChannels')}</small></div><button className={`toggle ${data.profile?.reminders_enabled?'on':''}`} onClick={toggleEmails} aria-label={tr('settings.toggleReminders')} aria-pressed={!!data.profile?.reminders_enabled}><span/></button></div><div className="setting-row"><div><b>{tr('settings.reminderEmails')}</b><small>{tr('settings.reminderEmailsHelp')}</small></div><button className={`toggle ${data.profile?.reminders_enabled&&data.profile?.reminder_emails!==false?'on':''}`} onClick={toggleReminderEmails} disabled={!data.profile?.reminders_enabled} aria-label={tr('settings.toggleReminderEmails')} aria-pressed={!!data.profile?.reminders_enabled&&data.profile?.reminder_emails!==false}><span/></button></div><div className="setting-row"><div><b>{tr('settings.reminderAdvance')}</b><small>{tr('settings.unpaidNote')}</small></div><Tag tone="green">{tr('settings.threeDays')}</Tag></div><div className="summary-settings"><h3>{tr('settings.monthSummary')}</h3><p>{tr('settings.monthSummaryHelp')}</p>
             <label>{tr('settings.summaryFrequency')}<select value={data.profile?.summary_frequency||'off'} onChange={e=>updateSummaryPrefs({summary_frequency:e.target.value})}>{['off','daily','weekly','biweekly','monthly'].map(v=><option value={v} key={v}>{tr('settings.freq.'+v)}</option>)}</select></label>
             {['weekly','biweekly'].includes(data.profile?.summary_frequency)&&<label>{tr('settings.weekday')}<select value={data.profile?.summary_weekday??1} onChange={e=>updateSummaryPrefs({summary_weekday:Number(e.target.value)})}>{[0,1,2,3,4,5,6].map(i=><option key={i} value={i}>{weekdayLabel(i)}</option>)}</select></label>}
-            {data.profile?.summary_frequency==='monthly'&&<label>{tr('settings.monthDay')}<input type="number" min="1" max="28" value={data.profile?.summary_month_day??1} onChange={e=>{const d=Number(e.target.value);if(d>=1&&d<=28)updateSummaryPrefs({summary_month_day:d});}}/></label>}
+            {data.profile?.summary_frequency==='monthly'&&<label>{tr('settings.monthDay')}<select value={data.profile?.summary_month_day??1} onChange={e=>updateSummaryPrefs({summary_month_day:Number(e.target.value)})}>{Array.from({length:28},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></label>}
             <small>{tr('settings.summaryNote')}</small></div>
             {!demo&&<><PushSettings client={client} onNotify={notify}/><CalendarFeed client={client} onNotify={notify}/></>}<div className="summary-settings"><h3>{tr('settings.phoneCalendar')}</h3><p>{tr('settings.exportHelp')}</p><button className="btn btn-soft" onClick={()=>downloadCalendar(bills.filter(b=>!b.paid_at),activeHomeId?'scadenze-casa':'scadenze-personali',tr)}><CalendarDays size={16}/> {tr('settings.exportCalendar')}</button></div><div className="setting-row"><div><b>{tr('settings.autoPayment')}</b><small>{tr('settings.autoPaymentHelp')}</small></div><button className={`toggle ${data.profile?.auto_confirm_payments?'on':''}`} onClick={toggleAutoPayment} aria-label={tr('settings.autoPaymentToggle')} aria-pressed={!!data.profile?.auto_confirm_payments}><span/></button></div></section>
           <section className="panel settings-panel"><div className="settings-heading"><span className="settings-icon"><LockKeyhole size={20}/></span><div><h2>{tr('settings.privacyHeading')}</h2><p>{tr('settings.privacyHelp')}</p></div></div><div className="setting-row"><div><b>{tr('settings.account')}</b><small>{demo?tr('settings.demoLocal'):user?.email||tr('settings.personalAccount')}</small></div><ShieldCheck size={20} className="subtle-green"/></div><div className="setting-row"><div><b>{tr('settings.sharing')}</b><small>{tr('settings.sharingHelp')}</small></div><button className="btn btn-soft" onClick={()=>changePage('household')}>{tr('settings.manageHomes')}</button></div>{!demo&&<button className="btn btn-soft" onClick={signOut}><LogOut size={17}/> {tr('settings.signout')}</button>}</section></div>{!demo&&user&&<ConfigStatus client={client} onNotify={notify}/>}{!demo&&user&&<DeleteAccountPanel client={client} user={user} t={tr} onNotify={notify}/>}</>}

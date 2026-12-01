@@ -801,3 +801,9 @@ select{min-height:24px}
 .caf-made,.caf-note{color:#333;font-size:9pt;margin:8pt 0 0}
 }
 .older-history{margin:.5rem 0}
+
+/* Caricamenti file (audit, 1° dicembre 2026): l'input dentro il pulsante «Carica…» aveva hidden e non si
+   raggiungeva con Tab. Resta invisibile ma raggiungibile; il pulsante mostra il contorno del focus. */
+label:has(> input[type="file"][hidden]){position:relative}
+label > input[type="file"][hidden]{display:block!important;position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;opacity:0}
+label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--green);outline-offset:2px}

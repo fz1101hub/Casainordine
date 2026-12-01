@@ -6,7 +6,7 @@
 // I promemoria li manda /api/cron/health ogni 5 minuti (lib/health-reminders.mjs).
 // Dal 26 novembre 2026: scheda d'emergenza da stampare (HealthCard.jsx), spese sanitarie che vanno
 // nel 730 (HealthExpenses.jsx) e bilanci di salute del pediatra accanto al calendario vaccinale.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ShieldCheck, HeartPulse, Pill, Stethoscope, Plus, Pencil, Trash2, Info, Check, X, Undo2, UserPlus, ShoppingBasket, BellRing, CalendarClock, Syringe, Printer, Receipt, ClipboardCheck } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
@@ -203,10 +203,22 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   }
 
   // Presa o saltata: la dose «in attesa» scritta dal promemoria si aggiorna; se non c'è si crea.
+  // Una dose alla volta: i pulsanti restano spenti finché il salvataggio non finisce.
+  const [savingDoses, setSavingDoses] = useState(() => new Set());
+  const savingRef = useRef(new Set());
+  const doseKey = dose => `${dose.therapy.id}|${Date.parse(dose.due_at)}`;
   async function markDose(dose, status) {
+    const key = doseKey(dose);
+    if (savingRef.current.has(key)) return;
+    savingRef.current.add(key); setSavingDoses(new Set(savingRef.current));
+    try { await saveMarkedDose(dose, status); }
+    finally { savingRef.current.delete(key); setSavingDoses(new Set(savingRef.current)); }
+  }
+  async function saveMarkedDose(dose, status) {
     const { row } = doseState(dose, doses, now);
     const item = dose.therapy.stock_item_id ? stockById.get(dose.therapy.stock_item_id) : null;
     const result = await saveDose(client, { dose, status, row, stockItem: item, demo, newId: uid });
+    if (result.stale) { await load(); return; }
     if (result.error) { onNotify(friendlyError(result.error, tr)); if (result.reload) await load(); return; }
     const { saved } = result;
     setDoses(list => [...list.filter(d => d.id !== saved.id && !(d.therapy_id === saved.therapy_id && Date.parse(d.due_at) === Date.parse(saved.due_at))), saved]);
@@ -382,9 +394,9 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
               <small><span className={`extra-pill health-${state}`}>{tr('health.doseState.' + state)}</span></small></span>
             {writable && <span className="extra-buttons">
               {(state === 'due' || state === 'later') ? <>
-                <button className="btn btn-primary" aria-label={tr('health.takenAria', { name: dose.therapy.name, time: dose.time, person: who?.name || '' })} onClick={() => markDose(dose, 'taken')}><Check size={15} /> {tr('health.taken')}</button>
-                <button className="icon-button" aria-label={tr('health.skippedAria', { name: dose.therapy.name, time: dose.time, person: who?.name || '' })} title={tr('health.skipped')} onClick={() => markDose(dose, 'skipped')}><X size={16} /></button>
-              </> : <button className="icon-button" aria-label={tr('health.undoAria', { name: dose.therapy.name, time: dose.time })} title={tr('health.undo')} onClick={() => markDose(dose, 'pending')}><Undo2 size={16} /></button>}
+                <button className="btn btn-primary" disabled={savingDoses.has(doseKey(dose))} aria-label={tr('health.takenAria', { name: dose.therapy.name, time: dose.time, person: who?.name || '' })} onClick={() => markDose(dose, 'taken')}><Check size={15} /> {tr('health.taken')}</button>
+                <button className="icon-button" disabled={savingDoses.has(doseKey(dose))} aria-label={tr('health.skippedAria', { name: dose.therapy.name, time: dose.time, person: who?.name || '' })} title={tr('health.skipped')} onClick={() => markDose(dose, 'skipped')}><X size={16} /></button>
+              </> : <button className="icon-button" disabled={savingDoses.has(doseKey(dose))} aria-label={tr('health.undoAria', { name: dose.therapy.name, time: dose.time })} title={tr('health.undo')} onClick={() => markDose(dose, 'pending')}><Undo2 size={16} /></button>}
             </span>}
           </li>;
         })}</ul>

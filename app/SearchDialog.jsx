@@ -5,6 +5,7 @@ import {useLanguage} from './LanguageProvider';
 import {searchEverything,searchLocal,searchFuzzy,searchWords} from '../lib/search.mjs';
 import {BILL_CATEGORIES} from '../lib/bill-categories.mjs';
 import {DOC_KINDS} from '../lib/family-documents.mjs';
+import {inertOutside} from './inert-outside';
 
 // Finestra della ricerca universale (Fase 2). Cerca solo nello spazio attivo; scegliere un
 // risultato apre la sezione che lo contiene.
@@ -21,6 +22,9 @@ export default function SearchDialog({client,userId,homeId,spaceName,demoData,lo
  // I dati della prova cambiano oggetto a ogni disegno della pagina: si leggono dal ref.
  const demoRef=useRef(demoData);demoRef.current=demoData;
  const isDemo=Boolean(demoData);
+ // Il resto della pagina non si raggiunge con Tab mentre la ricerca è aperta (app/inert-outside.js).
+ const overlay=useRef(null);
+ useEffect(()=>inertOutside(overlay.current),[]);
  useEffect(()=>{input.current?.focus();return()=>{sequence.current++;};},[]);
  // Cambiando spazio (personale o un'altra casa) i risultati vecchi non valgono più.
  useEffect(()=>{sequence.current++;setState({results:[],failed:0,busy:false});},[homeId,userId]);
@@ -45,7 +49,7 @@ export default function SearchDialog({client,userId,homeId,spaceName,demoData,lo
  const close=onClose;
  const choose=item=>{onOpen(item.tab);onClose();};
  const hasWords=searchWords(text).length>0;
- return <div className="modal-overlay search-overlay" onMouseDown={e=>{if(e.target===e.currentTarget)close();}}>
+ return <div ref={overlay} className="modal-overlay search-overlay" onMouseDown={e=>{if(e.target===e.currentTarget)close();}}>
    <div className="search-dialog" role="dialog" aria-modal="true" aria-label={t('search.title')} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();close();}}}>
     <div className="search-field"><Search size={18}/><input ref={input} type="search" value={text} maxLength={80} onChange={e=>setText(e.target.value)} placeholder={t('search.placeholder')} aria-label={t('search.placeholder')}/><button type="button" className="icon-button" onClick={close} aria-label={t('ui.close')}><X size={18}/></button></div>
     <p className="search-scope">{t('search.scope',{space:spaceName})}{isDemo?' · '+t('search.demoNote'):''}</p>

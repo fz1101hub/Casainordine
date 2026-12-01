@@ -4,7 +4,8 @@
 // - public/offline-copy.js: testi della pagina offline (funziona senza rete, quindi tutte le lingue).
 // Le chiavi «server.*» (email, notifiche, avvisi del cron) restano solo sul server.
 // Parte da solo con npm install, npm run build e npm run dev; i file generati non si committano.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { TRANSLATIONS } from '../lib/i18n.mjs';
 import { SECTIONS } from '../lib/i18n-core.mjs';
@@ -41,5 +42,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(fileURLToPath(new URL('../public/offline-copy.js', import.meta.url)),
     '// Generato da scripts/build-i18n.mjs a partire da lib/i18n.mjs: non modificare a mano.\n' +
     `export const OFFLINE_COPY = ${JSON.stringify(offlineCopy(all))};\n`);
-  console.log(`Dizionari scritti in lib/i18n-dicts/ (${Object.keys(all).join(', ')}; sezioni ${SECTIONS.join(', ')}) e public/offline-copy.js`);
+  // Versione della cache del service worker (public/sw.js): impronta dei file che il telefono tiene
+  // in cache. Prima il nome si cambiava a mano, e un testo nuovo della pagina offline (questo file è
+  // generato e non sta in git) non arrivava mai ai telefoni con l'app installata.
+  const shell = ['offline.html', 'offline-standalone.js', 'offline-i18n.js', 'offline-copy.js', 'sos-private.js', 'sos-vault.js', 'icon-192.png', 'icon-512.png'];
+  const hash = createHash('sha256');
+  for (const name of shell) { const file = fileURLToPath(new URL(`../public/${name}`, import.meta.url)); if (existsSync(file)) hash.update(name).update(readFileSync(file)); }
+  writeFileSync(fileURLToPath(new URL('../public/sw-version.js', import.meta.url)),
+    '// Generato da scripts/build-i18n.mjs: impronta dei file della cache del service worker.\n' +
+    `self.CASA_SHELL_VERSION='${hash.digest('hex').slice(0, 16)}';\n`);
+  console.log(`Dizionari scritti in lib/i18n-dicts/ (${Object.keys(all).join(', ')}; sezioni ${SECTIONS.join(', ')}), public/offline-copy.js e public/sw-version.js`);
 }
