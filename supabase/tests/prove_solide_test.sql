@@ -33,6 +33,22 @@ insert into results select 'anon: nessuna sequenza', not exists(select 1 from pg
  where n.nspname = 'public' and case when c.relkind = 'S' then has_sequence_privilege('anon', c.oid, 'usage') else false end);
 insert into results select 'controllate tutte le tabelle', count(*) > 60 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r';
 
+-- ===== Documenti condivisi (v38): la funzione che trova la casa di un file non è nell'API =====
+insert into results select 'v38: nessuna v33_shared_document_home in public', to_regprocedure('public.v33_shared_document_home(text)') is null
+ and to_regprocedure('private.v33_shared_document_home(text)') is not null;
+insert into results select 'v38: le regole dei file usano quella privata', (select count(*) from pg_policies where schemaname = 'storage'
+ and policyname in ('v19_download_allowed','v19_delete_allowed') and qual like '%private.v33_shared_document_home%') = 2;
+-- ===== Chiavi esterne (v38): ognuna con un indice che comincia dalle sue colonne =====
+insert into results select 'chiave esterna senza indice: ' || c.conrelid::regclass || ' (' || c.conname || ')', false
+ from pg_constraint c join pg_namespace n on n.oid = c.connamespace
+ where c.contype = 'f' and n.nspname = 'public'
+  and not exists(select 1 from pg_index i where i.indrelid = c.conrelid
+   and (i.indkey::int2[])[0:array_length(c.conkey, 1) - 1] @> c.conkey and (i.indkey::int2[])[0:array_length(c.conkey, 1) - 1] <@ c.conkey);
+-- ===== Lista della spesa (v39): si cambiano solo testo, quantità e spunta =====
+insert into results select 'v39: ' || col || case when ok then ' modificabile' else ' non modificabile' end,
+ has_column_privilege('authenticated', 'public.home_shopping', col, 'update') = ok
+ from (values ('title', true), ('quantity', true), ('checked', true), ('created_by', false), ('home_id', false), ('id', false)) v(col, ok);
+
 set role authenticated;
 -- ===== Lingua dell'app (v32): ognuno solo la propria, sei lingue =====
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
