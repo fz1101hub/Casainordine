@@ -113,6 +113,30 @@ try {
   await instCard.locator('.home3-item').first().waitFor({ timeout: 8000 }).catch(() => {});
   check(/2 nei prossimi 30 giorni/.test(await instCard.innerText()) && /2° acconto 2026[\s\S]*Imposte e contributi · lun 30 nov[\s\S]*Retta di dicembre 2026/.test(await instCard.innerText()), 'nella Home: secondo acconto e retta di dicembre');
 
+  // 4c. Tributi del Comune: date dell'avviso (TARI) e IMU.
+  await ui.go(tr('nav.installments'));
+  await addPlan('local_tax', 'TARI 2027');
+  check(await combo(tr('inst.template')).inputValue() === 'local_dates', 'per i tributi si parte dalle date dell’avviso');
+  check(!(await main.getByLabel(tr('inst.amountEach'), { exact: true }).count()), 'niente importo unico: ogni rata ha il suo');
+  await field(tr('inst.localDate', { number: 1 })).fill('2027-04-30');
+  await field(tr('inst.localAmount', { number: 1 })).fill('120,50');
+  await field(tr('inst.localDate', { number: 2 })).fill('2027-07-31');
+  await field(tr('inst.localAmount', { number: 2 })).fill('120,50');
+  const tari = await main.locator('.inst-preview').innerText();
+  check(/1ª rata TARI 2027 · ven 30 apr 2027 · 120,50\s€[\s\S]*2ª rata TARI 2027 · sab 31 lug 2027 · 120,50\s€/.test(tari), `anteprima delle rate TARI (${tari.replace(/\s+/g, ' ').slice(0, 160)})`);
+  await main.getByRole('button', { name: tr('inst.addSelected') }).click();
+  await page.waitForTimeout(800);
+  const tariPlan = rows('payment_plans').find(p => p.title === 'TARI 2027');
+  check(tariPlan?.kind === 'local_tax' && rows('payment_installments').filter(i => i.plan_id === tariPlan.id && i.amount_cents === 12050).length === 2, 'due rate TARI da 120,50 €');
+  await addPlan('local_tax', 'IMU casa al mare');
+  await combo(tr('inst.template')).selectOption('imu');
+  await field(tr('inst.amountEach')).fill('400');
+  await main.getByRole('button', { name: tr('inst.addSelected') }).click();
+  await page.waitForTimeout(800);
+  const imuPlan = rows('payment_plans').find(p => p.title === 'IMU casa al mare');
+  const imu = rows('payment_installments').filter(i => i.plan_id === imuPlan?.id).map(i => `${i.label}|${i.due_on}|${i.amount_cents}`).sort();
+  check(JSON.stringify(imu) === JSON.stringify(['Acconto IMU 2027|2027-06-16|40000', 'Saldo IMU 2026|2026-12-16|40000']), `IMU: saldo 16 dicembre e acconto 16 giugno (${imu.join(', ')})`);
+
   // 5. Telefono e accessibilità.
   await ui.go(tr('nav.installments'));
   await page.setViewportSize({ width: 360, height: 780 });
