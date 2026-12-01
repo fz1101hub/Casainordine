@@ -774,3 +774,12 @@ select{min-height:24px}
 .taxcal-docs label{display:flex;gap:.5rem;align-items:flex-start}
 @media(max-width:550px){.taxcal-list li{flex-wrap:wrap}.taxcal-list li .btn{width:100%;justify-content:center}}
 .taxcal>p.muted:last-child{margin-top:1rem}
+/* «Cosa c'è di nuovo» nella Home. */
+.whats-new{margin-bottom:1rem}
+.whats-new-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.whats-new-head h2{display:flex;align-items:center;gap:.5rem;margin:0}
+.whats-new-list{list-style:none;padding:0;margin:.4rem 0 .8rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:.55rem}
+.whats-new-list li{display:flex;align-items:center;justify-content:space-between;gap:.7rem;padding:.65rem .75rem;border:1px solid var(--line);border-radius:12px}
+.whats-new-list li>div{min-width:0;overflow-wrap:anywhere}
+.whats-new-list small{display:block;margin-top:.2rem;color:var(--muted);font-size:13px;line-height:1.4}
+.whats-new-list .btn{flex:none}

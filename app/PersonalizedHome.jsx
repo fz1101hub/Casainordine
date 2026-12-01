@@ -10,6 +10,7 @@ import {useExtraCards} from './HomeExtraCards';
 import {buildFiveMinuteBriefing} from '../lib/v21-core.mjs';
 import {textGroup} from '../lib/i18n-core.mjs';
 import { friendlyError, shownError } from '../lib/friendly-error.mjs';
+import WhatsNew from './WhatsNew';
 import {
   DEFAULT_HOME_PREFERENCES,HOME_WIDGETS,normalizeHomePreferences,
   moveHomeWidget,toggleHomeWidget
@@ -228,6 +229,7 @@ export default function PersonalizedHome({
    </div>
    <small>{tr('home.editor.privacy')}</small>
   </section>}
+  <WhatsNew onNavigate={onNavigate}/>
   {extraError&&<p className="home3-warning" role="status">{extraError}</p>}
   {prefsLoading?<div className="panel home3-loading"><Clock size={18}/> {tr('home.loading')}</div>:
    <div className={'home3-grid '+(expanded?'home3-expanded':'home3-compact')}>
