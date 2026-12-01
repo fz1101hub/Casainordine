@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {parseLocalNumber,extractConsumption,extractMeterCandidates,monthlyConsumption,consumptionAnomalies,expenseForecast,canConfirmReceipt,serializeCsv,safeBackup,dateWithinDays} from '../lib/home-insights.mjs';
+import {parseLocalNumber,extractConsumption,extractMeterCandidates,consumptionAnomalies,expenseForecast,canConfirmReceipt,serializeCsv,safeBackup,dateWithinDays} from '../lib/home-insights.mjs';
 test('importi italiani e separatori',()=>{assert.equal(parseLocalNumber('1.234,56'),1234.56);assert.equal(parseLocalNumber('1,230'),1.23);assert.equal(parseLocalNumber('2.345'),2345);assert.equal(parseLocalNumber('non numero'),null)});
 test('consumi energia gas acqua',()=>{assert.deepEqual(extractConsumption('Consumo totale 234,5 kWh').candidates.map(x=>x.unit),['kWh']);assert.equal(extractConsumption('Consumo gas 118 Smc').value,118);assert.equal(extractConsumption('Acqua fatturata 49 m³').unit,'m³')});
 test('consumo ambiguo mai accettato implicitamente',()=>{const r=extractConsumption('Consumo 30 kWh\nConsumo 40 kWh');assert.equal(r.ambiguous,true);assert.equal(r.value,null)});

@@ -3,9 +3,9 @@ import {useEffect,useRef,useState} from 'react';
 import {CalendarDays,Copy,RotateCcw,Trash2} from 'lucide-react';
 import {useLanguage} from './LanguageProvider';
 import {apiErrorText,friendlyError,shownError} from '../lib/friendly-error.mjs';
-import { askConfirm, askText } from './ConfirmDialog';
+import { askConfirm } from './ConfirmDialog';
 export default function CalendarFeed({client,onNotify}){
- const {t,language}=useLanguage();
+ const {t}=useLanguage();
  const [active,setActive]=useState(false),[url,setUrl]=useState(''),[busy,setBusy]=useState(false);
  const authGeneration=useRef(0);
  async function request(method,authTicket){const {data:{session}}=await client.auth.getSession();if(authTicket!==authGeneration.current)throw new Error('Stale calendar session');if(!session?.access_token)throw shownError(t('calendar.configError'));const res=await fetch('/api/calendar/feed',{method,headers:{Authorization:`Bearer ${session.access_token}`}});const body=await res.json().catch(()=>({}));if(!res.ok)throw shownError(apiErrorText(body,t,'calendar.configError'));return body;}

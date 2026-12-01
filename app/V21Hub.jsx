@@ -1,7 +1,7 @@
 'use client';
 import { selectIn } from '../lib/select-all.mjs';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {QrCode,Siren,ScanSearch,Calculator,FileCheck2,Plane,Camera,Vote,ClipboardCheck,Plus,Trash2,Download,Share2,KeyRound} from 'lucide-react';
+import {Trash2,Download,Share2} from 'lucide-react';
 import {todayRome} from '../lib/dates.mjs';
 import {formatCount as formatLocalizedCount,textGroup} from '../lib/i18n-core.mjs';
 import {formatTimestampForDevice} from '../lib/v20-timestamp.mjs';
@@ -11,7 +11,7 @@ import {detectBillingInconsistencies,simulateScenario,VACATION_CHECKLIST,tallyVo
 import {clearSos,hasSos} from '../lib/sos-private.js';
 import {useSosVault,SosProtectionCard} from './SosProtection.jsx';
 import {buildOfflineCopy,saveOfflineCopy,hasOfflineCopy,removeOfflineCopy,deriveKey,newSalt,makeVerifier,sealCard,phraseProblem} from '../lib/sos-vault.mjs';
-import { askConfirm, askText } from './ConfirmDialog';
+import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
 import {friendlyError} from '../lib/friendly-error.mjs';
 import {preparePhoto} from '../lib/image-prepare.js';

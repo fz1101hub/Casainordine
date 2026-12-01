@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import {
   SPECIES, PET_TASK_KINDS, PET_LOG_KINDS, PET_LIMITS, PET_EVERY_CHOICES, PET_PRESETS, PET_PRESET_KEYS, PET_TASK_KEYS,
   normalizePet, normalizePetTask, normalizePetLog, petPresetTasks, missingPetPresetTasks, petTaskState, markPetDone, postponePet,
-  petAgenda, petAge, weightSeries, weightChange, foodEstimates, petEventsToday, petCalendarEvents, vetCosts,
+  petAgenda, petAge, weightSeries, weightChange, foodEstimates, petCalendarEvents, vetCosts,
 } from '../lib/pets.mjs';
 import { TRANSLATIONS, translate } from '../lib/i18n.mjs';
 import { buildCalendar } from '../lib/calendar-core.mjs';

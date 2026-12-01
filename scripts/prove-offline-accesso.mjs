@@ -19,7 +19,6 @@ try {
   const ui = await openPage(browser);
   const { page } = ui;
   const draftsText = async () => (await page.locator('.extra-panel').first().innerText().catch(() => '')).replace(/\s+/g, ' ');
-  const draftRow = title => page.locator('.extra-panel .extra-item, .extra-panel li, .extra-panel > div').filter({ hasText: title }).last();
 
   check(await ui.login(anna), 'Anna entra');
   // Bozze scritte nella pagina offline, come senza rete.

@@ -5,12 +5,12 @@ import {
   Plus, Search, CheckCircle2, CalendarDays, LogOut, ArrowUpRight, TrendingDown,
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
-  Filter, ChevronRight, Zap, CircleHelp, Send, Eye, EyeOff, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Landmark, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
+  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Landmark, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
   Sparkles,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
 import { db } from '../lib/supabase-browser';
-import { addDaysISO, nextRecurringDue, todayRome, normalizeDate, euro } from '../lib/dates.mjs';
+import { addDaysISO, nextRecurringDue, todayRome, normalizeDate } from '../lib/dates.mjs';
 import { BILL_CATEGORIES } from '../lib/bill-categories.mjs';
 // Lettura di CSV, piani rate e documenti: moduli scaricati solo quando servono (import()).
 import { billTitle } from '../lib/bill-title.mjs';
@@ -28,7 +28,7 @@ import {localizeMainDemo} from '../lib/v32-demo-fixture-labels.mjs';
 import { friendlyError, apiErrorText, apiText, authErrorKey, shownError } from '../lib/friendly-error.mjs';
 import { memberName } from '../lib/member-names.mjs';
 import dynamic from 'next/dynamic';
-import { askConfirm, askText } from './ConfirmDialog';
+import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
 import { inertOutside } from './inert-outside';
 
@@ -205,7 +205,7 @@ const MAIL_STATUS={connected:'mail.status.connected',denied:'mail.status.denied'
 function mailStatusMessage(status,tr){return tr(MAIL_STATUS[status]||'mail.status.failed');}
 
 export default function Page() {
-  const {t:tr,money,locale,language,date:formatDay}=useLanguage();
+  const {t:tr,money,locale,date:formatDay}=useLanguage();
   useLocalizedTitle('meta.title','meta.description');
   const weekdayLabel=day=>new Intl.DateTimeFormat(locale,{weekday:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2023,0,1+day)));
   const client = useMemo(()=>db(),[]), demo = !client;

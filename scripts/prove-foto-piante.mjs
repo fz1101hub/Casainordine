@@ -19,7 +19,6 @@ const browser = await launch();
 const ui = await openPage(browser);
 const { page } = ui;
 await page.clock.setFixedTime(new Date('2026-11-25T09:00:00Z'));
-const main = page.locator('main');
 const overflow = () => page.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth);
 // Una foto JPEG vera, disegnata nel browser.
 const jpeg = async color => Buffer.from((await page.evaluate(c => { const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 480; const g = canvas.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, 640, 480); return canvas.toDataURL('image/jpeg', 0.8); }, color)).split(',')[1], 'base64');

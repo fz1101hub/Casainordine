@@ -10,7 +10,7 @@ import {todayRome} from '../lib/dates.mjs';
 import {useLanguage} from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { collectBackupTables } from '../lib/backup-tables.mjs';
-import { askConfirm, askText } from './ConfirmDialog';
+import { askConfirm } from './ConfirmDialog';
 import BackupRestore from './BackupRestore';
 import DecimalInput from './DecimalInput';
 
