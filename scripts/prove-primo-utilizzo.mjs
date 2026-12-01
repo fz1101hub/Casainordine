@@ -12,10 +12,11 @@ import { formatNumberInput } from '../lib/number-input.mjs';
 
 const { check, finish } = checker('Primo utilizzo');
 const LANGS = ['it', 'en', 'es', 'fr', 'de', 'pt'];
-// Testi uguali per natura in tutte le lingue: nomi, numeri, sigle, dati inseriti nella prova.
+// Testi uguali per natura in tutte le lingue: nomi, numeri, sigle, dati inseriti nella prova («Agenda» è la stessa
+// parola in italiano, inglese, spagnolo, francese e portoghese).
 const SAME = [/Casa ?in ?Ordine/i, /^(Italiano|English|Español|Français|Deutsch|Português)$/, /^[A-Z0-9 .,:;/·•@+()€%_\-–—]+$/, /^[^\p{L}]*$/u,
   /\b(pagoPA|IBAN|Gmail|Outlook|Microsoft 365|Resend|Vercel|Supabase|JSON|ZIP|CSV|PDF|OCR|SOS|QR)\b/, /^[^\s]+@[^\s]+$/, /^https?:\/\//, /^\d/,
-  /^(Enel Energia|Casa al mare|Luce di prova|nuova)$/, /^(Casa|inOrdine|in Ordine|Password|Categoria)$/, /^nuova@example\.org$/, /^(Total|Status|Normal|Info|Email|E-mail|Ok|OK|Menu|Home|Backup|Account|Budget|Online|Offline|Link|Login|Chat|Tag)$/i];
+  /^(Enel Energia|Casa al mare|Luce di prova|nuova)$/, /^(Casa|inOrdine|in Ordine|Password|Categoria)$/, /^nuova@example\.org$/, /^(Total|Status|Normal|Info|Email|E-mail|Ok|OK|Menu|Home|Backup|Account|Budget|Online|Offline|Link|Login|Chat|Tag|Agenda)$/i];
 const KEY = /(?:^|\s)[a-z][a-z0-9]*(?:\.[a-zA-Z0-9_-]+){1,4}(?=$|\s)/;
 
 async function walk(browser, lang) {

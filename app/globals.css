@@ -807,3 +807,54 @@ select{min-height:24px}
 label:has(> input[type="file"][hidden]){position:relative}
 label > input[type="file"][hidden]{display:block!important;position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;opacity:0}
 label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--green);outline-offset:2px}
+
+/* Agenda unica (1° dicembre 2026). Colori per tipo, sempre con il nome del tipo scritto accanto. */
+.agenda-toolbar{padding:1rem 1.2rem;display:flex;flex-direction:column;gap:.8rem}
+.agenda-views,.agenda-nav,.agenda-filters{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.agenda-nav h2{margin:0 .4rem;font-size:1.1rem;min-width:11rem;text-align:center}
+.agenda-chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;min-height:32px;font-size:13px;color:var(--text);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.agenda-chip::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--agenda-color,var(--green))}
+.agenda-chip[aria-pressed="false"]{opacity:.65;text-decoration:line-through}
+.agenda-chip:focus-visible,.agenda-item:focus-visible,.agenda-month button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.agenda-summary{margin:0;font-size:14px;color:var(--muted)}
+.agenda-bill{--agenda-color:#c2410c}.agenda-installment{--agenda-color:#b45309}.agenda-tax{--agenda-color:#7c3aed}.agenda-health{--agenda-color:#be123c}
+.agenda-document{--agenda-color:#0369a1}.agenda-pet{--agenda-color:#a16207}.agenda-garden{--agenda-color:#15803d}.agenda-contract{--agenda-color:#4338ca}
+.agenda-maintenance{--agenda-color:#475569}.agenda-meter{--agenda-color:#0e7490}.agenda-task{--agenda-color:#16776b}
+.agenda-week{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.8rem}
+.agenda-day{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.8rem 1rem;min-width:0}
+.agenda-day h3{margin:0 0 .5rem;font-size:15px}.agenda-day h3 span{color:var(--muted);font-weight:600}
+.agenda-day.agenda-today{border-color:var(--green);box-shadow:0 0 0 2px var(--green-tint)}
+.agenda-day ul,.agenda-late-box ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.4rem}
+.agenda-day .muted{margin:0;font-size:13px}
+.agenda-item{width:100%;display:flex;gap:.6rem;align-items:flex-start;text-align:left;border:0;border-left:4px solid var(--agenda-color);background:var(--soft);border-radius:8px;padding:8px 10px;cursor:pointer;color:var(--text);min-height:40px}
+.agenda-item:hover{background:var(--green-tint)}
+.agenda-kind{font-size:12px;color:var(--muted);min-width:4.5rem;padding-top:2px}
+.agenda-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.agenda-text b{font-size:14px;overflow-wrap:anywhere}.agenda-text small{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.agenda-late .agenda-text b{color:#9a3412}.agenda-late-pill{background:#fbebeb;color:#9b1c1c;font-size:12px;white-space:nowrap}
+.agenda-late-box{padding:1rem 1.2rem;border-left:4px solid #c2410c}.agenda-late-box h2{margin:0 0 .6rem;font-size:1rem}
+.agenda-month-wrap{display:flex;flex-direction:column;gap:.8rem}
+.agenda-month{width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed}
+.agenda-month th{font-size:12px;color:var(--muted);font-weight:600;padding:4px}
+.agenda-month td{padding:0;vertical-align:top}
+.agenda-month button{width:100%;min-height:64px;border:1px solid var(--line);border-radius:10px;background:var(--surface);display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:6px;cursor:pointer;color:var(--text)}
+.agenda-month .agenda-outside button{background:var(--soft);color:var(--muted);border-style:dashed}.agenda-month .agenda-today button{border-color:var(--green)}
+.agenda-month .agenda-selected button{background:var(--green-tint);border-color:var(--green);border-width:2px}
+.agenda-date{font-size:13px;font-weight:700}
+.agenda-dots{display:flex;flex-wrap:wrap;gap:3px;align-items:center}.agenda-dots i{width:9px;height:9px;border-radius:50%;background:var(--agenda-color)}.agenda-dots em{font-size:12px;font-style:normal;color:var(--muted)}
+@media (max-width:600px){.agenda-month button{min-height:48px;padding:4px}.agenda-kind{min-width:auto}.agenda-item{flex-wrap:wrap}}
+/* Foglio della settimana: solo in stampa, in A4. */
+@media print{
+ @page{size:A4;margin:12mm}
+ .agenda-printing>:not(.extra-print-only){display:none!important}
+ .weekly-sheet{padding:0!important}
+ .weekly-sheet h1{font-size:20px;margin:0 0 4px}.weekly-sheet h2{font-size:14px;margin:14px 0 6px}
+ .weekly-sheet-range{margin:0 0 8px;font-size:12px}
+ .weekly-sheet-therapies th,.weekly-sheet-therapies td{font-size:11px!important;padding:4px!important;vertical-align:top}
+ .weekly-sheet-therapies th[scope="row"] small{font-weight:400}
+ .weekly-sheet-dose{display:block;white-space:nowrap}
+ .weekly-sheet-days{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}
+ .weekly-sheet-days section{break-inside:avoid}
+ .weekly-sheet-list{list-style:none;margin:0;padding:0;font-size:12px;line-height:1.5}
+ .weekly-sheet-empty{margin:0;font-size:12px;color:#555}
+ .weekly-sheet-notes{height:90px;border-top:1px solid #aaa;background:repeating-linear-gradient(#fff 0 21px,#bbb 21px 22px)}
+}
