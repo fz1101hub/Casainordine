@@ -51,6 +51,7 @@
     "test:audit-ui": "node scripts/prove-audit-interfaccia.mjs",
     "test:hub-spaces": "node scripts/prove-hub-spazi.mjs",
     "test:agenda": "node scripts/prove-agenda.mjs",
+    "test:theme": "node scripts/prove-tema.mjs",
     "test:fresh-data": "node scripts/prove-dati-recenti.mjs",
     "test:account-language": "node scripts/prove-lingua-account.mjs",
     "test:taxcal": "node scripts/prove-scadenze-fiscali.mjs",
