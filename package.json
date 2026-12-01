@@ -52,6 +52,7 @@
     "test:hub-spaces": "node scripts/prove-hub-spazi.mjs",
     "test:agenda": "node scripts/prove-agenda.mjs",
     "test:fresh-data": "node scripts/prove-dati-recenti.mjs",
+    "test:year": "node scripts/prove-resoconto.mjs",
     "test:taxcal": "node scripts/prove-scadenze-fiscali.mjs",
     "test:many-sections": "node scripts/prove-molti-dati-sezioni.mjs",
     "test:pets": "node scripts/prove-animali.mjs"
