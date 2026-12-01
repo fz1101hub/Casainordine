@@ -82,7 +82,7 @@ test('riepilogo dell\'anno e anni da mostrare', () => {
 
 test('spese da cui partire: anno del pagamento, una volta sola, tipo proposto', () => {
   const sources = {
-    bills: [{ id: 'b1', title: 'Fattura luce', supplier: 'Enel', amount: 80.5, paid_at: '2026-03-02T10:00:00Z' }, { id: 'b2', title: 'Non pagata', amount: 10, paid_at: null }, { id: 'b3', title: 'Altro anno', amount: 5, paid_at: '2025-12-31T23:00:00Z' }],
+    bills: [{ id: 'b1', title: 'Fattura luce', supplier: 'Enel', amount: 80.5, paid_at: '2026-03-02T10:00:00Z' }, { id: 'b2', title: 'Non pagata', amount: 10, paid_at: null }, { id: 'b3', title: 'Altro anno', amount: 5, paid_at: '2025-12-31T22:30:00Z' }],
     billDocuments: [{ id: 'doc-b1', bill_id: 'b1' }],
     expenses: [{ id: 'e1', title: 'Tende', amount: 120, incurred_on: '2026-06-01' }],
     projects: [{ id: 'p1', title: 'Bagno' }], projectExpenses: [{ id: 'x1', project_id: 'p1', description: 'Idraulico', amount: 1500, paid_on: '2026-05-10', document_id: 'doc-x1' }],
