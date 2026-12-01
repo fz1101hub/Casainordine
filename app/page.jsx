@@ -50,6 +50,7 @@ const Garden=lazy(()=>import('./Garden'));
 const Pets=lazy(()=>import('./Pets'));
 const FamilyDocuments=lazy(()=>import('./FamilyDocuments'));
 const Installments=lazy(()=>import('./Installments'));
+const Agenda=lazy(()=>import('./Agenda'));
 const Taxes=lazy(()=>import('./Taxes'));
 const Health=lazy(()=>import('./Health'));
 const Projects=lazy(()=>import('./Projects'));
@@ -64,6 +65,7 @@ const categories = BILL_CATEGORIES;
 const frequencies = [{value:'none'},{value:'monthly'},{value:'bimonthly'},{value:'quarterly'},{value:'yearly'},{value:'biennial'}];
 const menu = [
   {id:'dashboard',icon:LayoutDashboard},
+  {id:'agenda',icon:CalendarDays},
   {id:'overview',icon:BarChart3},
   {id:'control',icon:Gauge},
   {id:'bills',icon:ReceiptText},
@@ -847,6 +849,7 @@ export default function Page() {
         {tab==='garden'&&<Garden client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='pets'&&<Pets client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='iddocs'&&<FamilyDocuments client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='agenda'&&<Agenda client={client} demo={demo} user={user} homeId={activeHomeId} demoData={demo?{bills:data.bills,tasks:data.tasks}:null} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onOpen={changePage} onNotify={notify}/>}
         {tab==='installments'&&<Installments client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='taxes'&&<Taxes client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='health'&&<Health client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
