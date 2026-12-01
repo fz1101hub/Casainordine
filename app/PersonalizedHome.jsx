@@ -11,6 +11,7 @@ import {buildFiveMinuteBriefing} from '../lib/v21-core.mjs';
 import {textGroup} from '../lib/i18n-core.mjs';
 import { friendlyError, shownError } from '../lib/friendly-error.mjs';
 import WhatsNew from './WhatsNew';
+import { useStableCallback } from './use-stable';
 import {
   DEFAULT_HOME_PREFERENCES,HOME_WIDGETS,normalizeHomePreferences,
   moveHomeWidget,toggleHomeWidget
@@ -34,6 +35,8 @@ export default function PersonalizedHome({
  sampleExtras=null,onSampleShoppingChange=()=>{},onNavigate,onNewBill,onNewTask,onPay,onToggleTask,onRefresh,onNotify=()=>{},loaded=true
 }){
  const {t:tr,money,date}=useLanguage();
+ // Errori sempre nella lingua di adesso (app/use-stable.js).
+ const trNow=useStableCallback(tr);
  const shortDate=iso=>date(iso,{day:'numeric',month:'short'});
  const [prefs,setPrefs]=useState(()=>normalizeHomePreferences(DEFAULT_HOME_PREFERENCES));
  const [savedPrefs,setSavedPrefs]=useState(()=>normalizeHomePreferences(DEFAULT_HOME_PREFERENCES));
@@ -50,10 +53,12 @@ export default function PersonalizedHome({
  const selected=prefs.widgets;
  const expanded=prefs.layout==='expanded';
  const dirty=JSON.stringify(prefs)!==JSON.stringify(savedPrefs);
- const available=useMemo(()=>[
-  ...selected,
-  ...HOME_WIDGETS.map(x=>x.id).filter(id=>!selected.includes(id))
- ],[selected.join('|')]);
+ // Le preferenze arrivano come oggetto nuovo a ogni modifica: conta solo l'ordine dei riquadri.
+ const selectedKey=selected.join('|');
+ const available=useMemo(()=>{
+  const chosen=selectedKey?selectedKey.split('|'):[];
+  return [...chosen,...HOME_WIDGETS.map(x=>x.id).filter(id=>!chosen.includes(id))];
+ },[selectedKey]);
 
  useEffect(()=>{
   let active=true;
@@ -65,14 +70,14 @@ export default function PersonalizedHome({
    } else if(client&&user?.id){
     const {data,error:loadError}=await client.from('user_home_preferences')
       .select('widget_order,layout').eq('user_id',user.id).maybeSingle();
-    if(loadError && active)setError(tr('home.loadError')+': '+friendlyError(loadError,tr));
+    if(loadError && active)setError(trNow('home.loadError')+': '+friendlyError(loadError,trNow));
     else if(data)next=normalizeHomePreferences(data);
    }
    if(active){setPrefs(next);setSavedPrefs(next);setPrefsLoading(false);}
   };
   load();
   return()=>{active=false;};
- },[client,demo,user?.id]);
+ },[client,demo,user?.id,trNow]);
 
  useEffect(()=>{let active=true;const run=async()=>{
   if(demo||!client){if(active){setExtras(demo&&sampleExtras?sampleExtras:blankExtras());setExtraError('');setExtraLoading(false);}return;}
@@ -90,8 +95,8 @@ export default function PersonalizedHome({
   setExtras({shopping:results[0].data||[],assets:results[1].data||[],contracts:results[2].data||[],decisions:results[3].data||[],inventory:results[4].data||[]});
   setExtraLoading(false);
   const first=results.find(r=>r.error);
-  if(first){console.error('[home]',first.error?.message||first.error);setExtraError(tr('home.extraUnavailable'));}
- };run();return()=>{active=false};},[client,demo,homeId,refreshKey,sampleExtras]);
+  if(first){console.error('[home]',first.error?.message||first.error);setExtraError(trNow('home.extraUnavailable'));}
+ };run();return()=>{active=false};},[client,demo,homeId,refreshKey,sampleExtras,trNow]);
  const openBills=useMemo(()=>bills.filter(b=>!b.paid_at).slice().sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999')),[bills]);
  const openTasks=useMemo(()=>tasks.filter(t=>!t.done_at).slice().sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999')),[tasks]);
  const uncheckedShopping=extras.shopping.filter(x=>!x.checked);

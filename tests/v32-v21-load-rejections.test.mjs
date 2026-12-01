@@ -10,6 +10,6 @@ test('V21 catches rejected primary and related data reads without leaking provid
  assert.match(load,/home_decision_votes[\s\S]*?\.catch\(\(\)=>\(\{data:\[\],error:true\}\)\)/);
  assert.match(load,/home_vacation_shares[\s\S]*?\.catch\(\(\)=>\(\{data:\[\],error:true\}\)\)/);
  assert.match(load,/const errorKind=v21LoadErrorKind\(errors\)/);
- assert.match(load,/if\(errorKind\)onNotify\(briefingCopy\[errorKind\]\)/);
- assert.doesNotMatch(load,/onNotify\([^)]*\.message/);
+ assert.match(load,/if\(errorKind\)notifyNow\(briefingCopy\[errorKind\]\)/);
+ assert.doesNotMatch(load,/(onNotify|notifyNow)\([^)]*\.message/);
 });

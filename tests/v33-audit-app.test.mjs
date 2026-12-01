@@ -24,7 +24,7 @@ test('Notifiche: risultano attive solo se l’iscrizione del browser è dell’a
 });
 test('QR: il salto alla scheda dell’oggetto avviene una sola volta',()=>{
   assert.match(page,/const assetHandled=useRef\(false\)/);
-  assert.match(page,/if\(!client\|\|!user\|\|assetHandled\.current\)return;/);
+  assert.match(page,/if\(!client\|\|!user\?\.id\|\|assetHandled\.current\)return;/);
   assert.match(page,/assetHandled\.current=true;/);
 });
 test('Voti: nessun upsert (servirebbe il permesso di modificare decision_id e user_id)',()=>{

@@ -31,6 +31,7 @@ import dynamic from 'next/dynamic';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
 import { inertOutside } from './inert-outside';
+import { useStableCallback } from './use-stable';
 
 // Le sezioni che non si vedono all'avvio si scaricano solo quando si aprono (secondo audit, A1):
 // prima arrivavano tutte insieme alla prima apertura dell'app.
@@ -206,6 +207,8 @@ function mailStatusMessage(status,tr){return tr(MAIL_STATUS[status]||'mail.statu
 
 export default function Page() {
   const {t:tr,money,locale,date:formatDay}=useLanguage();
+  // Nei caricamenti e negli effetti: i testi sempre nella lingua di adesso (app/use-stable.js).
+  const trNow=useStableCallback(tr);
   useLocalizedTitle('meta.title','meta.description');
   const weekdayLabel=day=>new Intl.DateTimeFormat(locale,{weekday:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2023,0,1+day)));
   const client = useMemo(()=>db(),[]), demo = !client;
@@ -246,11 +249,11 @@ export default function Page() {
     const uid=session?.user?.id;if(!uid)return;
     const {data:membership,error}=await client.from('home_members').select('home_id,role,homes(id,name,owner_id)').eq('user_id',uid).order('joined_at');
     if(seq!==homesSeq.current)return;
-    if(error){if(error.code!=='42P01')notify(tr('v32.flow.homesError',{error:friendlyError(error,tr)}));return;}
+    if(error){if(error.code!=='42P01')notify(trNow('v32.flow.homesError',{error:friendlyError(error,trNow)}));return;}
     const allowed=membership||[];
     setHomes(allowed);
     setActiveHomeId(old=>old && !allowed.some(h=>h.home_id===old)?null:old);
-  },[client]);
+  },[client,trNow]);
   const reload = useCallback(async()=>{
     if (!client) return;
     const seq=++dataSeq.current;
@@ -279,14 +282,14 @@ export default function Page() {
     // liste vuote farebbero credere che non ci sia nessuna bolletta da pagare. Quelli di un'altra
     // casa invece non devono restare sotto il nome di questa.
     if (err) {
-      notify(tr('v32.flow.loadError',{error:friendlyError(err.error,tr)}));
+      notify(trNow('v32.flow.loadError',{error:friendlyError(err.error,trNow)}));
       if (dataHome.current===(activeHomeId||null)) return;
     }
     dataHome.current=err?undefined:(activeHomeId||null);
     if(!err)setDataLoaded(true);
     setData({bills:b.data||[],utilities:u.data||[],tasks:t.data||[],suppliers:sp.data||[],summaries:sm.data||[],profile:p.data||null,
       reminders:(r.data||[]).filter(item=>item.bills&&!item.bills.paid_at&&(item.bills.home_id||null)===(activeHomeId||null))});
-  },[client,activeHomeId]);
+  },[client,activeHomeId,trNow]);
   // Tornando all'app (scheda o telefono riaperti) dopo almeno un minuto si ricaricano i dati: un altro
   // membro della casa può aver pagato, aggiunto o eliminato qualcosa nel frattempo.
   useEffect(()=>{
@@ -299,10 +302,12 @@ export default function Page() {
   // (prima ogni cambio la rifaceva e i dati venivano caricati due volte).
   const reloadRef=useRef(reload), reloadHomesRef=useRef(reloadHomes), firstHome=useRef(true);
   reloadRef.current=reload; reloadHomesRef.current=reloadHomes;
+  // Si ricarica solo quando cambia la casa (reload); account e collegamento si leggono com'erano adesso.
+  const canReload=useStableCallback(()=>Boolean(!demo&&client&&user));
   useEffect(()=>{
     if(firstHome.current){firstHome.current=false;return;}
-    if(!demo&&client&&user)reload();
-  },[reload]);
+    if(canReload())reload();
+  },[reload,canReload]);
   useEffect(()=>{
     if(!client||!activeHomeId){setHomeMembers([]);setFormerMembers([]);return;}
     let current=true;
@@ -310,10 +315,10 @@ export default function Page() {
     client.from('home_former_members').select('user_id,display_name').eq('home_id',activeHomeId).then(({data,error})=>{if(current)setFormerMembers(error?[]:data||[]);});
     client.from('home_members').select('user_id,email,role').eq('home_id',activeHomeId).then(({data,error})=>{
       if(!current)return;
-      if(error)notify(friendlyError(error,tr));else setHomeMembers(data||[]);
+      if(error)notify(friendlyError(error,trNow));else setHomeMembers(data||[]);
     });
     return ()=>{current=false;};
-  },[client,activeHomeId,homes]);
+  },[client,activeHomeId,homes,trNow]);
 
   useEffect(()=>{
     if (demo) {
@@ -749,14 +754,17 @@ export default function Page() {
     const {error}=await client.from('profiles').update({auto_confirm_payments:enabled}).eq('id',user.id);
     if(error)notify(friendlyError(error,tr));else await reload();
   }
-  useEffect(()=>{if(tab==='connect'&&!demo&&user)loadIntegration();},[tab,user?.id]);
+  const loadIntegrationNow=useStableCallback(loadIntegration), signedInId=user?.id;
+  useEffect(()=>{if(tab==='connect'&&!demo&&signedInId)loadIntegrationNow();},[tab,demo,signedInId,loadIntegrationNow]);
   useEffect(()=>{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(()=>{});},[]);
-  useEffect(()=>{if(new URLSearchParams(window.location.search).has('invite')||sessionStorage.getItem('pending_house_invite'))setTab('household');const mail=new URLSearchParams(window.location.search).get('mail');if(mail){setTab('connect');notify(mailStatusMessage(mail,tr));window.history.replaceState({},'',window.location.pathname);}},[]);
+  useEffect(()=>{if(new URLSearchParams(window.location.search).has('invite')||sessionStorage.getItem('pending_house_invite'))setTab('household');const mail=new URLSearchParams(window.location.search).get('mail');if(mail){setTab('connect');notify(mailStatusMessage(mail,trNow));window.history.replaceState({},'',window.location.pathname);}},[trNow]);
 
   const today=todayRome(), soon=addDaysISO(today,7);
   // Nella prova senza account i dati di esempio si mostrano nella lingua scelta; quelli salvati restano invariati.
-  const shown=demo?localizeMainDemo(data,tr):data;
-  const bills=shown.bills||[], utilities=shown.utilities||[],tasks=shown.tasks||[],suppliers=shown.suppliers||[];
+  // Calcolati una volta per dati e lingua: prima nella prova cambiavano a ogni disegno e l'elenco delle
+  // bollette si rifiltrava ogni volta.
+  const shown=useMemo(()=>demo?localizeMainDemo(data,tr):data,[demo,data,tr]);
+  const bills=useMemo(()=>shown.bills||[],[shown.bills]), utilities=shown.utilities||[],tasks=shown.tasks||[],suppliers=shown.suppliers||[];
   const open=bills.filter(b=>!b.paid_at), urgent=open.filter(b=>b.due_date<=soon);
   const currentMonth=today.slice(0,7), monthBills=bills.filter(b=>b.due_date.startsWith(currentMonth));
   const spent=monthBills.filter(b=>b.paid_at).reduce((a,b)=>a+Number(b.amount),0);
@@ -802,7 +810,7 @@ export default function Page() {
   // Never bypass the user's membership permissions or infer an inaccessible home.
   const assetHandled=useRef(false);
   useEffect(()=>{
-    if(!client||!user||assetHandled.current)return;
+    if(!client||!user?.id||assetHandled.current)return;
     const ref=new URLSearchParams(window.location.search).get('asset');
     if(!ref||!/^[0-9a-f-]{36}$/i.test(ref))return;
     let current=true;

@@ -8,12 +8,15 @@ import { useLanguage } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
 import { TAX_GROUPS, normalizeTaxSettings, taxAgenda, taxChecklist, taxYearFor, toggleDone, doneKey, docKey } from '../lib/tax-calendar.mjs';
+import { useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205']);
 const REMIND = [7, 14, 30];
 
 export default function TaxCalendar({ client, demo, user, homeId, canWrite, items = [], onNotify = () => {}, onSettings = () => {} }) {
   const { t: tr, date } = useLanguage();
+  // Messaggi e avviso alla pagina sempre con le funzioni di adesso (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), settingsChanged = useStableCallback(onSettings);
   const today = todayRome();
   const [settings, setSettings] = useState(() => normalizeTaxSettings({})), [rowId, setRowId] = useState(null);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [saving, setSaving] = useState(false);
@@ -27,14 +30,14 @@ export default function TaxCalendar({ client, demo, user, homeId, canWrite, item
     setLoading(true);
     scope(client.from('tax_calendar_settings').select('id,groups,remind_days,done')).limit(1).then(({ data, error }) => {
       if (!live) return;
-      if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else onNotify(friendlyError(error, tr)); setLoading(false); return; }
+      if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else notifyNow(friendlyError(error, trNow)); setLoading(false); return; }
       const row = data?.[0];
       setRowId(row?.id || null);
       setSettings(normalizeTaxSettings(row || {}));
       setLoading(false);
     });
     return () => { live = false; };
-  }, [client, demo, user?.id, homeId]);
+  }, [client, demo, user?.id, scope, notifyNow, trNow]);
 
   // Salvataggio subito, con il ritorno indietro se il database rifiuta.
   async function save(next) {
@@ -57,7 +60,7 @@ export default function TaxCalendar({ client, demo, user, homeId, canWrite, item
   }
 
   // La pagina usa le stesse impostazioni per i documenti pronti nel fascicolo per il CAF.
-  useEffect(() => { onSettings(settings); }, [settings]);
+  useEffect(() => { settingsChanged(settings); }, [settings, settingsChanged]);
   const agenda = useMemo(() => taxAgenda(settings, today), [settings, today]);
   const taxYear = taxYearFor(today);
   const checklist = useMemo(() => taxChecklist(settings, items, taxYear), [settings, items, taxYear]);

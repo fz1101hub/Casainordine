@@ -13,6 +13,7 @@ import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
 import DecimalInput from './DecimalInput';
+import { useLatestRequest, useStableCallback } from './use-stable';
 import ShowMore from './ShowMore';
 import { PLAN_KINDS, PLAN_TAX, TAX_CHOICES, TEMPLATES, KIND_TEMPLATES, REMIND_CHOICES, INST_LIMITS, LOCAL_RATES, normalizePlan, normalizeInstallment,
   generateInstallments, installmentState, installmentAgenda, monthTotal, planSummary } from '../lib/installments.mjs';
@@ -25,6 +26,8 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 
 function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, date, locale } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [plans, setPlans] = useState([]), [items, setItems] = useState([]);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
   const [planForm, setPlanForm] = useState(null), [gen, setGen] = useState(null), [itemForm, setItemForm] = useState(null), [payForm, setPayForm] = useState(null);
@@ -37,21 +40,26 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
   const scope = useCallback(query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user?.id).is('home_id', null)), [homeId, user?.id]);
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo) { try { const saved = JSON.parse(localStorage.getItem(DEMO_KEY) || '{}'); setPlans(saved.plans || []); setItems(saved.items || []); } catch { setPlans([]); setItems([]); } setLoading(false); return; }
     if (!client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     const list = await selectAll(count => scope(client.from('payment_plans').select('*', count ? { count: 'exact' } : undefined)).order('title').order('id'));
-    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else onNotify(friendlyError(list.error, tr)); return; }
+    if (!fresh()) return;
+    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow)); return; }
     const ids = (list.data || []).map(p => p.id);
     const rows = ids.length ? await selectIn((part, count) => client.from('payment_installments').select('*', count ? { count: 'exact' } : undefined).in('plan_id', part).order('due_on').order('id'), ids) : { data: [] };
+    if (!fresh()) return;
     setLoading(false);
-    if (rows.error) { onNotify(friendlyError(rows.error, tr)); return; }
+    if (rows.error) { notifyNow(friendlyError(rows.error, trNow)); return; }
     setMissing(false); setPlans(list.data || []); setItems(rows.data || []);
-  }, [client, demo, scope, user?.id]);
+  }, [client, demo, scope, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setPlans([]); setItems([]); setPlanForm(null); setGen(null); setItemForm(null); setPayForm(null); load(); }, [load]);
   // Prova senza account: restano in questo browser.
-  const keepDemo = (nextPlans, nextItems) => { if (demo) { try { localStorage.setItem(DEMO_KEY, JSON.stringify({ plans: nextPlans, items: nextItems })); } catch { /* spazio pieno */ } } };
-  useEffect(() => { if (demo && !loading) keepDemo(plans, items); }, [demo, loading, plans, items]);
+  useEffect(() => {
+    if (!demo || loading) return;
+    try { localStorage.setItem(DEMO_KEY, JSON.stringify({ plans, items })); } catch { /* spazio pieno */ }
+  }, [demo, loading, plans, items]);
 
   const agenda = useMemo(() => installmentAgenda(items, plans, today, 60), [items, plans, today]);
   const thisMonth = useMemo(() => monthTotal(items, plans, today.slice(0, 7)), [items, plans, today]);

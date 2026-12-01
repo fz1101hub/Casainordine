@@ -23,6 +23,7 @@ import {
   presetTasks, presetPlant, missingPresetTasks, gardenAgenda, taskState, deadlineOf, markDone, postpone, yearCalendar, expectedHarvest, safeHarvestFrom,
   rotationCheck, bedsOverview, addDays, withoutV58,
 } from '../lib/garden.mjs';
+import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -82,6 +83,8 @@ function TaskFields({ task, onChange, tr, locale, notes = true, stock = [], edib
 
 function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, locale, date } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [plants, setPlants] = useState([]), [tasks, setTasks] = useState([]), [log, setLog] = useState([]);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
   const [form, setForm] = useState(blankPlant());
@@ -118,13 +121,15 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   }, [client]);
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo || !client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     const scope = query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user.id).is('home_id', null));
     const list = await selectAll(count => scope(client.from('home_garden_plants').select('*', count ? { count: 'exact' } : undefined)).order('name').order('id'));
+    if (!fresh()) return;
     if (list.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else onNotify(friendlyError(list.error, tr));
+      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow));
       return;
     }
     const ids = (list.data || []).map(p => p.id);
@@ -135,6 +140,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       scope(client.from('home_stock_items').select('id,name,unit,quantity,threshold,usual_buy')).order('name').limit(300),
       homeId ? client.from('home_shopping').select('title').eq('home_id', homeId).eq('checked', false).limit(300) : { data: [] },
     ]);
+    if (!fresh()) return;
     if (!settings.error) { setClimateRow(settings.data || null); setClimate(CLIMATES.includes(settings.data?.climate) ? settings.data.climate : 'mild'); }
     setWeatherOn(!settings.old);
     setStock(items.error ? [] : items.data || []);
@@ -143,20 +149,25 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       selectIn((part, count) => client.from('home_garden_tasks').select('*', count ? { count: 'exact' } : undefined).in('plant_id', part).order('plant_id').order('id'), ids),
       selectIn((part, count) => client.from('home_garden_log').select('*', count ? { count: 'exact' } : undefined).in('plant_id', part).gte('done_on', historyStart(todayRome())).order('done_on', { ascending: false }).order('id'), ids),
     ]);
+    if (!fresh()) return;
     setLoading(false);
     const failed = plan.error || done.error;
-    if (failed) { onNotify(friendlyError(failed, tr)); return; }
+    if (failed) { notifyNow(friendlyError(failed, trNow)); return; }
     // Senza la v58 (colonne dell'orto, delle scorte e dell'attesa) la sezione resta quella della v57.
     const probe = list.data?.length ? { error: 'planted_on' in list.data[0] ? null : { code: '42703' } } : await client.from('home_garden_plants').select('planted_on').limit(1);
+    if (!fresh()) return;
     setV58(!(probe.error && ['42703', 'PGRST204'].includes(probe.error.code)));
     setMissing(false); setPlants(list.data || []); setTasks(plan.data || []); setLog(done.data || []);
     setOlderFrom(ids.length ? historyStart(todayRome()) : null);
     // Foto: senza la v59 la tabella non c'è e la sezione resta senza foto e senza note di diario.
     const pics = await selectIn((part, count) => client.from('home_garden_photos').select('*', count ? { count: 'exact' } : undefined).in('plant_id', part).order('taken_on', { ascending: false }).order('id'), ids);
+    if (!fresh()) return;
     if (pics.error) { setPhotosOn(false); setPhotos([]); return; }
     setPhotosOn(true); setPhotos(pics.data || []);
-    setDocs(await attachDocuments([...new Set((pics.data || []).map(f => f.document_id))]));
-  }, [client, demo, homeId, user?.id]);
+    const attached = await attachDocuments([...new Set((pics.data || []).map(f => f.document_id))]);
+    if (!fresh()) return;
+    setDocs(attached);
+  }, [client, demo, homeId, user?.id, attachDocuments, beginLoad, notifyNow, trNow]);
 
   useEffect(() => { setPlants([]); setTasks([]); setLog([]); setStock([]); setShopping([]); setForm(blankPlant()); setProposal([]); setTaskForm(null); setExtra(null); setLogForm(null); setPhotos([]); setDocs({}); setPhotoForm(null); load(); }, [load]);
 
@@ -230,14 +241,14 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   }
 
   // Meteo: le richieste passano dal server dell'app (app/api/weather), con l'accesso di chi usa l'app.
-  async function weatherApi(path) {
+  const weatherApi = useCallback(async path => {
     const { data: { session } } = await client.auth.getSession();
     if (!session?.access_token) throw new Error('weatherLogin');
     const response = await fetch(path, { headers: { Authorization: `Bearer ${session.access_token}` } });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw Object.assign(new Error(body.error || 'weatherUnavailable'), { body });
     return body;
-  }
+  }, [client]);
 
   const hasPlace = climateRow?.weather_lat !== null && climateRow?.weather_lat !== undefined;
   useEffect(() => {
@@ -248,7 +259,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       .then(body => { if (live) { setForecast(body.days || []); setWeatherState('idle'); } })
       .catch(() => { if (live) { setForecast(null); setWeatherState('error'); } });
     return () => { live = false; };
-  }, [client, demo, weatherOn, hasPlace, climateRow?.weather_lat, climateRow?.weather_lon]);
+  }, [client, demo, weatherOn, hasPlace, climateRow?.weather_lat, climateRow?.weather_lon, weatherApi]);
 
   async function searchPlaces(event) {
     event.preventDefault();

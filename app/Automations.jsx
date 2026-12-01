@@ -11,6 +11,7 @@ import { todayRome } from '../lib/dates.mjs';
 import { BILL_CATEGORIES } from '../lib/bill-categories.mjs';
 import { AUTOMATION_KINDS, AUTOMATION_LIMITS, normalizeAutomation, simulateAutomation, nextOccurrence } from '../lib/automations.mjs';
 import DecimalInput from './DecimalInput';
+import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205']);
 const SHOWN = 8;
@@ -20,6 +21,8 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 
 function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], onNotify = () => {} }) {
   const { t: tr, money, date } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
   const [rules, setRules] = useState([]), [contracts, setContracts] = useState([]);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
@@ -29,6 +32,7 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
   const writable = demo || canWrite;
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo || !client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     const scope = query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user.id).is('home_id', null));
@@ -36,14 +40,15 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
       scope(client.from('home_automations').select('*')).order('created_at', { ascending: true }).limit(AUTOMATION_LIMITS.perSpace + 5),
       scope(client.from('home_contracts').select('id,supplier,service,renewal_on')).limit(500),
     ]);
+    if (!fresh()) return;
     setLoading(false);
     if (ruleResult.error) {
       if (MISSING_TABLE.has(ruleResult.error.code)) setMissing(true);
-      else onNotify(friendlyError(ruleResult.error, tr));
+      else notifyNow(friendlyError(ruleResult.error, trNow));
       return;
     }
     setMissing(false); setRules(ruleResult.data || []); setContracts(contractResult.data || []);
-  }, [client, demo, homeId, user?.id]);
+  }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setRules([]); setPreview(null); load(); }, [load]);
 
   const data = useMemo(() => ({ bills, contracts }), [bills, contracts]);

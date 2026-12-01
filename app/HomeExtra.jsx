@@ -13,6 +13,7 @@ import { collectBackupTables } from '../lib/backup-tables.mjs';
 import { askConfirm } from './ConfirmDialog';
 import BackupRestore from './BackupRestore';
 import DecimalInput from './DecimalInput';
+import { useStableCallback } from './use-stable';
 
 const tables={properties:'home_properties',documents:'home_documents',meters:'meter_readings',meterSchedules:'meter_reminders',assets:'maintenance_assets',events:'maintenance_events',receipts:'payment_receipts',contracts:'home_contracts'};
 const initial={properties:[],documents:[],meters:[],meterSchedules:[],assets:[],events:[],receipts:[],contracts:[],alerts:[],preferences:null};
@@ -26,8 +27,10 @@ function shiftMonths(iso,months){const [y,m,d]=iso.split('-').map(Number);const 
 
 export default function HomeExtra({client,demo,user,homeId,canWrite,bills=[],utilities=[],tab='insights',onNotify=()=>{},onRefresh=()=>{},intent=null,onIntentUsed=()=>{}}){
  const {t:tr,money,date:localDate,locale}=useLanguage();
- const price=v=>money(Number(v)||0);
- const dateNice=v=>localDate(String(v||'').slice(0,10),{day:'2-digit',month:'short',year:'numeric'});
+ // Messaggi e «modulo compilato» sempre con le funzioni di adesso (app/use-stable.js).
+ const notifyNow=useStableCallback(onNotify),trNow=useStableCallback(tr),intentDone=useStableCallback(onIntentUsed);
+ const price=useCallback(v=>money(Number(v)||0),[money]);
+ const dateNice=useCallback(v=>localDate(String(v||'').slice(0,10),{day:'2-digit',month:'short',year:'numeric'}),[localDate]);
  const propertyType=value=>tr('extra.propertyType.'+({principale:'main','seconda casa':'second',affitto:'rental',altro:'other'}[value]||'other'));
  const documentType=value=>tr('extra.documentType.'+({bolletta:'bill',contratto:'contract',ricevuta:'receipt',garanzia:'warranty',manuale:'manual',condominio:'condominium',altro:'other'}[value]||'other'));
  const assetCategory=value=>tr('extra.maint.category.'+({Impianto:'plant',Elettrodomestico:'appliance',Sicurezza:'safety',Arredamento:'furniture',Altro:'other'}[value]||'other'));
@@ -53,8 +56,8 @@ export default function HomeExtra({client,demo,user,homeId,canWrite,bills=[],uti
   if(intent.kind==='receipt'&&tab==='payments'){const f=intent.fields;setReceipt(old=>({...old,bill_id:f.bill_id||'',paid_on:f.paid_on||old.paid_on,amount:f.amount===''?'':String(f.amount??''),reference:f.reference||''}));}
   else if(intent.kind==='purchase'&&tab==='maintenance'){const f=intent.fields;setAsset(old=>({...old,name:f.name||'',category:'Elettrodomestico',model:f.model||'',serial_number:f.serial_number||'',purchased_on:f.purchased_on||'',warranty_until:f.warranty_until||''}));}
   else return;
-  setCaptured(intent);setKeepFile(true);onIntentUsed();
- },[intent,tab]);
+  setCaptured(intent);setKeepFile(true);intentDone();
+ },[intent,tab,intentDone]);
  const capturedNote=kind=>captured?.kind===kind&&<div className="capture-note" role="status"><p>{tr('capture.review',{file:captured.file.name})}</p><label className="extra-toggle"><input type="checkbox" checked={keepFile} onChange={e=>setKeepFile(e.target.checked)}/> {tr('capture.keepFile')}</label><button type="button" className="text-link" onClick={()=>setCaptured(null)}>{tr('general.cancel')}</button></div>;
  const loadSeq=useRef(0);
  const load=useCallback(async()=>{
@@ -67,11 +70,11 @@ export default function HomeExtra({client,demo,user,homeId,canWrite,bills=[],uti
   // Cambiando casa in fretta può arrivare per ultima la risposta della casa precedente: si scarta.
   if(seq!==loadSeq.current)return;
   const errors=responses.filter(r=>r.error);
-  if(errors.length){console.error('[extra]',errors[0].error?.message);onNotify(tr('extra.errors.migration'));}
+  if(errors.length){console.error('[extra]',errors[0].error?.message);notifyNow(trNow('extra.errors.migration'));}
   const next={};for(let i=0;i<keys.length;i++)next[keys[i]]=responses[i].data||[];
   next.alerts=responses[keys.length].data||[];next.preferences=responses[keys.length+1].data||null;
   setRows(next);setLoading(false);
- },[client,homeId,user?.id]);
+ },[client,homeId,user?.id,notifyNow,trNow]);
  useEffect(()=>{load();},[load]);
  async function run(op,success,{refreshParent=false,personal=false}={}){
    if(!canWrite&&!personal){onNotify(tr('extra.errors.readOnly'));return false;}setWorking(true);
@@ -131,7 +134,7 @@ export default function HomeExtra({client,demo,user,homeId,canWrite,bills=[],uti
  const monthly=useMemo(()=>monthlyConsumption(bills),[bills]);
  const anomalies=useMemo(()=>consumptionAnomalies(monthly),[monthly]);
  const billsById=useMemo(()=>new Map(bills.map(b=>[b.id,b])),[bills]);
- const printRows=useMemo(()=>bills.map(b=><tr key={b.id}><td>{b.title}</td><td>{b.supplier}</td><td>{dateNice(b.due_date)}</td><td>{price(b.amount)}</td><td>{tr(b.paid_at?'bill.paid':'bill.toPay')}</td></tr>),[bills,localDate,money,tr]);
+ const printRows=useMemo(()=>bills.map(b=><tr key={b.id}><td>{b.title}</td><td>{b.supplier}</td><td>{dateNice(b.due_date)}</td><td>{price(b.amount)}</td><td>{tr(b.paid_at?'bill.paid':'bill.toPay')}</td></tr>),[bills,dateNice,price,tr]);
  const docFiltered=rows.documents.filter(d=>{const b=billsById.get(d.bill_id),p=properties.find(p=>p.id===d.property_id);return `${d.name} ${d.doc_type} ${d.notes} ${d.created_at} ${b?.supplier||''} ${b?.amount||''} ${b?.due_date||''} ${p?.label||''}`.toLowerCase().includes(docSearch.toLowerCase())});
  async function exportData(format){
   const stamp=todayRome();

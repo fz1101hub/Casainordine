@@ -8,6 +8,7 @@ import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { STOCK_UNITS, STOCK_LIMITS, normalizeStockItem, stockStatus, stepFor, adjustQuantity, shoppingProposal, sortStock, titleKey } from '../lib/stock.mjs';
 import DecimalInput from './DecimalInput';
+import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const blank = () => ({ id: null, name: '', unit: 'pcs', quantity: '1', threshold: '1', usual_buy: '1', location: '' });
@@ -17,6 +18,8 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 
 function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, locale } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [items, setItems] = useState([]), [shopping, setShopping] = useState([]);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
   const [form, setForm] = useState(blank());
@@ -26,6 +29,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   const amount = (value, unit) => `${number(value)} ${tr((Number(value) === 1 ? 'stock.unitOne.' : 'stock.unit.') + unit)}`;
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo || !client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     const scope = query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user.id).is('home_id', null));
@@ -33,13 +37,14 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
       scope(client.from('home_stock_items').select('*')).order('name').limit(STOCK_LIMITS.perSpace),
       homeId ? client.from('home_shopping').select('title').eq('home_id', homeId).eq('checked', false).limit(300) : { data: [] },
     ]);
+    if (!fresh()) return;
     setLoading(false);
     if (stock.error) {
-      if (MISSING_TABLE.has(stock.error.code)) setMissing(true); else onNotify(friendlyError(stock.error, tr));
+      if (MISSING_TABLE.has(stock.error.code)) setMissing(true); else notifyNow(friendlyError(stock.error, trNow));
       return;
     }
     setMissing(false); setItems(stock.data || []); setShopping((list.data || []).map(row => row.title));
-  }, [client, demo, homeId, user?.id]);
+  }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setItems([]); setShopping([]); setForm(blank()); load(); }, [load]);
 
   const sorted = useMemo(() => sortStock(items), [items]);

@@ -6,6 +6,7 @@ import {useLanguage} from './LanguageProvider';
 import {apiErrorText,apiText,friendlyError,shownError} from '../lib/friendly-error.mjs';
 import {formatMailDate} from '../lib/mail-date.mjs';
 import { askConfirm } from './ConfirmDialog';
+import { useStableCallback } from './use-stable';
 
 // Le API rispondono con un codice; il testo arriva dal dizionario nella lingua dell'app.
 async function mailRequest(client,path,method='GET',payload,tr){
@@ -40,10 +41,13 @@ export default function MailImporter({client,onReview,notify,refresh=0,onPayment
     }catch(e){if(generation === loadGeneration.current)notify(friendlyError(e,tr));}
     finally{if(generation === loadGeneration.current)setLoading(false);}
   }
+  // Si rilegge solo quando cambiano il collegamento o la richiesta di aggiornare (app/use-stable.js).
+  const loadNow=useStableCallback(load);
   useEffect(()=>{
-    load();
-    return ()=>{loadGeneration.current++;};
-  },[client,refresh]);
+    const generations=loadGeneration;
+    loadNow();
+    return ()=>{generations.current++;};
+  },[client,refresh,loadNow]);
   async function act(name,fn){setBusy(name);try{await fn();}catch(e){notify(friendlyError(e,tr));}finally{setBusy('');}}
   const connect=provider=>act(`connect-${provider}`,async()=>{
     const {url}=await request('start','POST',{provider});

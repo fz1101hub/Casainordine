@@ -25,6 +25,7 @@ import {
   RELATIONS, THERAPY_KINDS, APPOINTMENT_KINDS, REMINDER_CODES, HEALTH_LIMITS, EVERY_CHOICES, REPEAT_CHOICES, normalizePerson, normalizeTherapy, normalizeAppointment,
   dosesOnDate, doseState, stockEstimates, upcomingAppointments, addMonths, addDays, hhmm, romeInstant, vaccinePlan, VACCINE_PLANS, checkupPlan, BLOOD_TYPES, screeningPlan, screeningKey, screeningOf, SEXES,
 } from '../lib/health.mjs';
+import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -39,6 +40,8 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 
 function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, locale, date } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [people, setPeople] = useState([]), [therapies, setTherapies] = useState([]), [appointments, setAppointments] = useState([]), [doses, setDoses] = useState([]);
   const [stock, setStock] = useState([]), [shopping, setShopping] = useState([]), [details, setDetails] = useState(false), [prefsRow, setPrefsRow] = useState(null);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
@@ -60,10 +63,12 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   useEffect(() => { const timer = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(timer); }, []);
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo || !client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     const list = await selectAll(count => scope(client.from('health_people').select('*', count ? { count: 'exact' } : undefined)).order('name').order('id'));
-    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else onNotify(friendlyError(list.error, tr)); return; }
+    if (!fresh()) return;
+    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow)); return; }
     const ids = (list.data || []).map(p => p.id);
     // Storico dall'inizio dell'anno scorso; tappe dei piani e visite da fare sempre tutte (lib/history-window.mjs).
     const from = historyStart(todayRome());
@@ -76,10 +81,12 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       selectIn((part, count) => client.from('health_expenses').select('*', count ? { count: 'exact' } : undefined).in('person_id', part).gte('spent_on', from).order('spent_on', { ascending: false }).order('id'), ids),
       selectAll(count => scope(client.from('home_tax_items').select('id,source_id', count ? { count: 'exact' } : undefined)).eq('source', 'health_expense').order('id')),
     ]);
+    if (!fresh()) return;
     const failed = plan.error || visits.error;
-    if (failed) { setLoading(false); onNotify(friendlyError(failed, tr)); return; }
+    if (failed) { setLoading(false); notifyNow(friendlyError(failed, trNow)); return; }
     const therapyIds = (plan.data || []).map(t => t.id);
     const recent = therapyIds.length ? await selectIn((part, count) => client.from('health_doses').select('*', count ? { count: 'exact' } : undefined).in('therapy_id', part).gte('due_at', romeInstant(addDays(todayRome(), -7), '00:00').toISOString()).order('due_at').order('id'), therapyIds) : { data: [] };
+    if (!fresh()) return;
     setLoading(false);
     setMissing(false); setPeople(list.data || []); setTherapies(plan.data || []); setAppointments(visits.data || []); setDoses(recent.data || []);
     setStock(items.error ? [] : items.data || []); setShopping(list2.error ? [] : (list2.data || []).map(r => r.title));
@@ -87,7 +94,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!prefs.error) { setPrefsRow(prefs.data || null); setDetails(prefs.data?.health_push_details === true); }
     setSelected(s => (s && (list.data || []).some(p => p.id === s) ? s : (list.data || [])[0]?.id || null));
     setOlderFrom(ids.length ? from : null);
-  }, [client, demo, scope, user?.id]);
+  }, [client, demo, homeId, scope, user?.id, beginLoad, notifyNow, trNow]);
   // Visite fatte e spese prima dell'inizio dell'anno scorso, a richiesta.
   async function loadOlder() {
     const from = olderFrom, ids = people.map(p => p.id);
