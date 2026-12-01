@@ -53,6 +53,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 38. `migrate_v69_audit_sicurezza.sql`: correzioni dell'audit del 1° dicembre 2026: foto dei verbali d'affitto e firme, spazio per utente anche per le foto dei verbali, spese detraibili collegate solo dallo stesso spazio, schede SOS fuori dal registro, casa delle notifiche rinviate, elenco dei file dei documenti rimasti senza riga per la pulizia notturna.
 39. `migrate_v70_indice_push_rinviate.sql`: indice per la casa delle notifiche rinviate (la chiave esterna aggiunta dalla v69).
 40. `migrate_v71_bollette_care.sql`: avviso «bolletta più cara del solito» (tipo `bill_high` negli avvisi, indice sulle bollette nuove).
+41. `migrate_v72_resoconto_email.sql`: resoconto dell'anno per email a gennaio (interruttore in Impostazioni, registro degli invii, avviso `year_report`).
 
 Ogni script è in una sola transazione e si può rieseguire. Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 
