@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Ogni lunedì anche senza modifiche: una prova che dipende dalla data di oggi si vede subito
+  # (audit, 1° dicembre 2026: una prova sarebbe fallita da sola il 26 gennaio 2027).
+  schedule:
+    - cron: '23 4 * * 1'
 
 permissions:
   contents: read
@@ -38,6 +42,8 @@ jobs:
         run: |
           npm start -- -p 3000 > next.log 2>&1 &
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 1; done
+          # Se l'app non è partita lo si dice qui, con il suo registro (prima il passo riusciva sempre).
+          curl -sf -o /dev/null http://localhost:3000/ || (tail -50 next.log; exit 1)
           node scripts/smoke-browser.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Lingue (nessun testo rimasto in italiano nella versione inglese)
         timeout-minutes: 6
@@ -61,7 +67,8 @@ jobs:
     # file sbagliati, accessibilità e uscita; poi ruoli, lingue, bozze offline e telefono.
     # La prova del lavoro «test» gira invece in demo.
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 24 prove nel browser: con 30 minuti si arrivava vicino al limite.
+    timeout-minutes: 45
     env:
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
       NEXT_PUBLIC_SUPABASE_ANON_KEY: chiave-pubblica-finta
@@ -88,6 +95,8 @@ jobs:
         run: |
           npm start -- -p 3000 > next.log 2>&1 &
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 1; done
+          # Se l'app non è partita lo si dice qui, con il suo registro (prima il passo riusciva sempre).
+          curl -sf -o /dev/null http://localhost:3000/ || (tail -50 next.log; exit 1)
       - name: Prova con accesso (accesso, dati, backup, ripristino, uscita)
         timeout-minutes: 6
         run: node scripts/prove-con-accesso.mjs http://localhost:3000 || (tail -50 next.log; exit 1)

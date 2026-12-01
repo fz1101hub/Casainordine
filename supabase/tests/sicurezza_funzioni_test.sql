@@ -24,7 +24,7 @@ grant all on results, ids to authenticated;
 -- refused: l'istruzione deve fallire; works: deve riuscire (se fallisce, il messaggio va nel nome).
 create or replace function pg_temp.refused(label text, stmt text) returns void language plpgsql as $$
 begin execute stmt; insert into results values (label, false);
-exception when others then insert into results values (label, true); end $$;
+exception when others then insert into results values (label || case when sqlstate like '42%' and sqlstate <> '42501' then ' — errore della prova, non un rifiuto: ' || sqlstate || ' ' || sqlerrm else '' end, sqlstate = '42501' or sqlstate not like '42%'); end $$;
 create or replace function pg_temp.works(label text, stmt text) returns void language plpgsql as $$
 begin execute stmt; insert into results values (label, true);
 exception when others then insert into results values (label || ' — ' || sqlerrm, false); end $$;

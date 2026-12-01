@@ -41,6 +41,8 @@ try {
   const context = await browser.newContext({ locale: 'it-IT', viewport: { width: 1360, height: 900 }, acceptDownloads: true });
   await context.addInitScript(() => { try { localStorage.setItem('casainordine-language-v32', 'it'); } catch {} });
   const page = await context.newPage();
+  // Giorno fisso del browser: i dati della prova hanno date di novembre e dicembre 2026 (audit, 1° dicembre 2026).
+  await page.clock.setFixedTime(new Date('2026-12-01T09:00:00Z'));
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|status of 40[0-9]/.test(m.text())) errors.push(m.text()); });

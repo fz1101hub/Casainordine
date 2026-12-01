@@ -89,9 +89,14 @@ try {
 
   // Secondo ripristino dello stesso file: niente doppioni.
   await page.locator('.restore-box input[type=file]').setInputFiles({ name: 'backup.zip', mimeType: 'application/zip', buffer: zipBytes });
-  await page.locator('.restore-preview').waitFor({ timeout: 60000 }).catch(() => {});
-  await page.getByRole('button', { name: 'Ripristina', exact: true }).click().catch(() => {});
-  await page.locator('.restore-preview [role=status]').filter({ hasText: /Aggiunte|già/ }).waitFor({ timeout: 300000 }).catch(() => {});
+  // Il secondo ripristino deve davvero partire (prima ogni passo poteva fallire in silenzio e il confronto
+  // dei conteggi passava lo stesso: audit, 1° dicembre 2026).
+  const secondPreview = await page.locator('.restore-preview').waitFor({ timeout: 60000 }).then(() => true, () => false);
+  const previewAgain = (await page.locator('.restore-preview').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  check(secondPreview && /Bollette: nel file 3000 · già qui 3000/.test(previewAgain), `secondo ripristino: l'anteprima vede tutto già presente (${previewAgain.slice(0, 120)}…)`);
+  const clicked = await page.getByRole('button', { name: 'Ripristina', exact: true }).click().then(() => true, () => false);
+  const finished = await page.locator('.restore-preview [role=status]').filter({ hasText: /Aggiunte|già/ }).waitFor({ timeout: 300000 }).then(() => true, () => false);
+  check(clicked && finished, 'secondo ripristino: avviato e finito');
   await page.waitForTimeout(1000);
   const again = count();
   check(JSON.stringify(again) === JSON.stringify(after), `secondo ripristino: nessun doppione (${JSON.stringify(again)})`);

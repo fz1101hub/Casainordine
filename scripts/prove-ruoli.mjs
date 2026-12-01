@@ -23,7 +23,8 @@ fake.seed('bills', [
 
 const browser = await launch();
 try {
-  const ui = await openPage(browser);
+  // Giorno fisso del browser: i dati della prova hanno date di novembre e dicembre 2026 (audit, 1° dicembre 2026).
+  const ui = await openPage(browser, { fixedTime: '2026-12-01T09:00:00Z' });
   const { page } = ui;
   const enterHome = async () => {
     await ui.go('Famiglia e inviti');
