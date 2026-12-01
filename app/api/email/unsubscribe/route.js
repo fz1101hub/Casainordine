@@ -8,7 +8,8 @@ export const runtime = 'nodejs';
 // non devono disiscrivere nessuno. POST spegne le email: il pulsante della pagina, o il clic
 // «Annulla iscrizione» di Gmail, Outlook e Apple Mail (List-Unsubscribe-Post, RFC 8058).
 // - promemoria: profiles.reminder_emails = false (restano le notifiche nell'app e sul telefono);
-// - riepilogo: profiles.summary_frequency = 'off'.
+// - riepilogo: profiles.summary_frequency = 'off';
+// - resoconto dell'anno: profiles.year_report_email = false.
 // La pagina non mostra dati della persona: chi ha il collegamento vede solo la domanda.
 const escape = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -39,7 +40,7 @@ export async function POST(request) {
   if (!validUnsubscribe({ u, t, k })) return page(lang, appUrl, `<p>${escape(translate(lang, 'server.unsubscribe.invalid'))}</p>`, 400);
   let admin;
   try { admin = getAdmin(); } catch { return page(lang, appUrl, `<p>${escape(translate(lang, 'server.unsubscribe.invalid'))}</p>`, 503); }
-  const patch = t === 'reminder' ? { reminder_emails: false } : { summary_frequency: 'off' };
+  const patch = t === 'reminder' ? { reminder_emails: false } : t === 'year' ? { year_report_email: false } : { summary_frequency: 'off' };
   const { error } = await admin.from('profiles').update(patch).eq('id', u);
   if (error) return page(lang, appUrl, `<p>${escape(translate(lang, 'server.unsubscribe.invalid'))}</p>`, 500);
   return page(lang, appUrl, `<p role="status">${escape(translate(lang, `server.unsubscribe.done.${t}`))}</p>`);

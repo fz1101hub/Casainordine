@@ -4,6 +4,7 @@
 // - Le voci del 730 a parte (non si sommano alle spese da cui nascono).
 // - Cambiando anno il confronto è con l'anno prima; nello spazio personale solo le sue bollette.
 // - Contrasto e struttura (axe) nei due temi; in stampa la pagina è chiara.
+// - Impostazioni: il resoconto per email a gennaio si spegne e si riaccende (v72).
 // Uso: node scripts/prove-resoconto.mjs [http://localhost:3000]
 import { checker, startScenario, openPage, launch } from './accesso-comune.mjs';
 import { translate } from '../lib/i18n.mjs';
@@ -98,6 +99,16 @@ try {
   await page.waitForTimeout(1200);
   t = await text();
   check(t.includes('Internet') && t.includes('30,00 €') && !t.includes(euro(1776)), 'spazio personale: solo la bolletta Internet (30,00 €)');
+  // Impostazioni: il resoconto per email a gennaio (v72), acceso di partenza, si spegne e si riaccende.
+  await ui.go(tr('nav.settings'));
+  const toggle = main.getByRole('button', { name: tr('settings.toggleYearEmail') });
+  check(await toggle.getAttribute('aria-pressed') === 'true', 'resoconto per email acceso di partenza');
+  await toggle.click();
+  await page.waitForTimeout(1000);
+  check(fake.rows('profiles').find(p => p.id === A)?.year_report_email === false && await toggle.getAttribute('aria-pressed') === 'false', 'spento: salvato nel profilo');
+  await toggle.click();
+  await page.waitForTimeout(1000);
+  check(fake.rows('profiles').find(p => p.id === A)?.year_report_email === true, 'riacceso');
   check(!ui.errors.length, `nessun errore nella pagina${ui.errors.length ? ': ' + ui.errors.slice(0, 3).join(' | ') : ''}`);
 } catch (error) {
   check(false, `errore: ${error.message}`);
