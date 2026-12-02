@@ -1,6 +1,6 @@
 // Collaudo 3.2 con Auth e PostgREST reali, esclusivamente su Supabase locale.
-// Avviare uno stack locale usa-e-getta e applicare migrate_v32_languages.sql.
-// SUPABASE_LOCAL_ANON_KEY=<chiave locale> node scripts/prove-lingue-supabase-reale.mjs
+// Di solito si avvia con scripts/supabase-locale.sh (stack usa-e-getta, tutte le migrazioni; nella CI
+// è il lavoro «supabase-locale»). A mano: SUPABASE_LOCAL_ANON_KEY=<chiave locale> node scripts/prove-lingue-supabase-reale.mjs
 // Non usa credenziali amministrative, non legge dati preesistenti.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
