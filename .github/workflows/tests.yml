@@ -243,6 +243,12 @@ jobs:
       - name: Tanti dati nelle sezioni nuove (telefono lento)
         timeout-minutes: 6
         run: node scripts/prove-molti-dati-sezioni.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Automazioni fino agli avvisi della notte
+        timeout-minutes: 4
+        run: node scripts/prove-automazioni.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Affitti tra locatore e inquilino
+        timeout-minutes: 4
+        run: node scripts/prove-affitti.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
   database:
     # Migrazioni e prove del database su PostgreSQL 17 (la versione di Supabase), con un
