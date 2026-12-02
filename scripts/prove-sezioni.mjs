@@ -56,10 +56,10 @@ try {
     check((await main().innerText()).length > 200, 'Automazioni: la prova mostra il risultato');
     await button('Salva regola').click(); await settle();
     check(await has('Luce oltre 50 euro'), 'Automazioni: la regola salvata è nell’elenco');
-    await button('Sospendi').first().click(); await settle();
+    await button('Sospendi «Luce oltre 50 euro»').click(); await settle();
     check(await has('Sospesa'), 'Automazioni: la regola si sospende');
-    await button('Riattiva').first().click(); await settle();
-    await button('Elimina').first().click(); await confirm();
+    await button('Riattiva «Luce oltre 50 euro»').click(); await settle();
+    await button('Elimina «Luce oltre 50 euro»').click(); await confirm();
     check(!(await has('Luce oltre 50 euro')), 'Automazioni: la regola si elimina');
   });
 
@@ -166,7 +166,7 @@ try {
     await main().getByRole('button', { name: /Bilocale di via dei Tigli/ }).first().click(); await settle();
     await button('Compila il verbale d’ingresso').click(); await settle();
     await button('Aggiungi stanza').click(); await settle(200);
-    await main().getByLabel('Stanza', { exact: true }).last().fill('Cucina');
+    await main().getByLabel(/^Stanza \d+$/).last().fill('Cucina');
     await button('Salva verbale').click(); await settle();
     check(/Verbale salvato/.test(await toast()), 'Affitti: il verbale d’ingresso si salva');
     await button('Firma').click(); await confirm();
