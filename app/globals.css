@@ -976,3 +976,8 @@ label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--gr
 .meter-forecast-list p{margin:3px 0;font-size:13px}
 .meter-forecast .meter-forecast-value{font-weight:800;font-size:15px;color:var(--ink)}
 .meter-forecast-utility{background:var(--soft);border-radius:9px;padding:8px 10px}
+/* Tutte le letture di un contatore, per togliere quella sbagliata (app/HomeExtra.jsx) */
+.meter-readings{margin-top:6px;font-size:13px}
+.meter-readings summary{cursor:pointer;color:var(--muted);min-height:24px}
+.meter-readings ul{list-style:none;margin:6px 0 0;padding:0}
+.meter-readings li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid var(--line)}

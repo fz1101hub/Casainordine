@@ -162,14 +162,21 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
       if (lease.tenant_id === user.id) { report.tenant_signed_at ||= new Date().toISOString(); return 'tenant'; }
       throw Object.assign(new Error('Non sei parte di questo contratto'), { code: '42501' });
     },
-    // Come migrate_v75: rimette la riga com'era (entro 30 giorni, solo chi può scrivere nello spazio).
+    // Come migrate_v75 e v76: rimette la riga com'era (entro 30 giorni, solo chi può scrivere nello spazio).
     v20_restore_deleted: ({ target_id }, _s, user) => {
       const entry = table('home_recycle_bin').find(e => e.id === target_id && !e.restored_at && Date.parse(e.deleted_at) > Date.now() - 30 * 864e5);
       if (!entry) throw Object.assign(new Error('Elemento non più recuperabile'), { code: 'P0001' });
       const role = entry.home_id ? table('home_members').find(m => m.home_id === entry.home_id && m.user_id === user.id)?.role : (entry.user_id === user.id ? 'owner' : null);
       if (!['owner', 'editor'].includes(role)) throw Object.assign(new Error('Accesso negato'), { code: 'P0001' });
       if (table(entry.source_table).some(r => r.id === entry.record_id)) throw Object.assign(new Error('duplicate key'), { code: '23505' });
-      table(entry.source_table).push({ ...entry.snapshot, id: entry.record_id });
+      if (entry.source_table === 'home_vehicles') {
+        // Come migrate_v76: il veicolo con scadenze, utenze e bollette ricollegate.
+        const { deadlines = [], recurring_utilities: utilities = [], bill_links: links = [], ...vehicle } = entry.snapshot;
+        table('home_vehicles').push({ ...vehicle, id: entry.record_id });
+        for (const u of utilities) if (!table('utilities').some(x => x.id === u.id)) table('utilities').push({ ...u });
+        for (const d of deadlines) if (!table('home_vehicle_deadlines').some(x => x.id === d.id)) table('home_vehicle_deadlines').push({ ...d, vehicle_id: entry.record_id });
+        for (const l of links) { const bill = table('bills').find(b => b.id === l.bill_id); if (bill && !bill.utility_id && table('utilities').some(u => u.id === l.utility_id)) bill.utility_id = l.utility_id; }
+      } else table(entry.source_table).push({ ...entry.snapshot, id: entry.record_id });
       entry.restored_at = new Date().toISOString();
       return entry.record_id;
     },
@@ -434,13 +441,25 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
     }
     if (req.method === 'DELETE') {
       const list = selected();
+      // Come cancel_vehicle_recurring (migrate_v76): prima di togliere un veicolo, il pacchetto per il
+      // cestino (scadenze con le utenze, utenze, bollette collegate); poi via scadenze e utenze.
+      const packages = new Map();
+      if (name === 'home_vehicles') for (const v of list) {
+        const deadlines = table('home_vehicle_deadlines').filter(d => d.vehicle_id === v.id);
+        const utilityIds = deadlines.map(d => d.utility_id).filter(Boolean);
+        packages.set(v.id, { ...v, deadlines: deadlines.map(d => ({ ...d })), recurring_utilities: table('utilities').filter(u => utilityIds.includes(u.id)).map(u => ({ ...u })),
+          bill_links: table('bills').filter(b => utilityIds.includes(b.utility_id)).map(b => ({ bill_id: b.id, utility_id: b.utility_id })) });
+        state.tables.home_vehicle_deadlines = table('home_vehicle_deadlines').filter(d => d.vehicle_id !== v.id);
+        state.tables.utilities = table('utilities').filter(u => !utilityIds.includes(u.id));
+        for (const b of table('bills')) if (utilityIds.includes(b.utility_id)) b.utility_id = null;
+      }
       state.tables[name] = rows.filter(r => !list.includes(r));
-      // Come il trigger v20_audit (migrate_v75): bollette, attività e spesa eliminate vanno nel cestino.
-      if (['bills', 'house_tasks', 'home_shopping'].includes(name)) {
+      // Come il trigger v20_audit (migrate_v75, migrate_v76): queste righe eliminate vanno nel cestino.
+      if (['bills', 'house_tasks', 'home_shopping', 'home_contracts', 'meter_readings', 'home_vehicles'].includes(name)) {
         const bin = state.tables.home_recycle_bin ||= [];
         for (const r of list) {
           const old = bin.find(e => e.source_table === name && e.record_id === r.id);
-          const entry = { user_id: r.user_id || r.created_by || caller?.id, home_id: r.home_id || null, source_table: name, record_id: r.id, snapshot: { ...r }, deleted_by: caller?.id || null, deleted_at: new Date().toISOString(), restored_at: null };
+          const entry = { user_id: r.user_id || r.created_by || caller?.id, home_id: r.home_id || null, source_table: name, record_id: r.id, snapshot: packages.get(r.id) || { ...r }, deleted_by: caller?.id || null, deleted_at: new Date().toISOString(), restored_at: null };
           if (old) Object.assign(old, entry); else bin.push({ id: `bin-${bin.length + 1}`, ...entry });
         }
       }

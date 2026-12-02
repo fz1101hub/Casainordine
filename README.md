@@ -57,6 +57,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 42. `migrate_v73_prezzo_unitario.sql`: prezzo dell'energia dell'offerta nei contratti (`unit_price` e `unit_price_unit`, per «Quanto paghi al kWh e al Smc»).
 43. `migrate_v74_prezzo_bloccato.sql`: data di fine del prezzo bloccato nei contratti (`price_locked_until`) e avviso `price_lock` 60 giorni prima.
 44. `migrate_v75_annulla.sql`: anche le bollette nel cestino e ripristino con tutte le colonne (bollette e attività), per «Annulla» dopo un'eliminazione.
+45. `migrate_v76_annulla_altre.sql`: nel cestino anche contratti, letture del contatore e veicoli (con scadenze, utenze che le ripetono e bollette collegate), per «Annulla» anche su queste voci.
 
 Ogni script è in una sola transazione e si può rieseguire. Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 
