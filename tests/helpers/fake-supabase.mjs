@@ -114,8 +114,9 @@ const BEFORE_UPDATE = {
 };
 // Altri valori predefiniti delle colonne (migrate_v49).
 const COLUMN_DEFAULT = { home_leases: { status: 'invited', tenant_id: null, notes: '' }, home_lease_reports: { landlord_signed_at: null, tenant_signed_at: null } };
-// Colonne con «default auth.uid()» che l'app non manda (migrate_v43, migrate_v49).
-const AUTHOR_DEFAULT = { home_automations: ['user_id'], home_leases: ['user_id'], home_lease_reports: ['created_by'], home_lease_photos: ['uploaded_by'] };
+// Colonne con «default auth.uid()» che l'app non manda (migrate_v43, v44, v49, v18).
+const AUTHOR_DEFAULT = { home_automations: ['user_id'], home_leases: ['user_id'], home_lease_reports: ['created_by'], home_lease_photos: ['uploaded_by'],
+  home_professional_notes: ['user_id'], home_shopping: ['created_by'] };
 
 export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = false, latency = 0, maxRows = Infinity, maxUrl = Infinity, tokenTtl = 3600, missingColumns = {} } = {}) {
   const state = { tables: {}, tokens: new Map(), users: new Map(), passwords: new Map(), rpc: {}, removed: [], files: {}, uploads: [], requests: [], deletedUsers: [], rejectKeys: new Set(), weather: {}, weatherCalls: [], nextId: {} };
@@ -161,6 +162,15 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
       if (isLandlord(lease, user)) { report.landlord_signed_at ||= new Date().toISOString(); return 'landlord'; }
       if (lease.tenant_id === user.id) { report.tenant_signed_at ||= new Date().toISOString(); return 'tenant'; }
       throw Object.assign(new Error('Non sei parte di questo contratto'), { code: '42501' });
+    },
+    // Come migrate_v46: «−1» e «+1» atomici sulla quantità di una scorta che chi chiama può vedere.
+    v46_adjust_stock: ({ p_item, p_delta }, _s, user) => {
+      const delta = Number(p_delta);
+      if (!Number.isFinite(delta) || Math.abs(delta) > 100000) throw Object.assign(new Error('Variazione non valida'), { code: '22023' });
+      const item = table('home_stock_items').find(i => i.id === p_item && visible('home_stock_items', i, user));
+      if (!item) throw Object.assign(new Error('Scorta non trovata'), { code: 'P0002' });
+      item.quantity = Math.min(100000, Math.max(0, Math.round((Number(item.quantity) + delta) * 1000) / 1000));
+      return item.quantity;
     },
     // Come migrate_v75 e v76: rimette la riga com'era (entro 30 giorni, solo chi può scrivere nello spazio).
     v20_restore_deleted: ({ target_id }, _s, user) => {
@@ -411,7 +421,11 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
       const input = Array.isArray(body) ? body : [body];
       const conflict = url.searchParams.get('on_conflict');
       const out = [];
-      for (const item of input) {
+      for (const raw of input) {
+        // Come «default auth.uid()» nel database: chi scrive con il suo accesso ne è l'autore (anche per
+        // riconoscere il conflitto di un upsert su professional_id,user_id).
+        const item = { ...raw };
+        for (const column of AUTHOR_DEFAULT[name] || []) if (caller && item[column] === undefined) item[column] = caller.id;
         const keys = (conflict || 'id').split(',');
         const existing = conflict || item.id ? rows.find(r => keys.every(k => item[k] !== undefined && same(r[k], item[k]))) : null;
         // Vincoli unici del database oltre alla chiave (schema.sql): stessa bolletta esterna due volte.
@@ -425,8 +439,6 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
         // Un contatore per tabella: dopo una cancellazione «length + 1» poteva ripetere l'id di una riga esistente.
         state.nextId[name] = Math.max(state.nextId[name] || 0, rows.length) + 1;
         const row = { id: item.id || `${name}-${state.nextId[name]}`, created_at: new Date().toISOString(), ...item };
-        // Come «default auth.uid()» nel database: chi scrive con il suo accesso ne è l'autore.
-        for (const column of AUTHOR_DEFAULT[name] || []) if (caller && row[column] === undefined) row[column] = caller.id;
         for (const [column, value] of Object.entries(COLUMN_DEFAULT[name] || {})) if (row[column] === undefined) row[column] = value;
         rows.push(row); out.push(row);
       }

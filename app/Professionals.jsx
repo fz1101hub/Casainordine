@@ -154,8 +154,8 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
                 <small>{!stats.count ? tr('professional.noEvents') : tr(stats.count === 1 ? 'professional.statsOne' : 'professional.stats', { count: stats.count, total: money(stats.total), date: day(stats.last) })}</small>
               </div>
               {writable && <div className="extra-buttons">
-                <button className="icon-button" title={tr('professional.edit')} aria-label={tr('professional.edit')} onClick={() => edit(person)}><Pencil size={16} /></button>
-                <button className="icon-button danger" title={tr('professional.delete')} aria-label={tr('professional.delete')} onClick={() => remove(person)}><Trash2 size={16} /></button>
+                <button className="icon-button" title={tr('professional.edit')} aria-label={tr('professional.editNamed', { name: person.name })} onClick={() => edit(person)}><Pencil size={16} /></button>
+                <button className="icon-button danger" title={tr('professional.delete')} aria-label={tr('professional.deleteNamed', { name: person.name })} onClick={() => remove(person)}><Trash2 size={16} /></button>
               </div>}
             </div>
             <details open={open === person.id} onToggle={e => { if (e.currentTarget.open) setOpen(person.id); else if (open === person.id) setOpen(null); }}>
@@ -164,9 +164,9 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
                 {day(item.done_on)} · {assets.find(a => a.id === item.asset_id)?.name || tr('extra.maint.deletedItem')} · {item.description} · <strong>{money(Number(item.cost) || 0)}</strong>
               </li>)}</ul>}
               <label className="extra-field professional-private"><span><Lock size={13} /> {tr('professional.privateNote')}</span>
-                <textarea rows={2} maxLength={PROFESSIONAL_LIMITS.privateNote} value={note} placeholder={tr('professional.privatePlaceholder')} onChange={e => setDrafts(all => ({ ...all, [person.id]: e.target.value }))} />
+                <textarea rows={2} aria-label={tr('professional.privateNoteNamed', { name: person.name })} maxLength={PROFESSIONAL_LIMITS.privateNote} value={note} placeholder={tr('professional.privatePlaceholder')} onChange={e => setDrafts(all => ({ ...all, [person.id]: e.target.value }))} />
               </label>
-              <button className="btn btn-soft" disabled={drafts[person.id] === undefined} onClick={() => saveNote(person)}>{tr('professional.saveNote')}</button>
+              <button className="btn btn-soft" aria-label={tr('professional.saveNoteNamed', { name: person.name })} disabled={drafts[person.id] === undefined} onClick={() => saveNote(person)}>{tr('professional.saveNote')}</button>
             </details>
           </article>;
         })}</div>}
