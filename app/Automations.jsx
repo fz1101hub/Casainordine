@@ -193,9 +193,9 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
             <div><b>{rule.name} <span className={`extra-pill${rule.paused ? ' paused' : ''}`}>{tr(rule.paused ? 'automation.paused' : 'automation.active')}</span></b>
               <small>{tr('automation.kind.' + rule.kind)} · {summary(rule)}</small></div>
             <div className="extra-buttons">
-              <button className="btn btn-soft" onClick={() => setPreview(preview?.key === rule.id ? null : { key: rule.id, rule })} aria-expanded={preview?.key === rule.id}><FlaskConical size={15} /> {tr('automation.try')}</button>
-              {writable && <button className="btn btn-soft" onClick={() => togglePause(rule)}>{rule.paused ? <Play size={15} /> : <Pause size={15} />} {tr(rule.paused ? 'automation.resume' : 'automation.pause')}</button>}
-              {writable && <button className="icon-button danger" title={tr('automation.delete')} aria-label={tr('automation.delete')} onClick={() => remove(rule)}><Trash2 size={16} /></button>}
+              <button className="btn btn-soft" onClick={() => setPreview(preview?.key === rule.id ? null : { key: rule.id, rule })} aria-expanded={preview?.key === rule.id} aria-label={tr('automation.tryNamed', { name: rule.name })}><FlaskConical size={15} /> {tr('automation.try')}</button>
+              {writable && <button className="btn btn-soft" onClick={() => togglePause(rule)} aria-label={tr(rule.paused ? 'automation.resumeNamed' : 'automation.pauseNamed', { name: rule.name })}>{rule.paused ? <Play size={15} /> : <Pause size={15} />} {tr(rule.paused ? 'automation.resume' : 'automation.pause')}</button>}
+              {writable && <button className="icon-button danger" title={tr('automation.delete')} aria-label={tr('automation.deleteNamed', { name: rule.name })} onClick={() => remove(rule)}><Trash2 size={16} /></button>}
             </div>
           </div>
           {preview?.key === rule.id && simulation(rule)}

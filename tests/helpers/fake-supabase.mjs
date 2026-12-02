@@ -103,6 +103,19 @@ const EMBED = { homes: 'home_id', bills: 'bill_id' };
 // tokenTtl: durata dei token in secondi (le prove con l'orologio del browser spostato in avanti ne usano una più lunga).
 // Vincoli unici (oltre a id e on_conflict) come in supabase/schema.sql.
 const UNIQUE = { bills: [['user_id', 'source', 'external_id']] };
+// Trigger prima di una modifica. Verbali d'affitto (v49_report_guard): firmato da entrambi non si
+// cambia; se cambia il testo, le firme si azzerano.
+const BEFORE_UPDATE = {
+  home_lease_reports: (old, patch) => {
+    if (old.landlord_signed_at && old.tenant_signed_at) return { error: 'Verbale firmato da entrambi: non si modifica' };
+    const changed = ['report_date', 'rooms', 'readings', 'notes'].some(k => k in patch && JSON.stringify(patch[k]) !== JSON.stringify(old[k]));
+    return { patch: changed ? { ...patch, landlord_signed_at: null, tenant_signed_at: null } : patch };
+  },
+};
+// Altri valori predefiniti delle colonne (migrate_v49).
+const COLUMN_DEFAULT = { home_leases: { status: 'invited', tenant_id: null, notes: '' }, home_lease_reports: { landlord_signed_at: null, tenant_signed_at: null } };
+// Colonne con «default auth.uid()» che l'app non manda (migrate_v43, migrate_v49).
+const AUTHOR_DEFAULT = { home_automations: ['user_id'], home_leases: ['user_id'], home_lease_reports: ['created_by'], home_lease_photos: ['uploaded_by'] };
 
 export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = false, latency = 0, maxRows = Infinity, maxUrl = Infinity, tokenTtl = 3600, missingColumns = {} } = {}) {
   const state = { tables: {}, tokens: new Map(), users: new Map(), passwords: new Map(), rpc: {}, removed: [], files: {}, uploads: [], requests: [], deletedUsers: [], rejectKeys: new Set(), weather: {}, weatherCalls: [], nextId: {} };
@@ -110,6 +123,9 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
   const isOwner = (user, homeId) => table('homes').some(h => h.id === homeId && h.owner_id === user.id);
   const memberOf = (user, homeId) => table('home_members').some(m => m.home_id === homeId && m.user_id === user.id);
   // Regole di accesso semplificate.
+  const isLandlord = (lease, user) => lease.user_id === user.id || Boolean(lease.home_id && memberOf(user, lease.home_id));
+  const leaseVisible = (lease, user) => isLandlord(lease, user) || lease.tenant_id === user.id
+    || (!lease.tenant_id && lease.status === 'invited' && lease.tenant_email === String(user.email || '').toLowerCase());
   const visible = (name, row, user) => {
     if (name === 'homes') return memberOf(user, row.id);
     if (name === 'home_members') return memberOf(user, row.home_id);
@@ -117,6 +133,11 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
     if (name === 'profiles') return row.id === user.id;
     // Quote delle spese: come nel database, visibili a chi vede la spesa (anche quelle degli ex membri).
     if (name === 'home_expense_shares') { const expense = table('home_expenses').find(e => e.id === row.expense_id); return expense ? visible('home_expenses', expense, user) : row.user_id === user.id; }
+    // Affitti (migrate_v49): il contratto lo vedono il locatore (e la sua casa), l'inquilino e, finché
+    // è un invito, chi ha l'email invitata; verbali e foto chi vede il contratto.
+    if (name === 'home_leases') return leaseVisible(row, user);
+    if (name === 'home_lease_reports') { const lease = table('home_leases').find(l => l.id === row.lease_id); return Boolean(lease && leaseVisible(lease, user)); }
+    if (name === 'home_lease_photos') { const report = table('home_lease_reports').find(r => r.id === row.report_id); return Boolean(report && visible('home_lease_reports', report, user)); }
     if (row.home_id) return memberOf(user, row.home_id);
     if ('user_id' in row) return row.user_id === user.id;
     return true;
@@ -125,6 +146,22 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
   const fail = (code, message) => Object.assign(new Error(message), { code });
   // Funzioni delle case, con gli stessi controlli essenziali di quelle vere.
   const homeRpc = {
+    // Affitti (migrate_v49): l'inquilino accetta l'invito alla sua email; ciascuna parte firma per sé.
+    v49_accept_lease: ({ target }, _s, user) => {
+      const lease = table('home_leases').find(l => l.id === target && !l.tenant_id && l.status === 'invited' && l.tenant_email === String(user.email || '').toLowerCase() && l.user_id !== user.id);
+      if (!lease) return false;
+      Object.assign(lease, { tenant_id: user.id, status: 'active', updated_at: new Date().toISOString() });
+      return true;
+    },
+    v49_sign_report: ({ target }, _s, user) => {
+      const report = table('home_lease_reports').find(r => r.id === target);
+      const lease = report && table('home_leases').find(l => l.id === report.lease_id);
+      if (!lease) throw Object.assign(new Error('Verbale non trovato'), { code: 'P0002' });
+      if (lease.status !== 'active') throw Object.assign(new Error('Contratto non attivo'), { code: '42501' });
+      if (isLandlord(lease, user)) { report.landlord_signed_at ||= new Date().toISOString(); return 'landlord'; }
+      if (lease.tenant_id === user.id) { report.tenant_signed_at ||= new Date().toISOString(); return 'tenant'; }
+      throw Object.assign(new Error('Non sei parte di questo contratto'), { code: '42501' });
+    },
     create_home: ({ home_name }, _s, user) => {
       const id = `10000000-0000-4000-8000-${String(table('homes').length + 1).padStart(12, '0')}`;
       table('homes').push({ id, name: home_name, owner_id: user.id, created_at: new Date().toISOString() });
@@ -370,11 +407,20 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
         // Un contatore per tabella: dopo una cancellazione «length + 1» poteva ripetere l'id di una riga esistente.
         state.nextId[name] = Math.max(state.nextId[name] || 0, rows.length) + 1;
         const row = { id: item.id || `${name}-${state.nextId[name]}`, created_at: new Date().toISOString(), ...item };
+        // Come «default auth.uid()» nel database: chi scrive con il suo accesso ne è l'autore.
+        for (const column of AUTHOR_DEFAULT[name] || []) if (caller && row[column] === undefined) row[column] = caller.id;
+        for (const [column, value] of Object.entries(COLUMN_DEFAULT[name] || {})) if (row[column] === undefined) row[column] = value;
         rows.push(row); out.push(row);
       }
       return reply(out, 201);
     }
-    if (req.method === 'PATCH') { const list = selected(); for (const r of list) Object.assign(r, body); return reply(list); }
+    if (req.method === 'PATCH') {
+      const list = selected();
+      const guard = BEFORE_UPDATE[name];
+      if (guard) for (const r of list) { const problem = guard(r, body).error; if (problem) return send(400, { code: 'P0001', message: problem }); }
+      for (const r of list) Object.assign(r, guard ? guard(r, body).patch : body);
+      return reply(list);
+    }
     if (req.method === 'DELETE') {
       const list = selected();
       state.tables[name] = rows.filter(r => !list.includes(r));
