@@ -45,7 +45,7 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
     const safe = async promise => { try { const r = await promise; if (r?.error) { if (MISSING.has(r.error.code)) return []; throw r.error; } return r?.data || []; } catch (e) { if (MISSING.has(e?.code)) return []; throw e; } };
     const all = (table, columns, refine) => safe(selectAll(count => refine(scope(client.from(table).select(columns, count ? { count: 'exact' } : undefined))).order('id')));
     try {
-      const [bills, plans, taxSettings, people, documents, pets, plants, contracts, assets, meters, tasks] = await Promise.all([
+      const [bills, plans, taxSettings, people, documents, pets, plants, contracts, assets, meters, tasks, priceLocks] = await Promise.all([
         all('bills', 'id,title,supplier,amount,due_date,paid_at,is_estimate', q => q.is('paid_at', null).gte('due_date', from).lte('due_date', to)),
         all('payment_plans', 'id,title,ended_on', q => q),
         all('tax_calendar_settings', 'id,groups,remind_days,done', q => q),
@@ -57,6 +57,8 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
         all('maintenance_assets', 'id,name,next_service_on,warranty_until', q => q),
         all('meter_reminders', 'id,meter_name,next_due_on', q => q.gte('next_due_on', from).lte('next_due_on', to)),
         all('house_tasks', 'id,title,due_date,done_at', q => q.is('done_at', null).gte('due_date', from).lte('due_date', to)),
+        // Fine del prezzo bloccato (dalla v74; senza la colonna resta vuoto).
+        all('home_contracts', 'id,supplier,service,price_locked_until', q => q.gte('price_locked_until', from).lte('price_locked_until', to)),
       ]);
       const children = (table, columns, column, ids, refine) => (ids.length ? safe(selectIn((part, count) => refine(client.from(table).select(columns, count ? { count: 'exact' } : undefined).in(column, part)).order('id'), ids)) : []);
       const activePlants = plants.filter(p => !p.ended_on);
@@ -69,7 +71,7 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
         children('health_therapies', 'id,person_id,name,dose,times,every_days,weekdays,start_on,end_on', 'person_id', people.map(p => p.id), q => q.lte('start_on', to)),
       ]);
       if (ticket !== seq.current) return;
-      setSources({ bills, plans, installments, taxSettings, people, appointments, documents, pets, petTasks, plants: activePlants, gardenTasks, contracts, assets, meters, tasks,
+      setSources({ bills, plans, installments, taxSettings, people, appointments, documents, pets, petTasks, plants: activePlants, gardenTasks, contracts, priceLocks, assets, meters, tasks,
         therapies: therapies.filter(t => !t.end_on || t.end_on >= from) });
     } catch (error) {
       if (ticket === seq.current) onNotify(friendlyError(error, tr));
@@ -96,7 +98,7 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
     if (item.kind === 'document') return item.title || (docTexts ? tr('iddocs.kind.' + item.docKind) : tr('agenda.kind.document'));
     if (item.kind === 'maintenance') return `${tr(item.sub === 'warranty' ? 'agenda.warranty' : 'agenda.service')}: ${item.title}`;
     if (item.kind === 'meter') return `${tr('agenda.meterReading')}: ${item.title}`;
-    if (item.kind === 'contract') return `${tr('agenda.renewal')}: ${item.title}`;
+    if (item.kind === 'contract') return `${tr(item.sub === 'priceLock' ? 'agenda.priceLock' : 'agenda.renewal')}: ${item.title}`;
     return item.title || tr('agenda.kind.' + item.kind);
   };
   const detailOf = item => [item.time, item.detail, item.place, item.kind === 'document' ? tr('agenda.expires') : '', item.estimate ? tr('agenda.estimate') : '',
