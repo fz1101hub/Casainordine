@@ -18,6 +18,14 @@
   I passaggi sono nel registro delle scelte del progetto.
 - **Disponibilità online.** Non verificata in questa scheda. Il blocco documentato è `503 databaseConfig`, dovuto a `SUPABASE_SECRET_KEY` mancante su Vercel. Risulta ancora da sistemare da parte della responsabile: aggiungere la variabile e fare Redeploy.
 
+## Primo giro di `supabase-locale` (2 dicembre 2026)
+
+Nella PR #107, commit `1b91562`, [run 46932414248](https://github.com/fz1101hub/Casainordine/actions/runs/46932414248), lavoro `supabase-locale` `completed / success`. Dal log:
+- **51 migrazioni** applicate su Supabase vero in locale, nell'ordine di `db-tests.sh`, senza errori;
+- **preferenze di lingua** con due account veri: persistenza e isolamento in tutte e sei le lingue, scrittura incrociata rifiutata, vincolo sulla lingua, nessun accesso anonimo.
+
+È la prima prova con Auth e PostgREST veri. Riguarda solo le preferenze di lingua: per le altre tabelle G04/RLS resta parziale.
+
 ## Righe del registro: copertura automatica e cosa resta
 
 Legenda della colonna «Automatico»:
@@ -29,7 +37,7 @@ La colonna «Esito reale» resta **BLOCKED** finché non c'è la prova online.
 
 | ID | Automatico | Prove nella CI (ambiente) | Resta da fare online | Esito reale |
 | --- | --- | --- | --- | --- |
-| G01 | sì | `test`, `accesso`, `database` a ogni modifica; su `main` anche ogni lunedì | Registrare lo SHA candidato e la sua run | BLOCKED |
+| G01 | sì | `test`, `accesso`, `database` a ogni modifica; su `main` anche ogni lunedì; ultimo `main` verificato: `3ece5f8`, [run 46927862806](https://github.com/fz1101hub/Casainordine/actions/runs/46927862806) `success` | Registrare lo SHA candidato e la sua run | BLOCKED |
 | G02 | no | — | URL pubblico, accesso e sessione reali (dopo il Redeploy) | BLOCKED |
 | G03 | sì (database) | `db-tests.sh`: tutte le migrazioni in ordine e le prove per migrazione (v43–v77); produzione: migrazioni elencate sopra | Confronto con dati esistenti reali | BLOCKED |
 | G04 | parziale | `regole_tabelle_test` (123), `sicurezza_funzioni_test` (99), `eliminazione_account_test`, prove per migrazione; nel browser con Supabase finto: `prove-ruoli`, `prove-due-persone`, `prove-hub-spazi`, `prove-ex-membri`; con Supabase vero (PR #107): preferenze di lingua di due account | JWT reali di due account su API e storage di tutte le tabelle | BLOCKED |
