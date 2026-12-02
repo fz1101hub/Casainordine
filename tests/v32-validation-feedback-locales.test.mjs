@@ -6,7 +6,8 @@ const page=readFileSync(new URL('../app/MainApp.jsx',import.meta.url),'utf8');
 test('thirty validation and import feedback messages exist in every locale',()=>{
  for(let i=1;i<=30;i++){
   const key='v32.feedback.'+i;
-  assert.ok(page.includes("notify(tr('"+key+"'))"),'missing UI feedback '+key);
+  // Con o senza opzioni (errore, «Annulla»): notify(tr('chiave')) o notify(tr('chiave'),{...}).
+  assert.ok(page.includes("notify(tr('"+key+"'))")||page.includes("notify(tr('"+key+"'),{"),'missing UI feedback '+key);
   for(const {code} of LANGUAGES){
    assert.equal(typeof TRANSLATIONS[code][key],'string',code+': '+key);
    assert.ok(translate(code,key).trim(),code+': '+key);
