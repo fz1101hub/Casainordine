@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {translate} from '../lib/i18n.mjs';
 
-const page=readFileSync(new URL('../app/page.jsx',import.meta.url),'utf8');
+const page=readFileSync(new URL('../app/MainApp.jsx',import.meta.url),'utf8');
 const keys=['billPaste.title','billPaste.help','billPaste.placeholder','billPaste.recognize'];
 
 test('bill paste flow has six complete localized labels',()=>{

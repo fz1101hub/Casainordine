@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {translate,LANGUAGES} from '../lib/i18n.mjs';
 
-const source=readFileSync(new URL('../app/page.jsx',import.meta.url),'utf8');
+const source=readFileSync(new URL('../app/MainApp.jsx',import.meta.url),'utf8');
 const categories=['Luce','Gas','Acqua','Internet','Telefono','Rifiuti','Condominio','Affitto / Mutuo','Assicurazione','Tasse','Auto','Altro'];
 
 test('all persisted bill category codes have a localized display label',()=>{

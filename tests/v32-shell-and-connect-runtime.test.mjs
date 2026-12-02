@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {TRANSLATIONS, LANGUAGES} from '../lib/i18n.mjs';
-const page=readFileSync(new URL('../app/page.jsx',import.meta.url),'utf8');
+const page=readFileSync(new URL('../app/MainApp.jsx',import.meta.url),'utf8');
+const auth=readFileSync(new URL('../app/AuthScreen.jsx',import.meta.url),'utf8');
 const keys=['loading','reminderTitle','reminderHelp','readOnly'];
 test('shell statuses and read-only notice are translated in six languages',()=>{
  for(const {code} of LANGUAGES){
@@ -10,7 +11,8 @@ test('shell statuses and read-only notice are translated in six languages',()=>{
    const full='v32.shell.'+key;
    assert.equal(typeof TRANSLATIONS[code][full],'string',code+': '+full);
    assert.ok(TRANSLATIONS[code][full].trim());
-   assert.ok(page.includes("tr('"+full+"')"));
+   // «Caricamento della tua casa…» lo mostra app/AuthScreen.jsx (AppLoading), con t().
+   assert.ok(page.includes("tr('"+full+"')")||(key==='loading'&&auth.includes("t('"+full+"')")),full);
   }
  }
 });

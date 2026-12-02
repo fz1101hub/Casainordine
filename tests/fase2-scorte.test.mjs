@@ -69,7 +69,7 @@ test('Migrazione v46: accesso per casa, − e + atomici con i permessi di chi li
 });
 
 test('Collegamenti e testi', () => {
-  const page = read('app/page.jsx');
+  const page = read('app/MainApp.jsx');
   assert.match(page, /\{id:'stock',icon:Package\}/);
   assert.match(page, /const Stock=lazy\(\(\)=>import\('\.\/Stock'\)\);/);
   for (const unit of STOCK_UNITS) assert.ok(MESSAGE_KEYS.includes('stock.unit.' + unit) && MESSAGE_KEYS.includes('stock.unitOne.' + unit), unit);

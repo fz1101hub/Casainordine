@@ -29,6 +29,12 @@ test('la CI controlla l’accessibilità e la pagina offline aggiornata arriva a
   assert.match(script, /'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'/);
   assert.match(script, /width: 320/);
   // Pagina offline e testi cambiati: nuova versione della cache, altrimenti i telefoni tengono la vecchia.
-  // v44: bozze offline cancellate con l'account (lib/offline-queue.js e public/offline-standalone.js).
-  assert.match(read('public/sw.js'), /const CACHE='casa-shell-v44';/);
+  // Dal 1° dicembre 2026 il nome è l'impronta dei file (public/sw-version.js, scritto dalla build).
+  const sw = read('public/sw.js');
+  assert.match(sw, /importScripts\('\/sw-version\.js'\)/);
+  assert.match(sw, /const CACHE='casa-shell-'\+/);
+  assert.match(read('public/sw-version.js'), /^\/\/.*\nself\.CASA_SHELL_VERSION='[0-9a-f]{16}';\n$/);
+  const listed = JSON.parse(sw.match(/const STATIC=(\[[^\]]*\])/)[1].replace(/'/g, '"')).map(p => p.slice(1));
+  const hashed = read('scripts/build-i18n.mjs').match(/const shell = (\[[^\]]*\])/)[1];
+  assert.deepEqual(JSON.parse(hashed.replace(/'/g, '"')), listed, 'gli stessi file nella cache e nell\'impronta');
 });

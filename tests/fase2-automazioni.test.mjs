@@ -121,6 +121,7 @@ function fakeAdmin(tables) {
           return Promise.resolve({ data: added, error: null });
         },
         limit() { return builder; },
+        order() { return builder; },
         range(from, to) { return builder.then(result => ({ data: result.data ? result.data.slice(from, to + 1) : null, error: result.error })); },
         eq(column, value) { filters.push(row => row[column] === value); return builder; },
         is(column, value) { filters.push(row => (row[column] ?? null) === value); return builder; },
@@ -218,7 +219,7 @@ test('Migrazione v43: accesso per casa, limiti uguali a quelli dell’app, avvis
 });
 
 test('Collegamenti: menu, sezione caricata a richiesta, controllo programmato, preferenze', () => {
-  const page = read('app/page.jsx');
+  const page = read('app/MainApp.jsx');
   assert.match(page, /\{id:'automations',icon:Zap\}/);
   assert.match(page, /const Automations=lazy\(\(\)=>import\('\.\/Automations'\)\);/);
   assert.match(read('lib/daily-jobs.mjs'), /await processAutomations\(admin,today,counts,\{sendPush,configuredPush:\(\)=>pushOn,now\}\);/);

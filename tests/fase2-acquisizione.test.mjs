@@ -54,7 +54,7 @@ test('Collegamento alla bolletta solo se non ci sono dubbi', () => {
 });
 
 test('Niente viene scritto prima della conferma; ricevute e garanzie arrivano alla sezione giusta', () => {
-  const page = read('app/page.jsx');
+  const page = read('app/MainApp.jsx');
   // La lettura prepara solo la finestra di scelta.
   const reading = page.slice(page.indexOf('const proposal=captureProposal('), page.indexOf('function continueCapture'));
   assert.doesNotMatch(reading, /client\.from\(|\.insert\(/);

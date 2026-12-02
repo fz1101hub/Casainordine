@@ -85,23 +85,9 @@ test('v40: frase della casa, schede cifrate e regole di accesso', () => {
   for (const [, n] of sql.matchAll(/\{\d+,(\d+)\}/g)) assert.ok(Number(n) <= 255, `ripetizione ${n}`);
 });
 
-test('la sezione SOS cifra prima di salvare e tiene una copia offline per casa', () => {
-  const hub = source('app/V21Hub.jsx');
-  assert.match(hub, /payload=await vault\.payloadFor\(sos\)/);
-  assert.match(hub, /edit\('home_emergency_cards',sosEditing,payload,/);
-  assert.match(hub, /add\('home_emergency_cards',payload,/);
-  assert.doesNotMatch(hub, /sealSos\(/);
-  assert.doesNotMatch(hub, /onClick=\{\(\)=>offlineSos\(x\)\}/, 'non più una copia per scheda');
-  assert.match(hub, /passphraseConfirm/);
-  assert.match(hub, /disabled=\{readonly\|\|\(vault\.isProtected&&!vault\.isOpen\)\}/);
-  assert.match(hub, /\{!sosLocked&&<form className="extra-form" onSubmit=\{saveSos\}>/, 'modulo nascosto con le schede bloccate');
-  assert.match(hub, /if\(sosLocked\)\{setSos\(/, 'modulo svuotato al blocco');
-  const component = source('app/SosProtection.jsx');
-  assert.match(component, /client\.rpc\('v40_set_sos_key'/);
-  assert.match(component, /client\.rpc\('v40_reset_sos'/);
-  assert.doesNotMatch(component, /localStorage|sessionStorage/, 'la chiave resta solo in memoria');
-  assert.match(component, /const current = await loadKey\(\);\n    if \(!current \|\| current\.salt !== key\.salt\) \{ lock\(\); throw new Error\('sos-locked'\); \}/, 'frase cambiata da un altro membro: niente salvataggi con la chiave vecchia');
-});
+// La sezione (cifra prima di salvare, modulo nascosto con le schede bloccate, chiave solo in memoria,
+// frase cambiata da un altro membro) si prova nel browser: scripts/prove-sos-cifrate.mjs («Prove più
+// solide», quinta parte).
 
 test('testi della protezione SOS in 6 lingue', () => {
   const keys = ['sos.protectTitle', 'sos.protectHelp', 'sos.viewerNoPhrase', 'sos.phrase', 'sos.confirmPhrase', 'sos.phraseShort', 'sos.phraseMismatch', 'sos.protectButton', 'sos.protected', 'sos.lockedTitle', 'sos.lockedHelp', 'sos.unlock', 'sos.wrongPhrase', 'sos.lock', 'sos.unreadable', 'sos.changeTitle', 'sos.newPhrase', 'sos.changeButton', 'sos.changed', 'sos.forgotTitle', 'sos.forgotHelp', 'sos.resetButton', 'sos.resetConfirm', 'sos.resetDone', 'sos.changedMeanwhile', 'sos.offlineHomePhrase', 'sos.personalSpace'];

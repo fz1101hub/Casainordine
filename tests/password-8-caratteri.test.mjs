@@ -27,14 +27,13 @@ test('la richiesta di cambiare password vale solo per l’indirizzo che ha fatto
 });
 
 test('registrazione, recupero e cambio chiedono 8 caratteri; l’accesso non blocca le password vecchie', () => {
-  const page = readFileSync(new URL('../app/page.jsx', import.meta.url), 'utf8');
-  const account = readFileSync(new URL('../app/AccountSecurity.jsx', import.meta.url), 'utf8');
+  // Il modulo di accesso sta in app/AuthScreen.jsx (1° dicembre 2026: prima visita più leggera).
+  const page = readFileSync(new URL('../app/AuthScreen.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(page, /minLength=\{6\}/);
   assert.match(page, /minLength=\{signup\?MIN_PASSWORD_LENGTH:undefined\}/);
   assert.match(page, /signup && passwordTooShort\(password\)/);
-  assert.match(page, /setRecovery\('upgrade'\)/);
-  assert.match(account, /minLength=\{MIN_PASSWORD_LENGTH\}/);
-  assert.match(account, /passwordTooShort\(password\)/);
+  // L'accesso con una password vecchia più corta, la richiesta di cambiarla e la finestra della password
+  // nuova (8 caratteri, errori del server e di rete) si provano nel browser: scripts/prove-password.mjs.
 });
 
 test('i testi dicono 8 caratteri in tutte le lingue', () => {

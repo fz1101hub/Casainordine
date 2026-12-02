@@ -7,6 +7,8 @@ import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { STOCK_UNITS, STOCK_LIMITS, normalizeStockItem, stockStatus, stepFor, adjustQuantity, shoppingProposal, sortStock, titleKey } from '../lib/stock.mjs';
+import DecimalInput from './DecimalInput';
+import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const blank = () => ({ id: null, name: '', unit: 'pcs', quantity: '1', threshold: '1', usual_buy: '1', location: '' });
@@ -16,6 +18,8 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 
 function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, locale } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [items, setItems] = useState([]), [shopping, setShopping] = useState([]);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
   const [form, setForm] = useState(blank());
@@ -25,6 +29,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   const amount = (value, unit) => `${number(value)} ${tr((Number(value) === 1 ? 'stock.unitOne.' : 'stock.unit.') + unit)}`;
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo || !client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     const scope = query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user.id).is('home_id', null));
@@ -32,13 +37,14 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
       scope(client.from('home_stock_items').select('*')).order('name').limit(STOCK_LIMITS.perSpace),
       homeId ? client.from('home_shopping').select('title').eq('home_id', homeId).eq('checked', false).limit(300) : { data: [] },
     ]);
+    if (!fresh()) return;
     setLoading(false);
     if (stock.error) {
-      if (MISSING_TABLE.has(stock.error.code)) setMissing(true); else onNotify(friendlyError(stock.error, tr));
+      if (MISSING_TABLE.has(stock.error.code)) setMissing(true); else notifyNow(friendlyError(stock.error, trNow),{error:true});
       return;
     }
     setMissing(false); setItems(stock.data || []); setShopping((list.data || []).map(row => row.title));
-  }, [client, demo, homeId, user?.id]);
+  }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setItems([]); setShopping([]); setForm(blank()); load(); }, [load]);
 
   const sorted = useMemo(() => sortStock(items), [items]);
@@ -49,7 +55,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     event.preventDefault();
     const result = normalizeStockItem(form);
     if (result.error) { onNotify(tr(result.error)); return; }
-    if (!form.id && items.length >= STOCK_LIMITS.perSpace) { onNotify(tr('stock.error.limit')); return; }
+    if (!form.id && items.length >= STOCK_LIMITS.perSpace) { onNotify(tr('stock.error.limit'),{error:true}); return; }
     const value = result.value;
     if (demo) setItems(list => (form.id ? list.map(i => (i.id === form.id ? { ...i, ...value } : i)) : [...list, { ...value, id: uid() }]));
     else {
@@ -58,7 +64,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
         ? await client.from('home_stock_items').update(value).eq('id', form.id)
         : await client.from('home_stock_items').insert({ ...value, home_id: homeId || null });
       setWorking(false);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       await load();
     }
     onNotify(tr(form.id ? 'stock.updated' : 'stock.saved'));
@@ -71,7 +77,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     let next = adjustQuantity(item.quantity, delta);
     if (!demo) {
       const { data, error } = await client.rpc('v46_adjust_stock', { p_item: item.id, p_delta: delta });
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       next = Number(data);
     }
     setItems(list => list.map(i => (i.id === item.id ? { ...i, quantity: next } : i)));
@@ -87,7 +93,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     if (!(await askConfirm(tr('stock.deleteConfirm'), { danger: true }))) return;
     if (!demo) {
       const { error } = await client.from('home_stock_items').delete().eq('id', item.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setItems(list => list.filter(i => i.id !== item.id));
     if (form.id === item.id) setForm(blank());
@@ -100,7 +106,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
       .map(({ item }) => ({ home_id: homeId, title: item.name, quantity: amount(item.usual_buy, item.unit).slice(0, 40) }));
     if (!rows.length) return;
     const { error } = await client.from('home_shopping').insert(rows);
-    if (error) { onNotify(friendlyError(error, tr)); return; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     setShopping(list => [...list, ...rows.map(row => row.title)]);
     onNotify(rows.length === 1 ? tr('stock.addedOne', { name: rows[0].title }) : tr('stock.addedMany', { count: rows.length }));
   }
@@ -109,7 +115,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   async function copyList() {
     const text = proposal.map(({ item }) => `- ${item.name}: ${amount(item.usual_buy, item.unit)}`).join('\n');
     try { await navigator.clipboard.writeText(text); onNotify(tr('stock.copied')); }
-    catch { onNotify(tr('stock.copyFailed')); }
+    catch { onNotify(tr('stock.copyFailed'),{error:true}); }
   }
 
   const set = patch => setForm(f => ({ ...f, ...patch }));
@@ -127,12 +133,12 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
         <form className="extra-form" onSubmit={save}>
           <Field label={tr('stock.name')}><input required minLength={2} maxLength={STOCK_LIMITS.name} value={form.name} placeholder={tr('stock.namePlaceholder')} onChange={e => set({ name: e.target.value })} /></Field>
           <div className="extra-row">
-            <Field label={tr('stock.quantity')}><input required type="number" inputMode="decimal" min="0" max={STOCK_LIMITS.maxQuantity} step="any" value={form.quantity} onChange={e => set({ quantity: e.target.value })} /></Field>
+            <Field label={tr('stock.quantity')}><DecimalInput decimals={2} required min="0" max={STOCK_LIMITS.maxQuantity} value={form.quantity} onChange={e => set({ quantity: e.target.value })} /></Field>
             <Field label={tr('stock.unit')}><select value={form.unit} onChange={e => set({ unit: e.target.value })}>{STOCK_UNITS.map(unit => <option key={unit} value={unit}>{tr('stock.unit.' + unit)}</option>)}</select></Field>
           </div>
           <div className="extra-row">
-            <Field label={tr('stock.threshold')}><input required type="number" inputMode="decimal" min="0" max={STOCK_LIMITS.maxQuantity} step="any" value={form.threshold} onChange={e => set({ threshold: e.target.value })} /></Field>
-            <Field label={tr('stock.usualBuy')}><input required type="number" inputMode="decimal" min="0.01" max={STOCK_LIMITS.maxQuantity} step="any" value={form.usual_buy} onChange={e => set({ usual_buy: e.target.value })} /></Field>
+            <Field label={tr('stock.threshold')}><DecimalInput decimals={2} required min="0" max={STOCK_LIMITS.maxQuantity} value={form.threshold} onChange={e => set({ threshold: e.target.value })} /></Field>
+            <Field label={tr('stock.usualBuy')}><DecimalInput decimals={2} required min="0.01" max={STOCK_LIMITS.maxQuantity} value={form.usual_buy} onChange={e => set({ usual_buy: e.target.value })} /></Field>
           </div>
           <Field label={tr('stock.location')}><input maxLength={STOCK_LIMITS.location} value={form.location} placeholder={tr('stock.locationPlaceholder')} onChange={e => set({ location: e.target.value })} /></Field>
           <div className="extra-buttons">
@@ -148,7 +154,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
           <ul>{proposal.map(({ item, status, inList }) => <li key={item.id}>
             <span><b>{item.name}</b> · {amount(item.usual_buy, item.unit)} <span className={`extra-pill stock-${status}`}>{statusLabel(status)}</span></span>
             {homeId && canWrite && !demo && (inList ? <small className="muted">{tr('stock.inList')}</small>
-              : <button className="btn btn-soft" onClick={() => addToShopping([{ item }])}><Plus size={15} /> {tr('stock.addToList')}</button>)}
+              : <button className="btn btn-soft" aria-label={tr('stock.addToListNamed', { name: item.name })} onClick={() => addToShopping([{ item }])}><Plus size={15} /> {tr('stock.addToList')}</button>)}
           </li>)}</ul>
           <div className="extra-buttons">
             {homeId && canWrite && !demo && toBuy.length > 1 && <button className="btn btn-primary" onClick={() => addToShopping(toBuy)}>{tr('stock.addAll', { count: toBuy.length })}</button>}
@@ -166,8 +172,8 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
               <button className="icon-button" aria-label={tr('stock.less', { name: item.name })} title={tr('stock.less', { name: item.name })} disabled={Number(item.quantity) <= 0} onClick={() => change(item, -1)}><Minus size={16} /></button>
               <strong aria-live="polite">{number(item.quantity)}</strong>
               <button className="icon-button" aria-label={tr('stock.more', { name: item.name })} title={tr('stock.more', { name: item.name })} onClick={() => change(item, 1)}><Plus size={16} /></button>
-              <button className="icon-button" aria-label={tr('stock.edit')} title={tr('stock.edit')} onClick={() => edit(item)}><Pencil size={15} /></button>
-              <button className="icon-button danger" aria-label={tr('stock.delete')} title={tr('stock.delete')} onClick={() => remove(item)}><Trash2 size={15} /></button>
+              <button className="icon-button" aria-label={tr('stock.editNamed', { name: item.name })} title={tr('stock.edit')} onClick={() => edit(item)}><Pencil size={15} /></button>
+              <button className="icon-button danger" aria-label={tr('stock.deleteNamed', { name: item.name })} title={tr('stock.delete')} onClick={() => remove(item)}><Trash2 size={15} /></button>
             </div>}
           </div>;
         })}</div>}

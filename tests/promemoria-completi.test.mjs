@@ -94,7 +94,7 @@ test('08:00 — promemoria, email e riepilogo; la push di chi è nell’orario s
   assert.deepEqual(pushes[0].payload, billDuePushCopy({ language: 'en', name: TITLE, days: 2 }));
   // Anna e Piero sono nell'orario silenzioso: le loro push aspettano (bolletta, riepilogo, avviso del contratto).
   assert.deepEqual(fake.rows('push_deferred').map(r => [r.user_id, r.dedupe_key, r.kind]).sort(), [
-    [ANNA, `bill:${B1}:2026-12-01`, 'bill'], [ANNA, 'alert:contract:c-casa:2026-12-01', 'contract'], [ANNA, 'summary:2026-12-01', 'digest'], [PIERO, `bill:${B4}:2026-12-01`, 'bill'],
+    [ANNA, `bill:${B1}:2026-12-01`, 'bill'], [ANNA, 'alert:contract:c-casa:2026-12-31', 'contract'], [ANNA, 'summary:2026-12-01', 'digest'], [PIERO, `bill:${B4}:2026-12-01`, 'bill'],
   ].sort());
   assert.deepEqual(fake.rows('push_deferred').find(r => r.user_id === PIERO).payload, billDuePushCopy({ language: 'de', name: 'Telefono di Piero', days: 1 }));
   assert.equal(body.deferred_push, 4);

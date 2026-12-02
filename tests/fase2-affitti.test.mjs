@@ -75,7 +75,7 @@ test('Interfaccia: invito accettato dall’inquilino, firma dal database, niente
   assert.match(ui, /client\.rpc\('v49_sign_report', \{ target: report\.id \}\)/);
   // L'inquilino non legge immobili: solo nome e indirizzo copiati nel contratto.
   assert.doesNotMatch(ui.slice(ui.indexOf('function reportBlock')), /home_properties/);
-  assert.match(read('app/page.jsx'), /\{id:'rental',icon:KeyRound\}/);
+  assert.match(read('app/MainApp.jsx'), /\{id:'rental',icon:KeyRound\}/);
   for (const key of [...LEASE_STATUSES.map(s => 'rental.status.' + s), ...REPORT_KINDS.map(k => 'rental.report.' + k), ...ROOM_STATES.map(s => 'rental.state.' + s),
     'nav.rental', 'rental.privacy', 'rental.inviteHelp', 'rental.signConfirm', 'rental.compareHint', 'rental.migration'])
     assert.ok(MESSAGE_KEYS.includes(key), key);

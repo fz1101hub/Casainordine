@@ -50,9 +50,9 @@ test('publicAppUrl: APP_URL https, poi l’indirizzo della richiesta, mai localh
   assert.equal(publicAppUrl({ url: 'https://altro.example/api/cron' }, 'https://casa.example/'), 'https://casa.example');
   assert.equal(publicAppUrl({ url: 'https://casainordine-git-x.vercel.app/api/cron' }, ''), 'https://casainordine-git-x.vercel.app');
   assert.equal(publicAppUrl({ url: 'https://casa.example/x' }, 'http://casa.example'), 'https://casa.example', 'APP_URL senza https non vale');
-  assert.equal(publicAppUrl({ url: 'http://localhost:3000/api/cron' }, undefined), 'http://localhost:3000', 'prova in locale');
-  assert.equal(publicAppUrl({ url: 'http://evil.example/x' }, undefined), PRODUCTION_URL);
-  assert.equal(publicAppUrl(undefined, undefined), PRODUCTION_URL);
+  assert.equal(publicAppUrl({ url: 'http://localhost:3000/api/cron' }, ''), 'http://localhost:3000', 'prova in locale');
+  assert.equal(publicAppUrl({ url: 'http://evil.example/x' }, ''), PRODUCTION_URL);
+  assert.equal(publicAppUrl(undefined, ''), PRODUCTION_URL);
 });
 
 test('Nessun link di ripiego verso http://localhost:3000 nel codice dell’app', () => {
@@ -63,7 +63,7 @@ test('Nessun link di ripiego verso http://localhost:3000 nel codice dell’app',
   assert.match(cron, /processBillReminders\(admin,[^;]*\{today,appUrl,counts,/);
   assert.match(readFileSync(join(root, 'lib/reminder-run.mjs'), 'utf8'), /email\.send\(w\.address, w\.bill, languageOf\(w\.userId\), appUrl, w\.userId\)/);
   assert.match(cron, /processSummaries\(admin,[^;]*\{today,appUrl,counts,/);
-  assert.match(readFileSync(join(root, 'lib/summary-run.mjs'), 'utf8'), /email\.send\(profile\.email, items, today, languageOf\(profile\.id\), appUrl, profile\.id\)/);
+  assert.match(readFileSync(join(root, 'lib/summary-run.mjs'), 'utf8'), /email\.send\(profile\.email, items, today, languageOf\(profile\.id\), appUrl, profile\.id(, extra(, until)?)?\)/);
   const callback = readFileSync(join(root, 'app/api/mail/callback/route.js'), 'utf8');
   assert.doesNotMatch(callback, /redirect\('[a-z_]+'\)/, 'ogni ritorno usa l’indirizzo della richiesta');
 });

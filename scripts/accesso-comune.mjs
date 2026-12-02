@@ -16,8 +16,9 @@ export function checker(title) {
   return { check, finish, failures };
 }
 
-export async function startScenario() {
-  const fake = await startFakeSupabase({ port: PORT, lenientRpc: true, rls: true });
+// options: altre opzioni del Supabase finto (per esempio maxRows: 1000, come il progetto vero).
+export async function startScenario(options = {}) {
+  const fake = await startFakeSupabase({ port: PORT, lenientRpc: true, rls: true, ...options });
   fake.state.rpc.v36_my_storage_used = () => 0;
   const people = {};
   const person = (key, id, email) => {
@@ -31,10 +32,12 @@ export async function startScenario() {
 
 // Una pagina del browser con le funzioni che servono a ogni prova.
 // device: altre opzioni del browser (per esempio isMobile e hasTouch per il telefono).
-export async function openPage(browser, { locale = 'it-IT', language = 'it', viewport = { width: 1360, height: 900 }, device = {} } = {}) {
+// fixedTime: giorno e ora del browser (le prove con date fisse nei dati non smettono di funzionare da sole).
+export async function openPage(browser, { locale = 'it-IT', language = 'it', viewport = { width: 1360, height: 900 }, device = {}, fixedTime = null } = {}) {
   const context = await browser.newContext({ locale, viewport, acceptDownloads: true, ...device });
   await context.addInitScript(lang => { try { localStorage.setItem('casainordine-language-v32', lang); } catch {} }, language);
   const page = await context.newPage();
+  if (fixedTime) await page.clock.setFixedTime(new Date(fixedTime));
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|status of 40[0-9]/.test(m.text())) errors.push(m.text()); });

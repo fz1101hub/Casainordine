@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TRANSLATIONS, MESSAGE_KEYS, translate } from '../lib/i18n.mjs';
 import { dictionaries, groupOf, SECTIONS, offlineCopy } from '../scripts/build-i18n.mjs';
+import { isCoreKey, MAIN_TEXTS } from '../lib/i18n-core.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const LANGS = ['it', 'en', 'es', 'fr', 'de', 'pt'];
@@ -92,13 +93,17 @@ test('Il browser non scarica il dizionario intero: nessun componente lo importa'
 test('Dizionari per il browser: una lingua alla volta, sezione V20 a parte, niente testi del server', () => {
   const all = dictionaries();
   assert.deepEqual(Object.keys(all), LANGS);
-  assert.deepEqual(SECTIONS, ['v20', 'automation', 'professional', 'seasonal', 'stock', 'project', 'replacement', 'rental', 'control']);
+  assert.deepEqual(SECTIONS, ['v20', 'automation', 'professional', 'seasonal', 'stock', 'project', 'replacement', 'rental', 'control', 'garden', 'pets', 'taxes', 'health', 'iddocs', 'inst', 'agenda', 'year', 'config', 'sos']);
   for (const lang of LANGS) {
-    const { app, v20, automation, offline, server } = all[lang];
-    assert.ok(Object.keys(app).length > 1000);
+    const { app, [MAIN_TEXTS]: main, v20, automation, offline, server } = all[lang];
+    // Prima visita: solo i testi dell'accesso; il resto dell'app a parte (1° dicembre 2026).
+    assert.ok(Object.keys(app).length > 50 && Object.keys(app).length < 400, `${lang}: ${Object.keys(app).length} testi della prima visita`);
+    assert.ok(Object.keys(main).length > 1000);
+    assert.ok(Object.keys(app).every(isCoreKey) && !Object.keys(main).some(isCoreKey));
     assert.ok(Object.keys(v20).length > 150);
     assert.ok(Object.keys(server).length > 20);
     assert.ok(Object.keys(app).every(key => groupOf(key) === 'app'));
+    assert.ok(Object.keys(main).every(key => groupOf(key) === MAIN_TEXTS));
     assert.ok(Object.keys(v20).every(key => key.startsWith('v20.')));
     assert.ok(Object.keys(automation).length > 50 && Object.keys(automation).every(key => key.startsWith('automation.')));
     assert.equal(app['general.loading'], TRANSLATIONS[lang]['general.loading']);
@@ -109,7 +114,11 @@ test('Dizionari per il browser: una lingua alla volta, sezione V20 a parte, nien
   assert.match(provider, /import italian from '\.\.\/lib\/i18n-dicts\/it\.json'/);
   assert.match(provider, /import\(`\.\.\/lib\/i18n-dicts\/\$\{lang\}\.json`\)/);
   assert.match(provider, /import\(`\.\.\/lib\/i18n-dicts\/\$\{lang\}\.\$\{section\}\.json`\)/);
+  assert.match(provider, /loadSection\(language,MAIN_TEXTS\)/);
   assert.match(read('app/V20Hub.jsx'), /const ready=useSection\('v20'\)/);
+  // Sezioni con i testi a parte (1° dicembre 2026): si aprono solo quando sono arrivati.
+  for (const [file, section] of [['app/Agenda.jsx', 'agenda'], ['app/YearReport.jsx', 'year'], ['app/ConfigStatus.jsx', 'config'], ['app/V21Hub.jsx', 'sos']])
+    assert.match(read(file), new RegExp(`export default withSection\\('${section}'`), file);
   assert.match(read('.gitignore'), /^lib\/i18n-dicts\/$/m);
   assert.match(read('.gitignore'), /^public\/offline-copy\.js$/m);
   assert.match(read('public/sw.js'), /'\/offline-copy\.js'/);
@@ -145,7 +154,7 @@ test('I dizionari si generano da soli prima di build e dev e dopo l’installazi
   for (const script of ['prebuild', 'predev']) assert.equal(pkg.scripts[script], 'node scripts/build-i18n.mjs', script);
   assert.match(pkg.scripts.postinstall, /node scripts\/build-i18n\.mjs/);
   // Finché la lingua scelta non è arrivata si usa l'italiano (incluso nell'app).
-  assert.match(read('app/LanguageProvider.jsx'), /\(dictionaries\[lang\]\|\|italian\)\[key\]\?\?italian\[key\]/);
+  assert.match(read('app/LanguageProvider.jsx'), /\(dictionaries\[lang\]\|\|italian\)\[key\]\s*\?\?sections\['it\.'\+MAIN_TEXTS\]\?\.\[key\]\?\?italian\[key\]/);
   assert.doesNotMatch(read('app/LanguageProvider.jsx'), /from '\.\.\/lib\/i18n\.mjs'/);
 });
 
@@ -161,4 +170,23 @@ test('Niente testo scritto direttamente negli attributi visibili dei componenti'
     }
   }
   assert.deepEqual(offenders, []);
+});
+
+// I testi che si vedono prima di entrare (accesso, attesa, finestre di conferma, lingua, password
+// dimenticata) devono stare nel dizionario della prima visita: gli altri arrivano solo con l'app, e
+// sulla schermata di accesso comparirebbe la chiave al posto del testo.
+test('Schermata di accesso: tutti i suoi testi arrivano con la prima visita', () => {
+  const firstVisit = ['app/page.jsx', 'app/AuthScreen.jsx', 'app/ConfirmDialog.jsx', 'app/LanguageProvider.jsx', 'app/ThemeSelector.jsx', 'app/LocalizedTitle.jsx', 'lib/friendly-error.mjs'];
+  const used = new Set();
+  for (const file of firstVisit)
+    for (const [, key] of read(file).matchAll(/['"`]((?:[a-zA-Z0-9]+)\.[a-zA-Z0-9.]+)['"`]/g))
+      if (KEYS.has(key)) used.add(key);
+  // Password dimenticata e nuova password (dalla schermata di accesso e dal link dell'email).
+  for (const [, key] of read('app/AccountSecurity.jsx').matchAll(/['"`](account\.[a-zA-Z0-9.]+)['"`]/g)) used.add(key);
+  // Errori di accesso: authErrorKey può restituire ogni «auth.error.*».
+  for (const key of KEYS) if (key.startsWith('auth.error.')) used.add(key);
+  assert.ok(used.size > 40, `${used.size} testi trovati`);
+  const missing = [...used].filter(key => !isCoreKey(key));
+  assert.deepEqual(missing, []);
+  for (const lang of LANGS) for (const key of used) assert.ok(dictionaries()[lang].app[key], `${lang}: ${key}`);
 });

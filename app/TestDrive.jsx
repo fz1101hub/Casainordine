@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
 import Link from 'next/link';
-import {ArrowLeft,Bell,Check,CheckCircle2,ChevronRight,ClipboardCheck,House,LayoutDashboard,ListChecks,ReceiptText,RotateCcw,ShoppingBasket,ShieldCheck,X} from 'lucide-react';
+import {ArrowLeft,CheckCircle2,ChevronRight,ClipboardCheck,House,LayoutDashboard,ListChecks,ReceiptText,RotateCcw,ShoppingBasket,ShieldCheck,X} from 'lucide-react';
 import PersonalizedHome from './PersonalizedHome';
 import LocalizedTitle from './LocalizedTitle';
 import {createDemoFixtures,restoreDemoFixtures,DEMO_STORAGE_KEY} from '../lib/test-fixtures.mjs';
@@ -9,8 +9,8 @@ import {buildFiveMinuteBriefing} from '../lib/v21-core.mjs';
 import {todayRome} from '../lib/dates.mjs';
 import {textGroup} from '../lib/i18n-core.mjs';
 import {localizeDemoFixtures} from '../lib/v32-demo-fixture-labels.mjs';
-import {useLanguage,LanguageSelector} from './LanguageProvider';
-import { askConfirm, askText } from './ConfirmDialog';
+import {useLanguage,LanguageSelector,withMainTexts} from './LanguageProvider';
+import { askConfirm } from './ConfirmDialog';
 
 const NAV=[
  {id:'dashboard',icon:House},
@@ -22,8 +22,10 @@ const NAV=[
 ];
 const HOME_DEMO_PREFS_KEY='casainordine-home-v3-demo';
 
-export default function TestDrive(){
- const {t:tr,date,money,language}=useLanguage();
+// Usa i testi del resto dell'app (lib/i18n-core.mjs, CORE_PREFIXES): si apre quando sono arrivati.
+export default withMainTexts(TestDrive);
+function TestDrive(){
+ const {t:tr,date,money}=useLanguage();
  const copy=textGroup(tr,'demo.copy.');
  const when=d=>date(d,{day:'numeric',month:'short',year:'numeric'});
  const [data,setData]=useState(()=>createDemoFixtures());
@@ -45,7 +47,7 @@ export default function TestDrive(){
  const displayData=useMemo(()=>localizeDemoFixtures(data,tr),[data,tr]);
  const extras=useMemo(()=>({shopping:displayData.shopping,assets:displayData.assets,contracts:displayData.contracts,decisions:displayData.decisions,inventory:displayData.inventory}),[displayData]);
  const tasksOpen=data.tasks.filter(t=>!t.done_at), billsOpen=data.bills.filter(b=>!b.paid_at);
- const briefing=useMemo(()=>buildFiveMinuteBriefing({bills:displayData.bills,tasks:displayData.tasks,assets:displayData.assets,contracts:displayData.contracts,decisions:displayData.decisions,inventory:displayData.inventory,today:todayRome(),copy:textGroup(tr,'briefing.')}),[displayData,tr]);
+ const briefing=useMemo(()=>buildFiveMinuteBriefing({bills:displayData.bills,tasks:displayData.tasks,assets:displayData.assets,contracts:displayData.contracts,decisions:displayData.decisions,inventory:displayData.inventory,today:todayRome(),copy:textGroup(tr,'briefing.'),paymentDue:days=>tr(days===0?'briefing.briefingPaymentToday':'briefing.briefingPaymentDue',{days})}),[displayData,tr]);
  const nav=id=>{setScreen(NAV.some(n=>n.id===id)?id:'overview');setNotice('');if(typeof window!=='undefined')window.scrollTo({top:0,behavior:'smooth'});};
  const toggleBill=(bill)=>{setData(old=>({...old,bills:old.bills.map(b=>b.id===bill.id?{...b,paid_at:b.paid_at?null:new Date().toISOString()}:b)}));setNotice(tr('demo.updated.bill'));};
  const toggleTask=(task)=>{setData(old=>({...old,tasks:old.tasks.map(t=>t.id===task.id?{...t,done_at:t.done_at?null:new Date().toISOString()}:t)}));setNotice(tr('demo.updated.task'));};
@@ -56,7 +58,6 @@ export default function TestDrive(){
   localStorage.removeItem(HOME_DEMO_PREFS_KEY);
   setData(createDemoFixtures());setHomeKey(x=>x+1);setScreen('dashboard');setNotice(tr('demo.reset.done'));
  };
- const current=NAV.find(x=>x.id===screen);
  return <div className="testdrive"><LocalizedTitle title="meta.demoTitle" description="meta.demoDescription"/>
   {/* Intestazione: logo, lingua e pulsanti restano in una zona che i lettori di schermo riconoscono. */}
   <header>

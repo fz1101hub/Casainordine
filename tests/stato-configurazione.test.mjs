@@ -75,7 +75,7 @@ test('API: solo con accesso, mai i valori, la chiave del database si prova davve
 });
 
 test('pannello: solo con accesso e fuori dalla demo, testi nelle 6 lingue', () => {
-  const page = readFileSync(new URL('../app/page.jsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../app/MainApp.jsx', import.meta.url), 'utf8');
   assert.match(page, /\{!demo&&user&&<ConfigStatus client=\{client\} onNotify=\{notify\}\/>\}/);
   const panel = readFileSync(new URL('../app/ConfigStatus.jsx', import.meta.url), 'utf8');
   assert.match(panel, /fetch\('\/api\/status', \{ headers: \{ Authorization: `Bearer/);

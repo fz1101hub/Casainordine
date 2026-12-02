@@ -1,0 +1,35 @@
+// «Annulla» per contratti, letture e veicoli (lib/undo.mjs, migrate_v76).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { UNDOABLE_TABLES, binEntryTitle, findBinEntry } from '../lib/undo.mjs';
+
+test('le tabelle con «Annulla» sono esattamente quelle che il cestino accetta (ultima migrazione)', () => {
+  // L'ultima migrazione che ridefinisce il vincolo del cestino.
+  const dir = new URL('../supabase/', import.meta.url);
+  const last = readdirSync(dir).filter(f => /^migrate_v\d+.*\.sql$/.test(f)).map(f => ({ f, n: Number(f.match(/^migrate_v(\d+)/)[1]) }))
+    .filter(({ f }) => readFileSync(new URL(f, dir), 'utf8').includes('home_recycle_bin_source_table_check')).sort((a, b) => b.n - a.n)[0].f;
+  const sql = readFileSync(new URL(last, dir), 'utf8');
+  const list = sql.match(/check \(source_table in \(([^)]*)\)\)/)[1].split(',').map(s => s.trim().replace(/'/g, ''));
+  assert.deepEqual([...list].sort(), [...UNDOABLE_TABLES].sort());
+});
+
+test('nome della voce del cestino per ogni tipo', () => {
+  assert.equal(binEntryTitle({ source_table: 'bills', snapshot: { title: 'Luce di Bruno' } }), 'Luce di Bruno');
+  assert.equal(binEntryTitle({ source_table: 'home_contracts', snapshot: { supplier: 'Enel', service: 'Luce' } }), 'Enel · Luce');
+  assert.equal(binEntryTitle({ source_table: 'meter_readings', snapshot: { meter_name: 'Luce casa', read_value: 1660.5, unit: 'kWh' } }), 'Luce casa · 1660.5 kWh');
+  assert.equal(binEntryTitle({ source_table: 'home_vehicles', snapshot: { name: 'Panda', deadlines: [] } }), 'Panda');
+  assert.equal(binEntryTitle({ source_table: 'home_expenses', snapshot: { title: 'Spesa Esselunga', shares: [] } }), 'Spesa Esselunga');
+  assert.equal(binEntryTitle({ source_table: 'maintenance_assets', snapshot: { name: 'Caldaia', events: [] } }), 'Caldaia');
+  assert.equal(binEntryTitle({ source_table: 'home_shopping', snapshot: {} }), '');
+  assert.equal(binEntryTitle(null), '');
+});
+
+test('nessuna richiesta al cestino per tabelle senza «Annulla» o senza client', async () => {
+  let asked = 0;
+  const client = { from: () => { asked++; throw new Error('non doveva chiedere'); } };
+  assert.equal(await findBinEntry(client, 'utilities', 'x'), null);
+  assert.equal(await findBinEntry(null, 'bills', 'x'), null);
+  assert.equal(await findBinEntry(client, 'bills', ''), null);
+  assert.equal(asked, 0);
+});

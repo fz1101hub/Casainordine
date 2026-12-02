@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { MENU_TOP, MENU_BOTTOM, MENU_GROUPS, menuGroupOf, readOpenGroups, saveOpenGroups, toggleGroup, withPageGroup } from '../lib/menu-groups.mjs';
 import { TRANSLATIONS } from '../lib/i18n.mjs';
 
-const page = readFileSync(new URL('../app/page.jsx', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../app/MainApp.jsx', import.meta.url), 'utf8');
 const menuIds = [...page.match(/const menu = \[([\s\S]*?)\n\];/)[1].matchAll(/\{id:'([a-z]+)'/g)].map(m => m[1]);
 const memory = () => { const m = new Map(); return { getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)) }; };
 

@@ -9,7 +9,10 @@ import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
 import { validDocument, IMAGE_MIME_TYPES } from '../lib/document-upload.mjs';
+import { preparePhoto } from '../lib/image-prepare.js';
 import { REPORT_KINDS, ROOM_STATES, RENTAL_LIMITS, normalizeLease, normalizeRooms, normalizeReadings, reportState, compareReports, leasePhotoPath } from '../lib/rental.mjs';
+import DecimalInput from './DecimalInput';
+import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205']);
 const BUCKET = 'lease-files';
@@ -20,6 +23,8 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 
 function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, money, date } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest(), beginReports = useLatestRequest();
   const day = iso => (iso ? date(iso, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
   const today = todayRome();
   const [own, setOwn] = useState([]), [rented, setRented] = useState([]), [invites, setInvites] = useState([]), [properties, setProperties] = useState([]);
@@ -29,8 +34,9 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   const myEmail = String(user?.email || '').toLowerCase();
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo) {
-      setOwn(current => current.length ? current : [{ id: 'demo-lease', user_id: 'demo', property_label: tr('rental.demo.property'), property_address: tr('rental.demo.address'), tenant_email: tr('rental.demo.tenant'), tenant_id: 'demo-tenant', status: 'active', start_on: '2026-09-01', end_on: '2030-08-31', rent: 750, deposit: 1500, notes: '' }]);
+      setOwn(current => current.length ? current : [{ id: 'demo-lease', user_id: 'demo', property_label: trNow('rental.demo.property'), property_address: trNow('rental.demo.address'), tenant_email: trNow('rental.demo.tenant'), tenant_id: 'demo-tenant', status: 'active', start_on: '2026-09-01', end_on: '2030-08-31', rent: 750, deposit: 1500, notes: '' }]);
       setSelectedId(current => current || 'demo-lease'); setLoading(false); return;
     }
     if (!client || !user?.id) { setLoading(false); return; }
@@ -42,13 +48,14 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       myEmail ? client.from('home_leases').select('id,property_label,property_address,start_on,end_on,rent,deposit,user_id').is('tenant_id', null).eq('status', 'invited').eq('tenant_email', myEmail).limit(20) : { data: [] },
       (homeId ? client.from('home_properties').select('id,label,address').eq('home_id', homeId) : client.from('home_properties').select('id,label,address').eq('user_id', user.id).is('home_id', null)).limit(100),
     ]);
+    if (!fresh()) return;
     setLoading(false);
-    if (ownResult.error) { if (MISSING_TABLE.has(ownResult.error.code)) setMissing(true); else onNotify(friendlyError(ownResult.error, tr)); return; }
+    if (ownResult.error) { if (MISSING_TABLE.has(ownResult.error.code)) setMissing(true); else notifyNow(friendlyError(ownResult.error, trNow),{error:true}); return; }
     setMissing(false);
     setOwn(ownResult.data || []); setRented(rentedResult.data || []);
     setInvites((inviteResult.data || []).filter(invite => invite.user_id !== user.id));
     setProperties(propertyResult.data || []);
-  }, [client, demo, homeId, user?.id, myEmail]);
+  }, [client, demo, homeId, user?.id, myEmail, beginLoad, notifyNow, trNow]);
   useEffect(() => { setSelectedId(null); setReports([]); setPhotos([]); setShowForm(false); load(); }, [load]);
 
   const lease = useMemo(() => own.find(l => l.id === selectedId) || rented.find(l => l.id === selectedId) || null, [own, rented, selectedId]);
@@ -56,31 +63,36 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   const canEdit = Boolean(lease) && lease.status === 'active' && (demo || (role === 'landlord' ? canWrite : true));
 
   // Verbali e foto del contratto scelto, con collegamenti temporanei alle foto.
+  const leaseId = lease?.id || null;
   const loadReports = useCallback(async () => {
-    if (!lease || demo || missing) return;
-    const { data, error } = await client.from('home_lease_reports').select('*').eq('lease_id', lease.id);
-    if (error) { onNotify(friendlyError(error, tr)); return; }
+    const fresh = beginReports();
+    if (!leaseId || demo || missing) return;
+    const { data, error } = await client.from('home_lease_reports').select('*').eq('lease_id', leaseId);
+    if (!fresh()) return;
+    if (error) { notifyNow(friendlyError(error, trNow),{error:true}); return; }
     const ids = (data || []).map(r => r.id);
     const pics = ids.length ? await client.from('home_lease_photos').select('*').in('report_id', ids).order('created_at') : { data: [] };
+    if (!fresh()) return;
     const paths = (pics.data || []).map(p => p.storage_path);
     const signed = paths.length ? await client.storage.from(BUCKET).createSignedUrls(paths, 3600) : { data: [] };
+    if (!fresh()) return;
     setReports(data || []); setPhotos(pics.data || []);
     setUrls(Object.fromEntries((signed.data || []).map(s => [s.path, s.signedUrl])));
     setDrafts({});
-  }, [client, demo, lease?.id, missing]);
-  useEffect(() => { if (!demo) { setReports([]); setPhotos([]); } loadReports(); }, [loadReports]);
+  }, [client, demo, leaseId, missing, beginReports, notifyNow, trNow]);
+  useEffect(() => { if (!demo) { setReports([]); setPhotos([]); } loadReports(); }, [demo, loadReports]);
 
   async function createLease(event) {
     event.preventDefault();
     const result = normalizeLease(form);
     if (result.error) { onNotify(tr(result.error)); return; }
-    if (result.value.tenant_email === myEmail) { onNotify(tr('rental.error.self')); return; }
+    if (result.value.tenant_email === myEmail) { onNotify(tr('rental.error.self'),{error:true}); return; }
     if (demo) { const id = uid(); setOwn(list => [{ ...result.value, id, status: 'invited', tenant_id: null }, ...list]); setSelectedId(id); }
     else {
       setBusy('lease');
       const { data, error } = await client.from('home_leases').insert({ ...result.value, home_id: homeId || null }).select('*').single();
       setBusy('');
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       setOwn(list => [data, ...list]); setSelectedId(data.id);
     }
     setForm(blankLease()); setShowForm(false);
@@ -89,14 +101,14 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 
   async function accept(invite) {
     const { data, error } = await client.rpc('v49_accept_lease', { target: invite.id });
-    if (error || !data) { onNotify(error ? friendlyError(error, tr) : tr('rental.error.invite')); return; }
+    if (error || !data) { onNotify(error ? friendlyError(error, tr) : tr('rental.error.invite'),{error:true}); return; }
     onNotify(tr('rental.accepted'));
     await load(); setSelectedId(invite.id);
   }
 
   async function endLease() {
     if (!(await askConfirm(tr('rental.endConfirm')))) return;
-    if (!demo) { const { error } = await client.from('home_leases').update({ status: 'ended' }).eq('id', lease.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('home_leases').update({ status: 'ended' }).eq('id', lease.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setOwn(list => list.map(l => (l.id === lease.id ? { ...l, status: 'ended' } : l)));
     onNotify(tr('rental.ended'));
   }
@@ -106,9 +118,9 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!(await askConfirm(tr('rental.deleteConfirm'), { danger: true }))) return;
     if (!demo) {
       const paths = photos.map(p => p.storage_path);
-      if (paths.length) { const { error } = await client.storage.from(BUCKET).remove(paths); if (error) { onNotify(friendlyError(error, tr)); return; } }
+      if (paths.length) { const { error } = await client.storage.from(BUCKET).remove(paths); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
       const { error } = await client.from('home_leases').delete().eq('id', lease.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setOwn(list => list.filter(l => l.id !== lease.id)); setSelectedId(null); setReports([]); setPhotos([]);
     onNotify(tr('rental.deleted'));
@@ -126,7 +138,7 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       readings: kind === 'check_out' && previous ? normalizeReadings(previous.readings).map(r => ({ meter: r.meter, value: '', unit: r.unit })) : [], notes: '' };
     if (demo) { setReports(list => [...list, { ...row, id: uid() }]); return; }
     const { data, error } = await client.from('home_lease_reports').insert({ ...row, readings: [] }).select('*').single();
-    if (error) { onNotify(friendlyError(error, tr)); return; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     setReports(list => [...list, data]);
     if (row.readings.length) setDrafts(all => ({ ...all, [data.id]: { report_date: data.report_date, rooms: data.rooms, readings: row.readings, notes: '' } }));
   }
@@ -138,7 +150,7 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       setBusy('report');
       const { data, error } = await client.from('home_lease_reports').update(patch).eq('id', report.id).select('*').single();
       setBusy('');
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       setReports(list => list.map(r => (r.id === report.id ? data : r)));
     } else setReports(list => list.map(r => (r.id === report.id ? { ...r, ...patch, landlord_signed_at: null, tenant_signed_at: null } : r)));
     setDrafts(all => { const next = { ...all }; delete next[report.id]; return next; });
@@ -151,22 +163,25 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (demo) setReports(list => list.map(r => (r.id === report.id ? { ...r, landlord_signed_at: new Date().toISOString() } : r)));
     else {
       const { error } = await client.rpc('v49_sign_report', { target: report.id });
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       await loadReports();
     }
     onNotify(tr('rental.signed'));
   }
 
-  async function addPhoto(report, file) {
-    if (!file) return;
-    if (!validDocument(file, IMAGE_MIME_TYPES)) { onNotify(tr('rental.error.photo')); return; }
+  async function addPhoto(report, picked) {
+    if (!picked) return;
+    // Foto HEIC dell'iPhone o molto pesanti: JPEG leggero prima del controllo.
+    let file;
+    try { file = (await preparePhoto(picked)).file; } catch (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
+    if (!validDocument(file, IMAGE_MIME_TYPES)) { onNotify(tr('rental.error.photo'),{error:true}); return; }
     if (demo) { const id = uid(); setUrls(all => ({ ...all, [id]: URL.createObjectURL(file) })); setPhotos(list => [...list, { id, report_id: report.id, storage_path: id }]); return; }
     setBusy('photo');
     const path = leasePhotoPath(lease.id, file.type);
     const uploaded = await client.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
-    if (uploaded.error) { setBusy(''); onNotify(friendlyError(uploaded.error, tr)); return; }
+    if (uploaded.error) { setBusy(''); onNotify(friendlyError(uploaded.error, tr),{error:true}); return; }
     const { error } = await client.from('home_lease_photos').insert({ report_id: report.id, storage_path: path });
-    if (error) { await client.storage.from(BUCKET).remove([path]); setBusy(''); onNotify(friendlyError(error, tr)); return; }
+    if (error) { await client.storage.from(BUCKET).remove([path]); setBusy(''); onNotify(friendlyError(error, tr),{error:true}); return; }
     setBusy(''); await loadReports();
   }
 
@@ -174,7 +189,7 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!(await askConfirm(tr('rental.deletePhotoConfirm'), { danger: true }))) return;
     if (!demo) {
       const { error } = await client.from('home_lease_photos').delete().eq('id', photo.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       await client.storage.from(BUCKET).remove([photo.storage_path]);
     }
     setPhotos(list => list.filter(p => p.id !== photo.id));
@@ -200,18 +215,18 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       <div className="extra-row"><Field label={tr('rental.reportDate')}><input type="date" disabled={!editable} value={draft.report_date || ''} onChange={e => setDraft(report, { report_date: e.target.value })} /></Field></div>
       <h4>{tr('rental.rooms')}</h4>
       {draft.rooms.map((room, index) => <div key={index} className="rental-room">
-        <input aria-label={tr('rental.room')} placeholder={tr('rental.roomPlaceholder')} maxLength={RENTAL_LIMITS.room} disabled={!editable} value={room.room || ''} onChange={e => setDraft(report, { rooms: draft.rooms.map((r, i) => (i === index ? { ...r, room: e.target.value } : r)) })} />
-        <select aria-label={tr('rental.roomState')} disabled={!editable} value={room.state || 'good'} onChange={e => setDraft(report, { rooms: draft.rooms.map((r, i) => (i === index ? { ...r, state: e.target.value } : r)) })}>{ROOM_STATES.map(s => <option key={s} value={s}>{tr('rental.state.' + s)}</option>)}</select>
-        <input aria-label={tr('rental.roomNotes')} placeholder={tr('rental.roomNotesPlaceholder')} maxLength={RENTAL_LIMITS.roomNotes} disabled={!editable} value={room.notes || ''} onChange={e => setDraft(report, { rooms: draft.rooms.map((r, i) => (i === index ? { ...r, notes: e.target.value } : r)) })} />
-        {editable && <button className="icon-button danger" aria-label={tr('rental.removeRow')} title={tr('rental.removeRow')} onClick={() => setDraft(report, { rooms: draft.rooms.filter((_, i) => i !== index) })}><Trash2 size={14} /></button>}
+        <input aria-label={tr('rental.roomN', { row: index + 1 })} placeholder={tr('rental.roomPlaceholder')} maxLength={RENTAL_LIMITS.room} disabled={!editable} value={room.room || ''} onChange={e => setDraft(report, { rooms: draft.rooms.map((r, i) => (i === index ? { ...r, room: e.target.value } : r)) })} />
+        <select aria-label={tr('rental.roomStateN', { row: index + 1 })} disabled={!editable} value={room.state || 'good'} onChange={e => setDraft(report, { rooms: draft.rooms.map((r, i) => (i === index ? { ...r, state: e.target.value } : r)) })}>{ROOM_STATES.map(s => <option key={s} value={s}>{tr('rental.state.' + s)}</option>)}</select>
+        <input aria-label={tr('rental.roomNotesN', { row: index + 1 })} placeholder={tr('rental.roomNotesPlaceholder')} maxLength={RENTAL_LIMITS.roomNotes} disabled={!editable} value={room.notes || ''} onChange={e => setDraft(report, { rooms: draft.rooms.map((r, i) => (i === index ? { ...r, notes: e.target.value } : r)) })} />
+        {editable && <button className="icon-button danger" aria-label={tr('rental.removeRoomN', { row: index + 1 })} title={tr('rental.removeRow')} onClick={() => setDraft(report, { rooms: draft.rooms.filter((_, i) => i !== index) })}><Trash2 size={14} /></button>}
       </div>)}
       {editable && draft.rooms.length < RENTAL_LIMITS.rooms && <button className="btn btn-soft" onClick={() => setDraft(report, { rooms: [...draft.rooms, { room: '', state: 'good', notes: '' }] })}><Plus size={15} /> {tr('rental.addRoom')}</button>}
       <h4>{tr('rental.readings')}</h4>
       {draft.readings.map((reading, index) => <div key={index} className="rental-room">
-        <input aria-label={tr('rental.meter')} placeholder={tr('rental.meterPlaceholder')} maxLength={RENTAL_LIMITS.meter} disabled={!editable} value={reading.meter || ''} onChange={e => setDraft(report, { readings: draft.readings.map((r, i) => (i === index ? { ...r, meter: e.target.value } : r)) })} />
-        <input aria-label={tr('rental.value')} type="number" inputMode="decimal" min="0" step="any" disabled={!editable} value={reading.value ?? ''} onChange={e => setDraft(report, { readings: draft.readings.map((r, i) => (i === index ? { ...r, value: e.target.value } : r)) })} />
-        <input aria-label={tr('rental.unit')} placeholder={tr('rental.unitPlaceholder')} maxLength={RENTAL_LIMITS.unit} disabled={!editable} value={reading.unit || ''} onChange={e => setDraft(report, { readings: draft.readings.map((r, i) => (i === index ? { ...r, unit: e.target.value } : r)) })} />
-        {editable && <button className="icon-button danger" aria-label={tr('rental.removeRow')} title={tr('rental.removeRow')} onClick={() => setDraft(report, { readings: draft.readings.filter((_, i) => i !== index) })}><Trash2 size={14} /></button>}
+        <input aria-label={tr('rental.meterN', { row: index + 1 })} placeholder={tr('rental.meterPlaceholder')} maxLength={RENTAL_LIMITS.meter} disabled={!editable} value={reading.meter || ''} onChange={e => setDraft(report, { readings: draft.readings.map((r, i) => (i === index ? { ...r, meter: e.target.value } : r)) })} />
+        <DecimalInput decimals={3} aria-label={tr('rental.valueN', { row: index + 1 })} min="0" disabled={!editable} value={reading.value ?? ''} onChange={e => setDraft(report, { readings: draft.readings.map((r, i) => (i === index ? { ...r, value: e.target.value } : r)) })} />
+        <input aria-label={tr('rental.unitN', { row: index + 1 })} placeholder={tr('rental.unitPlaceholder')} maxLength={RENTAL_LIMITS.unit} disabled={!editable} value={reading.unit || ''} onChange={e => setDraft(report, { readings: draft.readings.map((r, i) => (i === index ? { ...r, unit: e.target.value } : r)) })} />
+        {editable && <button className="icon-button danger" aria-label={tr('rental.removeReadingN', { row: index + 1 })} title={tr('rental.removeRow')} onClick={() => setDraft(report, { readings: draft.readings.filter((_, i) => i !== index) })}><Trash2 size={14} /></button>}
       </div>)}
       {editable && draft.readings.length < RENTAL_LIMITS.readings && <button className="btn btn-soft" onClick={() => setDraft(report, { readings: [...draft.readings, { meter: '', value: '', unit: '' }] })}><Plus size={15} /> {tr('rental.addReading')}</button>}
       <Field label={tr('rental.reportNotes')}><textarea rows={3} maxLength={RENTAL_LIMITS.reportNotes} disabled={!editable} value={draft.notes || ''} onChange={e => setDraft(report, { notes: e.target.value })} /></Field>
@@ -221,7 +236,7 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
         {editable && <button className="icon-button danger" aria-label={tr('rental.deletePhoto')} title={tr('rental.deletePhoto')} onClick={() => removePhoto(photo)}><Trash2 size={13} /></button>}
       </figure>)}{!photos.some(p => p.report_id === report.id) && <span className="muted">—</span>}</div>
       {editable && <div className="extra-buttons rental-actions">
-        <label className="btn btn-soft"><Camera size={15} /> {busy === 'photo' ? tr('general.loading') : tr('rental.addPhoto')}<input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={busy === 'photo'} onChange={e => { addPhoto(report, e.target.files?.[0]); e.target.value = ''; }} /></label>
+        <label className="btn btn-soft"><Camera size={15} /> {busy === 'photo' ? tr('general.loading') : tr('rental.addPhoto')}<input type="file" accept="image/jpeg,image/png,image/webp,.heic,.heif,image/heic,image/heif" hidden disabled={busy === 'photo'} onChange={e => { addPhoto(report, e.target.files?.[0]); e.target.value = ''; }} /></label>
         {drafts[report.id] && <button className="btn btn-primary" disabled={busy === 'report'} onClick={() => saveReport(report)}>{tr('rental.saveReport')}</button>}
         {!report[mySide] && <button className="btn btn-soft" onClick={() => sign(report)}><PenLine size={15} /> {tr('rental.sign')}</button>}
       </div>}
@@ -255,8 +270,8 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
             <Field label={tr('rental.end')}><input type="date" value={form.end_on} onChange={e => setForm(f => ({ ...f, end_on: e.target.value }))} /></Field>
           </div>
           <div className="extra-row">
-            <Field label={tr('rental.rent')}><input type="number" inputMode="decimal" min="0" step="0.01" value={form.rent} onChange={e => setForm(f => ({ ...f, rent: e.target.value }))} /></Field>
-            <Field label={tr('rental.deposit')}><input type="number" inputMode="decimal" min="0" step="0.01" value={form.deposit} onChange={e => setForm(f => ({ ...f, deposit: e.target.value }))} /></Field>
+            <Field label={tr('rental.rent')}><DecimalInput min="0" value={form.rent} onChange={e => setForm(f => ({ ...f, rent: e.target.value }))} /></Field>
+            <Field label={tr('rental.deposit')}><DecimalInput min="0" value={form.deposit} onChange={e => setForm(f => ({ ...f, deposit: e.target.value }))} /></Field>
           </div>
           <p className="muted">{tr('rental.inviteHelp')}</p>
           <div className="extra-buttons"><button className="btn btn-primary" disabled={busy === 'lease'}>{tr('rental.create')}</button><button type="button" className="btn btn-soft" onClick={() => { setForm(blankLease()); setShowForm(false); }}>{tr('rental.cancel')}</button></div>

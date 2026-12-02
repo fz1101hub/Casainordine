@@ -26,7 +26,8 @@ test('Bozze offline: la copia per la pagina offline è identica e la cache del s
   const pub=source('public/offline-standalone.js').split('\n').slice(1).join('\n');
   assert.equal(pub,lib);
   assert.match(source('lib/offline-queue.js'),/owner:deviceAccountId\(\)/);
-  assert.match(source('public/sw.js'),/const CACHE='casa-shell-v\d+';/);
+  // Dal 1° dicembre 2026 il nome della cache è l'impronta dei file (public/sw-version.js, scritto dalla build).
+  assert.match(source('public/sw.js'),/const CACHE='casa-shell-'\+/);
   const hub=source('app/V20Hub.jsx');
   assert.match(hub,/const accountId=user\.id;\s*listDrafts\(accountId\)/,'il caricamento iniziale usa l’identità corrente');
   assert.match(hub,/listDrafts\(accountId\)/,'l’aggiornamento usa l’identità catturata');

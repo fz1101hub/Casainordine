@@ -7,6 +7,7 @@ import test, { before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { startFakeSupabase } from './helpers/fake-supabase.mjs';
 import { hashToken } from '../lib/server.mjs';
+import { addDaysISO, todayRome } from '../lib/dates.mjs';
 
 const A = '00000000-0000-4000-8000-00000000000a', B = '00000000-0000-4000-8000-00000000000b', V = '00000000-0000-4000-8000-00000000000f';
 const HOME = '10000000-0000-4000-8000-000000000001';
@@ -48,6 +49,8 @@ const USER_ROUTES = [
   ['mail/start', 'POST'], ['mail/connections', 'GET'], ['mail/connections', 'POST'], ['mail/connections', 'DELETE'],
   ['mail/senders', 'GET'], ['mail/senders', 'DELETE'], ['mail/sync', 'POST'],
   ['mail/documents', 'GET'], ['mail/documents', 'PATCH'], ['mail/payments', 'GET'], ['mail/payments', 'PATCH'], ['mail/payments', 'DELETE'],
+  // Meteo del giardino (audit, 1° dicembre 2026: prima nessuna prova chiamava queste route).
+  ['weather', 'GET'], ['weather/places', 'GET'],
 ];
 
 test('senza accesso o con un accesso falso: 401 e nessuna lettura dei dati', async () => {
@@ -64,7 +67,8 @@ test('senza accesso o con un accesso falso: 401 e nessuna lettura dei dati', asy
 
 test('lavori programmati: solo con il segreto del cron o la chiave di Supabase Cron', async () => {
   fake.state.rpc.v35_cron_token_valid = ({ token }) => token === 'a'.repeat(64);
-  for (const path of ['cron', 'cron/push', 'mail/cron']) {
+  // cron/health (promemoria della salute ogni 5 minuti) aggiunto dopo l'audit del 1° dicembre 2026.
+  for (const path of ['cron', 'cron/push', 'mail/cron', 'cron/health']) {
     for (const headers of [{}, { authorization: 'Bearer sbagliato' }, { authorization: 'Bearer segreto-del-cron-abbastanza-lung' }, { 'x-casa-cron-token': 'corto' }, { 'x-casa-cron-token': 'b'.repeat(64) }]) {
       fake.state.requests.length = 0;
       const res = await call(path, 'GET', { headers });
@@ -80,14 +84,17 @@ test('lavori programmati: solo con il segreto del cron o la chiave di Supabase C
   assert.equal(viaVercel.status, 200);
 });
 
+// Date vicine a oggi: il calendario mostra le bollette da 45 giorni fa in poi, e con date fisse la prova
+// avrebbe smesso di funzionare da sola il 26 gennaio 2027 (audit, 1° dicembre 2026).
+const soon = days => addDaysISO(todayRome(), days);
 test('calendario per link: formato, link sconosciuto, solo le bollette di chi l\'ha creato', async () => {
   const token = 'x'.repeat(43);
   fake.seed('calendar_feeds', [{ user_id: A, token_hash: hashToken(token) }]);
   fake.seed('home_members', [{ home_id: HOME, user_id: A, role: 'viewer' }]);
   fake.seed('bills', [
-    { id: 'b-a', user_id: A, home_id: null, title: 'Luce di Anna', supplier: 'Enel', amount: 50, due_date: '2026-12-10', paid_at: null },
-    { id: 'b-casa', user_id: B, home_id: HOME, title: 'Gas della casa', supplier: 'Eni', amount: 70, due_date: '2026-12-12', paid_at: null },
-    { id: 'b-b', user_id: B, home_id: null, title: 'Telefono di Bruno', supplier: 'Tim', amount: 20, due_date: '2026-12-11', paid_at: null },
+    { id: 'b-a', user_id: A, home_id: null, title: 'Luce di Anna', supplier: 'Enel', amount: 50, due_date: soon(9), paid_at: null },
+    { id: 'b-casa', user_id: B, home_id: HOME, title: 'Gas della casa', supplier: 'Eni', amount: 70, due_date: soon(11), paid_at: null },
+    { id: 'b-b', user_id: B, home_id: null, title: 'Telefono di Bruno', supplier: 'Tim', amount: 20, due_date: soon(10), paid_at: null },
   ]);
   for (const bad of ['corto', 'x'.repeat(42) + '!', '../../etc']) {
     fake.state.requests.length = 0;
@@ -247,4 +254,64 @@ test('risposte di errore: solo un codice, mai dettagli interni', async () => {
   const res = await call('integration-key', 'GET', { token: 'token-falso' });
   assert.deepEqual(Object.keys(res.json), ['error']);
   assert.match(res.headers.get('cache-control') || '', /no-store/);
+});
+
+// Ritorno dal consenso di Google o Microsoft (audit, 1° dicembre 2026: prima nessuna prova lo chiamava).
+// Ogni rifiuto: nessuna casella collegata e nessuna richiesta a Google o Microsoft.
+test('collegamento della casella: stato non valido, scaduto, riusato o di un altro browser', async () => {
+  const { hashState, encryptSecret } = await import('../lib/mail-core.mjs');
+  const outside = [], realFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input?.url || input);
+    if (!url.startsWith(fake.url)) { outside.push(url); return new Response('{}', { status: 500 }); }
+    return realFetch(input, init);
+  };
+  const connectionsBefore = fake.rows('mail_connections').length;
+  try {
+    const state = n => 's'.repeat(40) + n;
+    const seed = (n, expires = new Date(Date.now() + 600_000).toISOString()) => fake.seed('mail_oauth_states', [{
+      state_hash: hashState(state(n)), user_id: A, provider: 'gmail', verifier_enc: encryptSecret('v'.repeat(50)), expires_at: expires }]);
+    const back = async (query, cookie) => {
+      const res = await call('mail/callback', 'GET', { query, headers: cookie ? { cookie } : {} });
+      assert.equal(res.status, 303);
+      assert.match(res.headers.get('set-cookie') || '', /cio_mail_oauth=;.*Max-Age=0/, 'il cookie del collegamento si cancella sempre');
+      assert.match(res.headers.get('cache-control') || '', /no-store/, 'mai in cache');
+      // Solo codici di stato fissi nell'indirizzo (tradotti dall'app), mai testi o errori del provider.
+      assert.match(new URL(res.headers.get('location')).search, /^\?mail=[a-z_]+$/);
+      return new URL(res.headers.get('location')).searchParams.get('mail');
+    };
+    assert.equal(await back('?state=corto&code=x'), 'invalid_state');
+    assert.equal(await back(`?state=${state(1)}&code=x`), 'expired', 'stato sconosciuto');
+    seed(2, new Date(Date.now() - 1000).toISOString());
+    assert.equal(await back(`?state=${state(2)}&code=x`, `cio_mail_oauth=${state(2)}`), 'expired', 'stato scaduto');
+    assert.ok(!fake.rows('mail_oauth_states').some(r => r.state_hash === hashState(state(2))), 'lo stato scaduto si consuma');
+    seed(3);
+    assert.equal(await back(`?state=${state(3)}&code=x`, `cio_mail_oauth=${state(99)}`), 'other_browser', 'il browser ha avviato un altro collegamento');
+    assert.equal(await back(`?state=${state(3)}&code=x`, `cio_mail_oauth=${state(3)}`), 'expired', 'lo stesso stato una seconda volta non vale');
+    seed(4);
+    assert.equal(await back(`?state=${state(4)}&error=access_denied&error_description=${encodeURIComponent('<b>Testo del provider</b>')}`, `cio_mail_oauth=${state(4)}`), 'denied');
+    seed(5);
+    assert.equal(await back(`?state=${state(5)}`, `cio_mail_oauth=${state(5)}`), 'failed', 'senza codice');
+    assert.deepEqual(outside, [], 'nessuna richiesta a Google o Microsoft');
+    assert.equal(fake.rows('mail_connections').length, connectionsBefore, 'nessuna casella collegata');
+  } finally { globalThis.fetch = realFetch; }
+});
+
+// Calendario per link: con i dettagli della salute accesi, titolo e luogo delle visite solo per le persone
+// inserite da chi ha il calendario (scelta dell'utente del 1° dicembre 2026); per le altre il tipo.
+test('calendario per link: dettagli delle visite solo per le persone inserite da sé', async () => {
+  const token = 'z'.repeat(43);
+  fake.seed('calendar_feeds', [{ user_id: A, token_hash: hashToken(token) }]);
+  fake.seed('home_members', [{ home_id: HOME, user_id: A, role: 'editor' }]);
+  fake.seed('user_alert_preferences', [{ user_id: A, health_push_details: true }]);
+  fake.seed('health_people', [{ id: 'p-anna', user_id: A, home_id: null, name: 'Anna' }, { id: 'p-nonno', user_id: B, home_id: HOME, name: 'Nonno' }]);
+  fake.seed('health_appointments', [
+    { id: 'v-anna', person_id: 'p-anna', kind: 'visit', title: 'Dermatologo', on_date: soon(5), at_time: '10:00:00', place: 'Studio Bianchi', done_on: null },
+    { id: 'v-nonno', person_id: 'p-nonno', kind: 'visit', title: 'Oncologo', on_date: soon(6), at_time: '11:00:00', place: 'Ospedale', done_on: null },
+  ]);
+  const res = await call('calendar/[token]', 'GET', { params: { token } });
+  assert.equal(res.status, 200);
+  assert.match(res.text, /Dermatologo/, 'la visita della persona inserita da Anna: con il titolo');
+  assert.match(res.text, /SUMMARY:Nonno: /, 'quella del nonno c\'è');
+  assert.doesNotMatch(res.text, /Oncologo|Ospedale/, 'ma senza titolo né luogo: il nonno l\'ha inserito Bruno');
 });
