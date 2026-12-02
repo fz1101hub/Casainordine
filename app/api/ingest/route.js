@@ -1,6 +1,20 @@
 import { getAdmin, hashToken, json } from '../../../lib/server.mjs';
-import { normalizeDate, parseMoney } from '../../../lib/dates.mjs';
+import { addDaysISO, normalizeDate, parseMoney } from '../../../lib/dates.mjs';
+import { DUPLICATE, findDuplicate } from '../../../lib/bill-duplicates.mjs';
 export const runtime = 'nodejs';
+
+// La stessa bolletta già registrata in un altro modo (a mano, da documento o email, con un'altra
+// automazione): si salva lo stesso e si restituisce l'id di quella esistente; nell'app la coppia
+// compare tra i possibili doppioni (lib/bill-duplicates.mjs). Se il controllo non riesce: null.
+async function similarBill(admin, bill) {
+  try {
+    const {data,error} = await admin.from('bills').select('id,title,supplier,category,amount,due_date,period_start,period_end,is_estimate')
+      .eq('user_id',bill.user_id).is('home_id',null).eq('is_estimate',false).neq('id',bill.id)
+      .gte('due_date',addDaysISO(bill.due_date,-DUPLICATE.days)).lte('due_date',addDaysISO(bill.due_date,DUPLICATE.days)).limit(200);
+    if (error) return null;
+    return findDuplicate(bill, data || [])?.id || null;
+  } catch { return null; }
+}
 
 export async function POST(request) {
   try {
@@ -29,6 +43,6 @@ export async function POST(request) {
       if (existing) return json({ok:true,id:existing.id,duplicate:true});
     }
     if (error) throw error;
-    return json({ok:true,id:data.id,duplicate:false});
+    return json({ok:true,id:data.id,duplicate:false,possible_duplicate:await similarBill(admin,{...bill,id:data.id})});
   } catch { return json({error:'ingestFailed'},500); }
 }

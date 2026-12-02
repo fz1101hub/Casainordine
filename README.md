@@ -423,7 +423,7 @@ curl -X POST 'https://TUO-DOMINIO.it/api/ingest' \
   }'
 ```
 
-`external_id` evita doppioni quando la stessa automazione ripete l'invio. Se re-invia lo stesso ID, aggiorna la bolletta anziché crearne un'altra. Le credenziali dei fornitori non sono salvate in Casa in Ordine.
+`external_id` evita doppioni quando la stessa automazione ripete l'invio: con lo stesso ID la risposta restituisce la bolletta già creata (`"duplicate": true`) senza toccarla, così un pagamento già segnato resta. Se la bolletta sembra già registrata in un altro modo (stesso fornitore, importo entro l'1%, scadenze a 7 giorni), si salva lo stesso e la risposta contiene `"possible_duplicate"` con l'id di quella esistente (altrimenti `null`); nell'app la coppia compare tra i possibili doppioni, in Bollette e nella campanella. Le credenziali dei fornitori non sono salvate in Casa in Ordine.
 
 **Non implementato**: collegamento diretto ai portali dei fornitori, lettura delle caselle senza consenso/credenziali, identificazione dei pagamenti via banca. I provider email necessitano ancora configurazione e prove end-to-end con account reali. L’endpoint generico permette anche integrazioni tramite servizi terzi configurati da ciascun utente.
 

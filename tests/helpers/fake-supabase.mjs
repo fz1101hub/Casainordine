@@ -101,6 +101,9 @@ const EMBED = { homes: 'home_id', bills: 'bill_id' };
 // missingColumns: { tabella: [colonne] } che il database non ha ancora (migrazione non eseguita):
 // chiederle o scriverle dà l'errore di PostgREST, con select=* non tornano.
 // tokenTtl: durata dei token in secondi (le prove con l'orologio del browser spostato in avanti ne usano una più lunga).
+// Vincoli unici (oltre a id e on_conflict) come in supabase/schema.sql.
+const UNIQUE = { bills: [['user_id', 'source', 'external_id']] };
+
 export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = false, latency = 0, maxRows = Infinity, maxUrl = Infinity, tokenTtl = 3600, missingColumns = {} } = {}) {
   const state = { tables: {}, tokens: new Map(), users: new Map(), passwords: new Map(), rpc: {}, removed: [], files: {}, uploads: [], requests: [], deletedUsers: [], rejectKeys: new Set(), weather: {}, weatherCalls: [], nextId: {} };
   const table = name => (state.tables[name] ||= []);
@@ -356,6 +359,9 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
       for (const item of input) {
         const keys = (conflict || 'id').split(',');
         const existing = conflict || item.id ? rows.find(r => keys.every(k => item[k] !== undefined && same(r[k], item[k]))) : null;
+        // Vincoli unici del database oltre alla chiave (schema.sql): stessa bolletta esterna due volte.
+        const clash = !existing && (UNIQUE[name] || []).some(cols => cols.every(k => item[k] !== undefined && item[k] !== null) && rows.some(r => cols.every(k => same(r[k], item[k]))));
+        if (clash) return send(409, { code: '23505', message: 'duplicate key value violates unique constraint' });
         if (existing) {
           if (prefer.includes('resolution=merge-duplicates')) { Object.assign(existing, item); out.push(existing); continue; }
           if (prefer.includes('resolution=ignore-duplicates')) continue;

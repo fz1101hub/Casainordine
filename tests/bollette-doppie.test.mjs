@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { supplierKey, sameSupplier, sameBill, replacesEstimate, findDuplicate, matchingEstimate, splitNew,
-  duplicatePairs, pairKey, dismissedKey, readDismissed, saveDismissed } from '../lib/bill-duplicates.mjs';
+  duplicatePairs, pairKey, dismissedKey, readDismissed, saveDismissed, estimateWindow } from '../lib/bill-duplicates.mjs';
 
 const bill = (id, extra = {}) => ({ id, title: 'Bolletta luce', supplier: 'Enel Energia', category: 'Luce', amount: 84.5,
   due_date: '2026-12-10', paid_at: null, is_estimate: false, source: 'manual', created_at: `2026-11-0${String(id).slice(-1)}T10:00:00Z`, ...extra });
@@ -96,4 +96,21 @@ test('«Non sono doppioni» si ricorda per persona e spazio, e un dato rovinato 
   store.set(key, '{rotto');
   assert.deepEqual([...readDismissed(storage, key)], []);
   assert.equal(saveDismissed({ setItem() { throw new Error('pieno'); } }, key, new Set(['x'])), false);
+});
+
+test('finestra della stima secondo la frequenza dell’utenza: la bolletta del mese prima non è la stima', () => {
+  assert.equal(estimateWindow('monthly'), 10);
+  assert.equal(estimateWindow('bimonthly'), 20);
+  assert.equal(estimateWindow('quarterly'), 25);
+  assert.equal(estimateWindow('yearly'), 25);
+  assert.equal(estimateWindow(undefined), 10);
+  const november = bill('n', { due_date: '2026-11-20', utility_id: 'u1' });
+  const december = bill('e', { is_estimate: true, source: 'recurring', utility_id: 'u1', due_date: '2026-12-08' });
+  // 18 giorni: con un'utenza mensile no, bimestrale sì.
+  assert.ok(!replacesEstimate(november, december, { frequencies: new Map([['u1', 'monthly']]) }));
+  assert.ok(replacesEstimate(november, december, { frequencies: new Map([['u1', 'bimonthly']]) }));
+  assert.ok(!replacesEstimate(november, december), 'senza frequenza: 10 giorni');
+  assert.equal(matchingEstimate(november, [december], { frequencies: new Map([['u1', 'monthly']]) }), null);
+  assert.equal(duplicatePairs([november, december], { frequencies: new Map([['u1', 'monthly']]) }).length, 0);
+  assert.equal(duplicatePairs([november, december], { frequencies: new Map([['u1', 'quarterly']]) }).length, 1);
 });
