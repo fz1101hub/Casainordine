@@ -40,7 +40,7 @@ begin
  insert into public.home_audit_log(user_id,home_id,actor_id,source_table,record_id,action,summary)
  values(uid,house,(select auth.uid()),tg_table_name,record_uuid,tg_op,description);
  -- v7.5: anche le bollette vanno nel cestino (per «Annulla» e per lo Storico); v7.6: anche contratti
- -- e letture del contatore. I veicoli ci vanno con le loro scadenze da v76_vehicle_to_bin.
+ -- e letture del contatore. I veicoli ci vanno con le loro scadenze da cancel_vehicle_recurring.
  if tg_op='DELETE' and tg_table_name in ('house_tasks','home_shopping','bills','home_contracts','meter_readings') then
   insert into public.home_recycle_bin(user_id,home_id,source_table,record_id,snapshot,deleted_by)
   values(uid,house,tg_table_name,record_uuid,r,(select auth.uid()))
