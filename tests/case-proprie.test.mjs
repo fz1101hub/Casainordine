@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 test('elenco delle case: solo le righe dell\'utente', () => {
-  const page = readFileSync(new URL('../app/page.jsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../app/MainApp.jsx', import.meta.url), 'utf8');
   const query = page.match(/from\('home_members'\)\.select\('home_id,role,homes\(id,name,owner_id\)'\)[^;]*;/)?.[0] || '';
   assert.match(query, /\.eq\('user_id',uid\)/);
   assert.match(page, /const uid=session\?\.user\?\.id;if\(!uid\)return;/);

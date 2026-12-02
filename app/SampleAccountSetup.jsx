@@ -1,10 +1,10 @@
 'use client';
 import {useState} from 'react';
-import {Database,ShieldCheck,Plus,CheckCircle2} from 'lucide-react';
+import {Database,ShieldCheck,Plus} from 'lucide-react';
 import {createDemoFixtures} from '../lib/test-fixtures.mjs';
 import {useLanguage} from './LanguageProvider';
 import {appError} from '../lib/friendly-error.mjs';
-import { askConfirm, askText } from './ConfirmDialog';
+import { askConfirm } from './ConfirmDialog';
 
 // Explicitly opt-in: creates fake records only for the signed-in user's brand-new account.
 // Uses normal Supabase Auth + RLS. Never uses service-role credentials or writes to auth.users.

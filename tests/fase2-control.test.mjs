@@ -66,5 +66,5 @@ test('Pannello facoltativo: spento finché non lo si attiva', () => {
   const ui = read('app/Control.jsx');
   assert.match(ui, /function readEnabled\(userId\) \{ try \{ return localStorage\.getItem\(storageKey\(userId\)\) === '1'; \} catch \{ return false; \} \}/);
   assert.match(ui, /\{!enabled \? <section className="panel extra-panel control-intro">/);
-  assert.match(read('app/page.jsx'), /\{id:'control',icon:Gauge\}/);
+  assert.match(read('app/MainApp.jsx'), /\{id:'control',icon:Gauge\}/);
 });

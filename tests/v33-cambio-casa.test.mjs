@@ -13,24 +13,13 @@ test('Cambio casa: ogni caricamento scarta le risposte superate',()=>{
       : s.indexOf('if(seq!==loadSeq.current)return;');
     assert.ok(guard>0&&guard<s.indexOf(setter),path+': controllo prima di usare la risposta');
   }
-  const page=source('app/page.jsx');
-  assert.match(page,/if \(seq!==dataSeq\.current\) return;/);
-  assert.match(page,/if\(seq!==homesSeq\.current\)return;/);
-});
-test('Cambio casa: la sottoscrizione all’autenticazione non si rifà a ogni cambio e i dati non si caricano due volte',()=>{
-  const page=source('app/page.jsx');
-  assert.match(page,/return \(\)=>subscription\.unsubscribe\(\);\n  \},\[demo,client\]\);/);
-  assert.match(page,/if\(event!=='TOKEN_REFRESHED'\)setTimeout/);
-  assert.ok(page.indexOf('const reloadRef=useRef(reload)')<page.indexOf('client.auth.onAuthStateChange'));
-});
-test('Cambio casa: con un errore restano i dati della stessa casa, mai quelli di un’altra',()=>{
-  const page=source('app/page.jsx');
-  assert.match(page,/if \(dataHome\.current===\(activeHomeId\|\|null\)\) return;/);
-  assert.match(page,/dataHome\.current=err\?undefined:\(activeHomeId\|\|null\);/);
+  // La pagina principale (app/MainApp.jsx: risposte superate, una richiesta per cambio, errore di rete
+  // nello stesso spazio o in un altro) si prova nel browser: scripts/prove-cambio-casa.mjs.
 });
 test('Spese condivise: solo le quote delle spese della casa aperta',()=>{
   const s=source('app/HouseholdHub.jsx');
-  assert.match(s,/from\('home_expense_shares'\)\.select\('expense_id,user_id,amount'\)\.in\('expense_id',expenseIds\)/);
+  // Solo le spese di questa casa, a gruppi di 100 id (selectIn: indirizzo sotto il limite di Supabase).
+  assert.match(s,/selectIn\(\(part,count\)=>client\.from\('home_expense_shares'\)\.select\('expense_id,user_id,amount'[^)]*\)\.in\('expense_id',part\)[^;]*,expenseIds\)/);
   assert.doesNotMatch(s,/from\('home_expense_shares'\)\.select\('expense_id,user_id,amount'\)\.limit\(1000\)/);
 });
 

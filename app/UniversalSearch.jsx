@@ -20,7 +20,9 @@ export default function UniversalSearch(props){
   document.addEventListener('keydown',onKey);
   return()=>document.removeEventListener('keydown',onKey);
  },[open]);
- const close=()=>{setOpen(false);trigger.current?.focus();};
+ // Il fuoco torna al pulsante dopo la chiusura: finché la ricerca è aperta il resto della pagina è inerte
+ // (app/inert-outside.js) e il pulsante non si può selezionare.
+ const close=()=>{setOpen(false);setTimeout(()=>trigger.current?.focus(),0);};
  return <>
   <button ref={trigger} type="button" className="icon-button search-button" onClick={()=>setOpen(true)} aria-label={t('search.open')} title={t('search.open')+' (Ctrl K)'}><Search size={20}/></button>
   {open&&<SearchDialog {...props} onClose={close}/>}

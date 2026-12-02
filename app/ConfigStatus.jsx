@@ -4,13 +4,13 @@
 // Vercel. Mai i valori. Si controlla a richiesta (GET /api/status).
 import { useState } from 'react';
 import { CheckCircle2, CircleAlert, CircleDashed, ServerCog } from 'lucide-react';
-import { useLanguage } from './LanguageProvider';
+import { useLanguage, withSection } from './LanguageProvider';
 import { apiErrorText, friendlyError, shownError } from '../lib/friendly-error.mjs';
 
 const ICON = { ok: CheckCircle2, missing: CircleDashed, partial: CircleAlert, invalid: CircleAlert };
 const TONE = { ok: 'green', missing: '', partial: 'amber', invalid: 'red' };
 
-export default function ConfigStatus({ client, onNotify }) {
+function ConfigStatus({ client, onNotify }) {
   const { t } = useLanguage();
   const [state, setState] = useState({ busy: false, items: null, checkedAt: null });
   async function check() {
@@ -23,7 +23,7 @@ export default function ConfigStatus({ client, onNotify }) {
       setState({ busy: false, items: body.items || [], checkedAt: body.checked_at });
     } catch (error) {
       setState(s => ({ ...s, busy: false }));
-      onNotify(t('config.failed') + ' ' + friendlyError(error, t));
+      onNotify(t('config.failed') + ' ' + friendlyError(error, t),{error:true});
     }
   }
   const required = state.items?.filter(i => i.level === 'required') || [];
@@ -52,3 +52,6 @@ export default function ConfigStatus({ client, onNotify }) {
     </div>
   </section>;
 }
+
+// Testi della sezione scaricati quando si apre (lib/i18n-core.mjs, SECTIONS).
+export default withSection('config', ConfigStatus);

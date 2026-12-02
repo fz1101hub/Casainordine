@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {TRANSLATIONS} from '../lib/i18n.mjs';
 
-const source=readFileSync(new URL('../app/page.jsx',import.meta.url),'utf8');
+const source=readFileSync(new URL('../app/MainApp.jsx',import.meta.url),'utf8');
 const keys=['eyebrow','heading','help','new','supplierHeading','supplierHelp','supplier','service','sender','add','noSuppliers','supplierPrivacy','active','paused','estimated','frequency','next','pause','resume','empty','addUtility','disclaimer'];
 
 test('utilities screen catalogue has all six complete locale variants',()=>{

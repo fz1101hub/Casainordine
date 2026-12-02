@@ -37,6 +37,28 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 22. `migrate_v53_push_rinviate.sql`: le notifiche push che cadono nell'orario silenzioso si mettono da parte (tabella `push_deferred`, solo per il server) e partono dopo la sua fine, nello stesso giorno. Il giro orario si attiva con `migrate_v53_cron_push.sql` (vedi «Controlli programmati con Supabase Cron»).
 23. `migrate_v54_inviti_account.sql`: con l'account si cancellano anche gli inviti al suo indirizzo email (prima restavano negli inviti delle case di altri). Il lavoro giornaliero cancella gli inviti già usati o scaduti.
 24. `migrate_v55_autoletture_giorno.sql`: le autoletture ricorrenti ricordano il giorno scelto (`meter_reminders.due_day`): un promemoria per il 31 torna al 31 dopo febbraio, invece di restare al 28 per sempre.
+25. `migrate_v56_account_cleanup.sql`: cancellazione dell'account recuperabile. I file da togliere vanno in una coda (`account_cleanup_jobs`, solo per il server) e il lavoro giornaliero li cancella solo dopo aver verificato che l'utente non esiste più.
+26. `migrate_v57_giardino.sql`: giardino e orto. Piante (anche partendo da una proposta per tipo di pianta), piano di concimazioni, trattamenti, potature e rinvasi con mesi e ripetizione, registro di quello che si è fatto e promemoria (avvisi «garden», con la notifica push che si spegne in «Avvisi»). Finché non è eseguita, la sezione dice che va attivata e il lavoro giornaliero la salta.
+27. `migrate_v58_giardino_orto.sql`: giardino e orto, seconda parte. Per le piante: semina o trapianto, giorni alla raccolta, aiuola, famiglia botanica (per la rotazione) e fine della coltura. Per gli interventi: il prodotto delle Scorte da scalare a ogni «Fatto», con la quantità, e i giorni di attesa prima di raccogliere, anche nel registro. Il clima della zona è quello del Programma stagionale. Finché non è eseguita, la sezione nasconde questi campi e il giardino della v57 funziona come prima.
+28. `migrate_v59_animali_foto_meteo_730.sql`: animali di casa (schede, cure, diario e cibo dalle Scorte), foto e diario delle piante, meteo per il giardino e spese detraibili per il 730.
+29. `migrate_v60_salute.sql`: salute di famiglia: persone, terapie con gli orari delle dosi, visite e promemoria. I promemoria all'ora della terapia partono con `migrate_v60_cron_salute.sql` (vedi «Controlli programmati con Supabase Cron»).
+30. `migrate_v61_vaccini_bambini.sql`: calendario delle vaccinazioni dei bambini.
+31. `migrate_v62_scheda_spese_bilanci.sql`: scheda d'emergenza, spese sanitarie per il 730 e bilanci di salute del pediatra.
+32. `migrate_v63_documenti_home.sql`: documenti di famiglia in scadenza (carta d'identità, passaporto, patente…) e nuovi riquadri della Home.
+33. `migrate_v64_rate_scadenze.sql`: rate e scadenze (tasse universitarie, rette, sport, collaboratori domestici, contributi).
+34. `migrate_v65_scadenze_prevenzione.sql`: certificati, iscrizioni scolastiche, screening di prevenzione e riquadro delle rate nella Home.
+35. `migrate_v66_uscite_home.sql`: riquadro «Uscite del mese» nella Home.
+36. `migrate_v67_scadenze_fiscali.sql`: scadenze fiscali di famiglia (730, Redditi, IMU, ISEE) con avvisi.
+37. `migrate_v68_tributi_comune.sql`: tributi del Comune (TARI e altri) nelle Rate e scadenze.
+38. `migrate_v69_audit_sicurezza.sql`: correzioni dell'audit del 1° dicembre 2026: foto dei verbali d'affitto e firme, spazio per utente anche per le foto dei verbali, spese detraibili collegate solo dallo stesso spazio, schede SOS fuori dal registro, casa delle notifiche rinviate, elenco dei file dei documenti rimasti senza riga per la pulizia notturna.
+39. `migrate_v70_indice_push_rinviate.sql`: indice per la casa delle notifiche rinviate (la chiave esterna aggiunta dalla v69).
+40. `migrate_v71_bollette_care.sql`: avviso «bolletta più cara del solito» (tipo `bill_high` negli avvisi, indice sulle bollette nuove).
+41. `migrate_v72_resoconto_email.sql`: resoconto dell'anno per email a gennaio (interruttore in Impostazioni, registro degli invii, avviso `year_report`).
+42. `migrate_v73_prezzo_unitario.sql`: prezzo dell'energia dell'offerta nei contratti (`unit_price` e `unit_price_unit`, per «Quanto paghi al kWh e al Smc»).
+43. `migrate_v74_prezzo_bloccato.sql`: data di fine del prezzo bloccato nei contratti (`price_locked_until`) e avviso `price_lock` 60 giorni prima.
+44. `migrate_v75_annulla.sql`: anche le bollette nel cestino e ripristino con tutte le colonne (bollette e attività), per «Annulla» dopo un'eliminazione.
+45. `migrate_v76_annulla_altre.sql`: nel cestino anche contratti, letture del contatore e veicoli (con scadenze, utenze che le ripetono e bollette collegate), per «Annulla» anche su queste voci.
+46. `migrate_v77_annulla_spese.sql`: nel cestino anche le spese di casa (con le quote) e gli oggetti delle manutenzioni (con interventi, piano del fondo sostituzioni e collegamento dall'inventario).
 
 Ogni script è in una sola transazione e si può rieseguire. Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 
@@ -51,6 +73,7 @@ I promemoria (`/api/cron`) e la lettura delle caselle email (`/api/mail/cron`) p
    - caselle email ogni 3 ore (ogni casella si legge comunque al massimo una volta ogni 20 ore);
    - pulizia della cronologia.
    Dopo la v53 esegui anche `supabase/migrate_v53_cron_push.sql`: ogni ora, al minuto 37, `/api/cron/push` manda le notifiche rinviate dall'orario silenzioso (Vercel non serve: il piano Hobby permette solo lavori giornalieri).
+   Dopo la v60 esegui anche `supabase/migrate_v60_cron_salute.sql`: ogni 5 minuti `/api/cron/health` manda i promemoria delle terapie all'orario e delle visite. Senza questo job i promemoria della salute non partono (Vercel con il piano Hobby non può chiamarlo così spesso).
 3. Controlla le esecuzioni con `select * from cron.job_run_details order by start_time desc limit 20;`.
 
 I cron di `vercel.json` restano come riserva: una seconda chiamata nello stesso giorno non manda nulla due volte. Se l'indirizzo dell'app non è `https://casainordine.vercel.app`, aggiorna il segreto `casa_app_url` (istruzioni in testa al file SQL).
@@ -404,7 +427,7 @@ curl -X POST 'https://TUO-DOMINIO.it/api/ingest' \
   }'
 ```
 
-`external_id` evita doppioni quando la stessa automazione ripete l'invio. Se re-invia lo stesso ID, aggiorna la bolletta anziché crearne un'altra. Le credenziali dei fornitori non sono salvate in Casa in Ordine.
+`external_id` evita doppioni quando la stessa automazione ripete l'invio: con lo stesso ID la risposta restituisce la bolletta già creata (`"duplicate": true`) senza toccarla, così un pagamento già segnato resta. Se la bolletta sembra già registrata in un altro modo (stesso fornitore, importo entro l'1%, scadenze a 7 giorni), si salva lo stesso e la risposta contiene `"possible_duplicate"` con l'id di quella esistente (altrimenti `null`); nell'app la coppia compare tra i possibili doppioni, in Bollette e nella campanella. Le credenziali dei fornitori non sono salvate in Casa in Ordine.
 
 **Non implementato**: collegamento diretto ai portali dei fornitori, lettura delle caselle senza consenso/credenziali, identificazione dei pagamenti via banca. I provider email necessitano ancora configurazione e prove end-to-end con account reali. L’endpoint generico permette anche integrazioni tramite servizi terzi configurati da ciascun utente.
 

@@ -1,12 +1,14 @@
 'use client';
 // Professionisti di fiducia (Fase 2, 3.3): contatti e nota condivisa con la casa, una nota privata
 // per ciascuno e gli interventi collegati dal registro delle manutenzioni, con il totale speso.
+import { selectIn } from '../lib/select-all.mjs';
 import { useCallback, useEffect, useState } from 'react';
 import { HardHat, Phone, Mail, Pencil, Trash2, Info, Lock } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { TRADES, PROFESSIONAL_LIMITS, normalizeProfessional, telHref, mailHref, professionalStats } from '../lib/professionals.mjs';
+import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', '42703']);
 const OTHER = 'other';
@@ -17,6 +19,8 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 
 function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, money, date } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
   const [list, setList] = useState([]), [notes, setNotes] = useState({}), [events, setEvents] = useState([]), [assets, setAssets] = useState([]);
   const [drafts, setDrafts] = useState({}), [open, setOpen] = useState(null);
@@ -26,26 +30,29 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
   const tradeLabel = trade => (TRADES.includes(trade) ? tr('professional.trade.' + trade) : trade);
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo || !client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     const scope = query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user.id).is('home_id', null));
     const people = await scope(client.from('home_professionals').select('*')).order('name').limit(300);
+    if (!fresh()) return;
     if (people.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(people.error.code)) setMissing(true); else onNotify(friendlyError(people.error, tr));
+      if (MISSING_TABLE.has(people.error.code)) setMissing(true); else notifyNow(friendlyError(people.error, trNow),{error:true});
       return;
     }
     const ids = (people.data || []).map(p => p.id);
     const [own, done, items] = await Promise.all([
-      ids.length ? client.from('home_professional_notes').select('professional_id,note').in('professional_id', ids) : { data: [] },
+      ids.length ? selectIn((part, count) => client.from('home_professional_notes').select('professional_id,note', count ? { count: 'exact' } : undefined).in('professional_id', part).order('professional_id'), ids) : { data: [] },
       ids.length ? scope(client.from('maintenance_events').select('id,asset_id,done_on,cost,description,professional_id')).not('professional_id', 'is', null).order('done_on', { ascending: false }).limit(600) : { data: [] },
       ids.length ? scope(client.from('maintenance_assets').select('id,name')).limit(600) : { data: [] },
     ]);
+    if (!fresh()) return;
     setLoading(false); setMissing(false);
     setList(people.data || []);
     setNotes(Object.fromEntries((own.data || []).map(n => [n.professional_id, n.note])));
     setEvents(done.data || []); setAssets(items.data || []);
-  }, [client, demo, homeId, user?.id]);
+  }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setList([]); setNotes({}); setEvents([]); setOpen(null); setForm(blank()); load(); }, [load]);
 
   async function save(event) {
@@ -61,7 +68,7 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
         ? await client.from('home_professionals').update(value).eq('id', form.id)
         : await client.from('home_professionals').insert({ ...value, home_id: homeId || null });
       setWorking(false);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       await load();
     }
     onNotify(tr(form.id ? 'professional.updated' : 'professional.saved'));
@@ -78,7 +85,7 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
     if (!(await askConfirm(tr('professional.deleteConfirm'), { danger: true }))) return;
     if (!demo) {
       const { error } = await client.from('home_professionals').delete().eq('id', person.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setList(items => items.filter(p => p.id !== person.id));
     if (form.id === person.id) setForm(blank());
@@ -92,7 +99,7 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
       const { error } = text
         ? await client.from('home_professional_notes').upsert({ professional_id: person.id, note: text }, { onConflict: 'professional_id,user_id' })
         : await client.from('home_professional_notes').delete().eq('professional_id', person.id).eq('user_id', user.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setNotes(all => ({ ...all, [person.id]: text }));
     setDrafts(all => { const next = { ...all }; delete next[person.id]; return next; });
@@ -147,8 +154,8 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
                 <small>{!stats.count ? tr('professional.noEvents') : tr(stats.count === 1 ? 'professional.statsOne' : 'professional.stats', { count: stats.count, total: money(stats.total), date: day(stats.last) })}</small>
               </div>
               {writable && <div className="extra-buttons">
-                <button className="icon-button" title={tr('professional.edit')} aria-label={tr('professional.edit')} onClick={() => edit(person)}><Pencil size={16} /></button>
-                <button className="icon-button danger" title={tr('professional.delete')} aria-label={tr('professional.delete')} onClick={() => remove(person)}><Trash2 size={16} /></button>
+                <button className="icon-button" title={tr('professional.edit')} aria-label={tr('professional.editNamed', { name: person.name })} onClick={() => edit(person)}><Pencil size={16} /></button>
+                <button className="icon-button danger" title={tr('professional.delete')} aria-label={tr('professional.deleteNamed', { name: person.name })} onClick={() => remove(person)}><Trash2 size={16} /></button>
               </div>}
             </div>
             <details open={open === person.id} onToggle={e => { if (e.currentTarget.open) setOpen(person.id); else if (open === person.id) setOpen(null); }}>
@@ -157,9 +164,9 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
                 {day(item.done_on)} · {assets.find(a => a.id === item.asset_id)?.name || tr('extra.maint.deletedItem')} · {item.description} · <strong>{money(Number(item.cost) || 0)}</strong>
               </li>)}</ul>}
               <label className="extra-field professional-private"><span><Lock size={13} /> {tr('professional.privateNote')}</span>
-                <textarea rows={2} maxLength={PROFESSIONAL_LIMITS.privateNote} value={note} placeholder={tr('professional.privatePlaceholder')} onChange={e => setDrafts(all => ({ ...all, [person.id]: e.target.value }))} />
+                <textarea rows={2} aria-label={tr('professional.privateNoteNamed', { name: person.name })} maxLength={PROFESSIONAL_LIMITS.privateNote} value={note} placeholder={tr('professional.privatePlaceholder')} onChange={e => setDrafts(all => ({ ...all, [person.id]: e.target.value }))} />
               </label>
-              <button className="btn btn-soft" disabled={drafts[person.id] === undefined} onClick={() => saveNote(person)}>{tr('professional.saveNote')}</button>
+              <button className="btn btn-soft" aria-label={tr('professional.saveNoteNamed', { name: person.name })} disabled={drafts[person.id] === undefined} onClick={() => saveNote(person)}>{tr('professional.saveNote')}</button>
             </details>
           </article>;
         })}</div>}

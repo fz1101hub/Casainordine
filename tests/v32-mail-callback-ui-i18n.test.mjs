@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {translate,TRANSLATIONS} from '../lib/i18n.mjs';
 
 const callback=readFileSync(new URL('../app/api/mail/callback/route.js',import.meta.url),'utf8');
-const page=readFileSync(new URL('../app/page.jsx',import.meta.url),'utf8');
+const page=readFileSync(new URL('../app/MainApp.jsx',import.meta.url),'utf8');
 const statuses=['connected','denied','expired','other_browser','no_refresh','failed','invalid_state'];
 
 test('OAuth callback statuses have localized UI coverage in all six languages',()=>{

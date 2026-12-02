@@ -5,7 +5,8 @@ import { IMAP_PROVIDERS, providerLabel } from '../lib/mail-providers.mjs';
 import {useLanguage} from './LanguageProvider';
 import {apiErrorText,apiText,friendlyError,shownError} from '../lib/friendly-error.mjs';
 import {formatMailDate} from '../lib/mail-date.mjs';
-import { askConfirm, askText } from './ConfirmDialog';
+import { askConfirm } from './ConfirmDialog';
+import { useStableCallback } from './use-stable';
 
 // Le API rispondono con un codice; il testo arriva dal dizionario nella lingua dell'app.
 async function mailRequest(client,path,method='GET',payload,tr){
@@ -37,14 +38,17 @@ export default function MailImporter({client,onReview,notify,refresh=0,onPayment
       const [c,d,p,s]=await Promise.all([request('connections'),request('documents'),request('payments'),request('senders')]);
       if(generation !== loadGeneration.current)return;
       setConnections(c.connections||[]);setDocuments(d.documents||[]);setPayments(p.payments||[]);setTrustedSenders(p.trusted_senders||[]);setBillSenders(s.senders||[]);
-    }catch(e){if(generation === loadGeneration.current)notify(friendlyError(e,tr));}
+    }catch(e){if(generation === loadGeneration.current)notify(friendlyError(e,tr),{error:true});}
     finally{if(generation === loadGeneration.current)setLoading(false);}
   }
+  // Si rilegge solo quando cambiano il collegamento o la richiesta di aggiornare (app/use-stable.js).
+  const loadNow=useStableCallback(load);
   useEffect(()=>{
-    load();
-    return ()=>{loadGeneration.current++;};
-  },[client,refresh]);
-  async function act(name,fn){setBusy(name);try{await fn();}catch(e){notify(friendlyError(e,tr));}finally{setBusy('');}}
+    const generations=loadGeneration;
+    loadNow();
+    return ()=>{generations.current++;};
+  },[client,refresh,loadNow]);
+  async function act(name,fn){setBusy(name);try{await fn();}catch(e){notify(friendlyError(e,tr),{error:true});}finally{setBusy('');}}
   const connect=provider=>act(`connect-${provider}`,async()=>{
     const {url}=await request('start','POST',{provider});
     window.location.assign(url);
@@ -122,6 +126,8 @@ export default function MailImporter({client,onReview,notify,refresh=0,onPayment
           <label className="payment-match-label">{tr('mail.match')}
             <select value={choices[p.id]??p.bill_id??''} onChange={e=>setChoices(v=>({...v,[p.id]:e.target.value}))}>
               <option value="">{tr('mail.selectBill')}</option>{bills.filter(b=>!b.paid_at).map(b=><option key={b.id} value={b.id}>{b.supplier} · {b.title} · {money(Number(b.amount))} · {date(b.due_date)}</option>)}
+              {/* Bolletta proposta di un'altra casa o dello spazio personale (non nell'elenco aperto). */}
+              {p.bill&&!p.bill.paid_at&&!bills.some(b=>b.id===p.bill.id)&&<option value={p.bill.id}>{[p.bill.supplier,p.bill.title,money(Number(p.bill.amount)),date(p.bill.due_date),p.bill.home_name].filter(Boolean).join(' · ')}</option>}
             </select>
           </label>
           <label className="payment-trust-label"><input type="checkbox" checked={!!trusted[p.id]} onChange={e=>setTrusted(v=>({...v,[p.id]:e.target.checked}))}/> {tr('mail.trust')}</label>

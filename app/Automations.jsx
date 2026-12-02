@@ -10,6 +10,8 @@ import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
 import { BILL_CATEGORIES } from '../lib/bill-categories.mjs';
 import { AUTOMATION_KINDS, AUTOMATION_LIMITS, normalizeAutomation, simulateAutomation, nextOccurrence } from '../lib/automations.mjs';
+import DecimalInput from './DecimalInput';
+import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205']);
 const SHOWN = 8;
@@ -19,6 +21,8 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 
 function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], onNotify = () => {} }) {
   const { t: tr, money, date } = useLanguage();
+  // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
   const [rules, setRules] = useState([]), [contracts, setContracts] = useState([]);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
@@ -28,6 +32,7 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
   const writable = demo || canWrite;
 
   const load = useCallback(async () => {
+    const fresh = beginLoad();
     if (demo || !client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     const scope = query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user.id).is('home_id', null));
@@ -35,14 +40,15 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
       scope(client.from('home_automations').select('*')).order('created_at', { ascending: true }).limit(AUTOMATION_LIMITS.perSpace + 5),
       scope(client.from('home_contracts').select('id,supplier,service,renewal_on')).limit(500),
     ]);
+    if (!fresh()) return;
     setLoading(false);
     if (ruleResult.error) {
       if (MISSING_TABLE.has(ruleResult.error.code)) setMissing(true);
-      else onNotify(friendlyError(ruleResult.error, tr));
+      else notifyNow(friendlyError(ruleResult.error, trNow),{error:true});
       return;
     }
     setMissing(false); setRules(ruleResult.data || []); setContracts(contractResult.data || []);
-  }, [client, demo, homeId, user?.id]);
+  }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setRules([]); setPreview(null); load(); }, [load]);
 
   const data = useMemo(() => ({ bills, contracts }), [bills, contracts]);
@@ -98,14 +104,14 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
   async function save(event) {
     event.preventDefault();
     const value = checked(); if (!value) return;
-    if (rules.length >= AUTOMATION_LIMITS.perSpace) { onNotify(tr('automation.error.limit')); return; }
+    if (rules.length >= AUTOMATION_LIMITS.perSpace) { onNotify(tr('automation.error.limit'),{error:true}); return; }
     if (demo) {
       setRules(list => [...list, { ...value, id: crypto.randomUUID(), created_at: new Date().toISOString() }]);
     } else {
       setWorking(true);
       const { error } = await client.from('home_automations').insert({ ...value, home_id: homeId || null });
       setWorking(false);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       await load();
     }
     onNotify(tr('automation.saved'));
@@ -116,7 +122,7 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
     const paused = !rule.paused;
     if (!demo) {
       const { error } = await client.from('home_automations').update({ paused }).eq('id', rule.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setRules(list => list.map(r => (r.id === rule.id ? { ...r, paused } : r)));
     onNotify(tr(paused ? 'automation.pausedDone' : 'automation.resumedDone'));
@@ -126,7 +132,7 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
     if (!(await askConfirm(tr('automation.deleteConfirm'), { danger: true }))) return;
     if (!demo) {
       const { error } = await client.from('home_automations').delete().eq('id', rule.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setRules(list => list.filter(r => r.id !== rule.id));
     if (preview?.key === rule.id) setPreview(null);
@@ -151,7 +157,7 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
           <Field label={tr('automation.name')}><input required maxLength={80} value={form.name} placeholder={tr('automation.placeholder.' + kind)} onChange={e => set({ name: e.target.value })} /></Field>
           {kind === 'bill_amount' && <>
             <div className="extra-row">
-              <Field label={tr('automation.threshold')}><input required type="number" inputMode="decimal" min="0.01" max={AUTOMATION_LIMITS.maxAmount} step="0.01" value={form.amount_threshold} onChange={e => set({ amount_threshold: e.target.value })} /></Field>
+              <Field label={tr('automation.threshold')}><DecimalInput required min="0.01" max={AUTOMATION_LIMITS.maxAmount} value={form.amount_threshold} onChange={e => set({ amount_threshold: e.target.value })} /></Field>
               <Field label={tr('automation.category')}><select value={form.category} onChange={e => set({ category: e.target.value })}>
                 <option value="">{tr('automation.anyCategory')}</option>
                 {BILL_CATEGORIES.map(c => <option key={c} value={c}>{tr('billCategory.' + c)}</option>)}
@@ -187,9 +193,9 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
             <div><b>{rule.name} <span className={`extra-pill${rule.paused ? ' paused' : ''}`}>{tr(rule.paused ? 'automation.paused' : 'automation.active')}</span></b>
               <small>{tr('automation.kind.' + rule.kind)} · {summary(rule)}</small></div>
             <div className="extra-buttons">
-              <button className="btn btn-soft" onClick={() => setPreview(preview?.key === rule.id ? null : { key: rule.id, rule })} aria-expanded={preview?.key === rule.id}><FlaskConical size={15} /> {tr('automation.try')}</button>
-              {writable && <button className="btn btn-soft" onClick={() => togglePause(rule)}>{rule.paused ? <Play size={15} /> : <Pause size={15} />} {tr(rule.paused ? 'automation.resume' : 'automation.pause')}</button>}
-              {writable && <button className="icon-button danger" title={tr('automation.delete')} aria-label={tr('automation.delete')} onClick={() => remove(rule)}><Trash2 size={16} /></button>}
+              <button className="btn btn-soft" onClick={() => setPreview(preview?.key === rule.id ? null : { key: rule.id, rule })} aria-expanded={preview?.key === rule.id} aria-label={tr('automation.tryNamed', { name: rule.name })}><FlaskConical size={15} /> {tr('automation.try')}</button>
+              {writable && <button className="btn btn-soft" onClick={() => togglePause(rule)} aria-label={tr(rule.paused ? 'automation.resumeNamed' : 'automation.pauseNamed', { name: rule.name })}>{rule.paused ? <Play size={15} /> : <Pause size={15} />} {tr(rule.paused ? 'automation.resume' : 'automation.pause')}</button>}
+              {writable && <button className="icon-button danger" title={tr('automation.delete')} aria-label={tr('automation.deleteNamed', { name: rule.name })} onClick={() => remove(rule)}><Trash2 size={16} /></button>}
             </div>
           </div>
           {preview?.key === rule.id && simulation(rule)}

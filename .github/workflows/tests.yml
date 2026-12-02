@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Ogni lunedì anche senza modifiche: una prova che dipende dalla data di oggi si vede subito
+  # (audit, 1° dicembre 2026: una prova sarebbe fallita da sola il 26 gennaio 2027).
+  schedule:
+    - cron: '23 4 * * 1'
 
 permissions:
   contents: read
@@ -22,6 +26,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Controlla vulnerabilità note delle dipendenze dell'app
         run: npm audit --omit=dev --audit-level=high
+      - name: Controllo automatico del codice (ESLint)
+        run: npm run lint
       - name: Esegui i test di logica
         run: npm test
       - name: Verifica build Next.js
@@ -38,16 +44,24 @@ jobs:
         run: |
           npm start -- -p 3000 > next.log 2>&1 &
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 1; done
+          # Se l'app non è partita lo si dice qui, con il suo registro (prima il passo riusciva sempre).
+          curl -sf -o /dev/null http://localhost:3000/ || (tail -50 next.log; exit 1)
           node scripts/smoke-browser.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Lingue (nessun testo rimasto in italiano nella versione inglese)
         timeout-minutes: 6
         run: node scripts/check-languages.mjs http://localhost:3000
-      - name: Accessibilità (WCAG 2.1 A/AA, riflusso a 320 px, contrasto dei campi)
-        timeout-minutes: 6
+      - name: Accessibilità (WCAG 2.1 A/AA, riflusso a 320 px, contrasto dei campi; tema chiaro e scuro)
+        timeout-minutes: 10
         run: node scripts/check-accessibility.mjs http://localhost:3000
+      - name: Tema chiaro e scuro (scelta, dispositivo, stampa)
+        timeout-minutes: 3
+        run: node scripts/prove-tema.mjs http://localhost:3000
       - name: Sezioni della Fase 2 (creare, modificare ed eliminare nella demo)
         timeout-minutes: 6
         run: node scripts/prove-sezioni.mjs http://localhost:3000
+      - name: Bollette fotografate (storte, scure, sfocate, piccole, con un'ombra)
+        timeout-minutes: 6
+        run: node scripts/prove-foto.mjs http://localhost:3000
       - name: Email dei promemoria e dei riepiloghi (come si vedono)
         timeout-minutes: 3
         run: node scripts/prove-email.mjs
@@ -58,11 +72,14 @@ jobs:
     # file sbagliati, accessibilità e uscita; poi ruoli, lingue, bozze offline e telefono.
     # La prova del lavoro «test» gira invece in demo.
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 24 prove nel browser: con 30 minuti si arrivava vicino al limite.
+    timeout-minutes: 45
     env:
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
       NEXT_PUBLIC_SUPABASE_ANON_KEY: chiave-pubblica-finta
       SUPABASE_SECRET_KEY: chiave-di-servizio-finta
+      # Open-Meteo finto (tests/helpers/fake-supabase.mjs) per le prove del meteo del giardino.
+      OPEN_METEO_URL: http://127.0.0.1:54321/open-meteo
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -83,6 +100,8 @@ jobs:
         run: |
           npm start -- -p 3000 > next.log 2>&1 &
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 1; done
+          # Se l'app non è partita lo si dice qui, con il suo registro (prima il passo riusciva sempre).
+          curl -sf -o /dev/null http://localhost:3000/ || (tail -50 next.log; exit 1)
       - name: Prova con accesso (accesso, dati, backup, ripristino, uscita)
         timeout-minutes: 6
         run: node scripts/prove-con-accesso.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
@@ -107,6 +126,153 @@ jobs:
       - name: Lavoro notturno con molti dati (400 persone, 4000 bollette)
         timeout-minutes: 4
         run: node scripts/prove-notte.mjs http://localhost:3000
+      - name: Telefono lento (3G e processore lento; dati scaricati una volta sola)
+        timeout-minutes: 6
+        run: node scripts/prove-telefono-lento.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Tanti dati sul telefono (3000 bollette di cinque anni, 1000 righe per richiesta)
+        timeout-minutes: 6
+        run: node scripts/prove-molti-dati.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Backup e ripristino grandi (cinque anni di dati e 60 file, sul telefono)
+        timeout-minutes: 8
+        run: node scripts/prove-backup-grande.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Due persone insieme nella stessa casa (pagamenti, eliminazioni, spesa, dati aggiornati)
+        timeout-minutes: 5
+        run: node scripts/prove-due-persone.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Primo utilizzo sul telefono, nelle sei lingue
+        timeout-minutes: 8
+        run: node scripts/prove-primo-utilizzo.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: File originali, foto HEIC e foto grandi
+        timeout-minutes: 6
+        run: node scripts/prove-file-originali.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Giardino e orto
+        timeout-minutes: 5
+        run: node scripts/prove-giardino.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Foto e diario delle piante
+        timeout-minutes: 4
+        run: node scripts/prove-foto-piante.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Meteo per il giardino (Open-Meteo finto)
+        timeout-minutes: 4
+        run: node scripts/prove-meteo-giardino.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Animali di casa
+        timeout-minutes: 5
+        run: node scripts/prove-animali.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Spese detraibili per il 730
+        timeout-minutes: 4
+        run: node scripts/prove-spese-detraibili.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Salute e terapie
+        timeout-minutes: 4
+        run: node scripts/prove-salute.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Documenti di famiglia, riquadri della Home e ricerca
+        timeout-minutes: 4
+        run: node scripts/prove-documenti-home.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Rate e scadenze
+        timeout-minutes: 4
+        run: node scripts/prove-rate.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Storico caricato a pezzi
+        timeout-minutes: 4
+        run: node scripts/prove-storico.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Cosa c'è di nuovo
+        timeout-minutes: 4
+        run: node scripts/prove-novita.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Audit dell'interfaccia (campanella, doppi clic, finestre, tastiera)
+        timeout-minutes: 5
+        run: node scripts/prove-audit-interfaccia.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Sezioni con due spazi (risparmio e inventario)
+        timeout-minutes: 5
+        run: node scripts/prove-hub-spazi.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Agenda unica e foglio della settimana
+        timeout-minutes: 5
+        run: node scripts/prove-agenda.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Dati recenti con una rete lenta (scorte e verbali d'affitto)
+        timeout-minutes: 5
+        run: node scripts/prove-dati-recenti.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Password (recupero, password vecchie corte, errori del server e della rete)
+        timeout-minutes: 5
+        run: node scripts/prove-password.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Finestre di conferma (modale, Esc, Annulla, clic fuori, una sola)
+        timeout-minutes: 5
+        run: node scripts/prove-finestre.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Lingua dell'account (rete lenta, due persone sullo stesso dispositivo)
+        timeout-minutes: 5
+        run: node scripts/prove-lingua-account.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Resoconto dell'anno (totali, confronto, stampa)
+        timeout-minutes: 5
+        run: node scripts/prove-resoconto.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Bolletta più cara del solito (elenco, Home, campanella)
+        timeout-minutes: 5
+        run: node scripts/prove-bollette-care.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Previsione delle uscite
+        timeout-minutes: 4
+        run: node scripts/prove-previsione.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Bollette doppie (elenco, salvataggio, stime, CSV)
+        timeout-minutes: 5
+        run: node scripts/prove-bollette-doppie.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Quanto paghi al kWh e al Smc (consumi e contratti)
+        timeout-minutes: 4
+        run: node scripts/prove-prezzo-unitario.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Cambio di spazio, uscita e collegamento QR
+        timeout-minutes: 4
+        run: node scripts/prove-cambio-casa.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Ex membri in spese, saldi e attività
+        timeout-minutes: 4
+        run: node scripts/prove-ex-membri.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Fine del prezzo bloccato (contratti e agenda)
+        timeout-minutes: 4
+        run: node scripts/prove-prezzo-bloccato.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Avvisi che non si coprono
+        timeout-minutes: 4
+        run: node scripts/prove-avvisi.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Finestre dell'app e aree di tocco
+        timeout-minutes: 4
+        run: node scripts/prove-finestre-app.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Schede SOS cifrate
+        timeout-minutes: 4
+        run: node scripts/prove-sos-cifrate.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Stime vecchie da sistemare
+        timeout-minutes: 4
+        run: node scripts/prove-stime-vecchie.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Annulla dopo un'eliminazione
+        timeout-minutes: 4
+        run: node scripts/prove-annulla.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Annulla per contratti, letture e veicoli
+        timeout-minutes: 4
+        run: node scripts/prove-annulla-altre.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Annulla per spese e manutenzioni
+        timeout-minutes: 4
+        run: node scripts/prove-annulla-spese.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Cronologia con filtri
+        timeout-minutes: 4
+        run: node scripts/prove-cronologia-filtri.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Prossima bolletta dalle autoletture
+        timeout-minutes: 4
+        run: node scripts/prove-prossima-bolletta.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Controllo delle letture
+        timeout-minutes: 4
+        run: node scripts/prove-controllo-letture.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Scadenze fiscali di famiglia
+        timeout-minutes: 4
+        run: node scripts/prove-scadenze-fiscali.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Tanti dati nelle sezioni nuove (telefono lento)
+        timeout-minutes: 6
+        run: node scripts/prove-molti-dati-sezioni.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Automazioni fino agli avvisi della notte
+        timeout-minutes: 4
+        run: node scripts/prove-automazioni.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Affitti tra locatore e inquilino
+        timeout-minutes: 4
+        run: node scripts/prove-affitti.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Scorte e lista della spesa
+        timeout-minutes: 4
+        run: node scripts/prove-scorte.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Professionisti di fiducia
+        timeout-minutes: 4
+        run: node scripts/prove-professionisti.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Programma stagionale
+        timeout-minutes: 4
+        run: node scripts/prove-stagionale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Progetti e lavori
+        timeout-minutes: 4
+        run: node scripts/prove-progetti.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
   database:
     # Migrazioni e prove del database su PostgreSQL 17 (la versione di Supabase), con un

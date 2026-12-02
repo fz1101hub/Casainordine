@@ -43,7 +43,7 @@ export default function BackupRestore({ client, user, homeId, canWrite, onNotify
       setState({ stage: 'preview', backup, plan, rows: previewBySection(plan, existing), otherSpace: plan.copy });
     } catch (e) {
       setState({ stage: 'idle' });
-      onNotify(e instanceof RestoreFileError ? tr('extra.restore.error.' + e.message) : tr('extra.restore.failed', { error: friendlyError(e, tr) }));
+      onNotify(e instanceof RestoreFileError ? tr('extra.restore.error.' + e.message) : tr('extra.restore.failed', { error: friendlyError(e, tr) }),{error:true});
     }
   }
 
@@ -59,7 +59,7 @@ export default function BackupRestore({ client, user, homeId, canWrite, onNotify
       // Alcuni passi (o persino alcune righe del passo corrente) possono essere già persistiti.
       // Non cancellare il piano: riprovando vengono riusati gli stessi identificativi.
       setState(s => ({ ...s, stage: 'preview', interrupted: true }));
-      onNotify(tr('extra.restore.failed', { error: friendlyError(e, tr) }));
+      onNotify(tr('extra.restore.failed', { error: friendlyError(e, tr) }),{error:true});
     }
   }
 

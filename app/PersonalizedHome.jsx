@@ -2,13 +2,17 @@
 import {useEffect,useMemo,useState} from 'react';
 import {
   ArrowDown,ArrowUp,Bell,Check,CheckCircle2,ChevronRight,Clock,ClipboardCheck,
-  ListChecks,Plus,ReceiptText,RotateCcw,Save,Settings2,ShoppingBasket,Wallet
+  ListChecks,Plus,ReceiptText,RotateCcw,Save,Settings2,ShoppingBasket,UploadCloud,Users,Wallet
 } from 'lucide-react';
 import {todayRome} from '../lib/dates.mjs';
 import {useLanguage} from './LanguageProvider';
+import {useExtraCards} from './HomeExtraCards';
 import {buildFiveMinuteBriefing} from '../lib/v21-core.mjs';
 import {textGroup} from '../lib/i18n-core.mjs';
 import { friendlyError, shownError } from '../lib/friendly-error.mjs';
+import WhatsNew from './WhatsNew';
+import { useStableCallback } from './use-stable';
+import HighBillTag from './HighBillTag';
 import {
   DEFAULT_HOME_PREFERENCES,HOME_WIDGETS,normalizeHomePreferences,
   moveHomeWidget,toggleHomeWidget
@@ -28,10 +32,12 @@ function HomeWidget({title,icon:Icon,count,actionLabel,onAction,children}){
 }
 
 export default function PersonalizedHome({
- client,demo,user,homeId,canWrite,bills=[],tasks=[],displayName='',
- sampleExtras=null,onSampleShoppingChange=()=>{},onNavigate,onNewBill,onNewTask,onPay,onToggleTask,onRefresh,onNotify=()=>{}
+ client,demo,user,homeId,canWrite,bills=[],highBills=null,utilities=[],tasks=[],displayName='',
+ sampleExtras=null,onSampleShoppingChange=()=>{},onNavigate,onNewBill,onNewTask,onPay,onToggleTask,onRefresh,onNotify=()=>{},loaded=true
 }){
- const {t:tr,money,date,language}=useLanguage();
+ const {t:tr,money,date}=useLanguage();
+ // Errori sempre nella lingua di adesso (app/use-stable.js).
+ const trNow=useStableCallback(tr);
  const shortDate=iso=>date(iso,{day:'numeric',month:'short'});
  const [prefs,setPrefs]=useState(()=>normalizeHomePreferences(DEFAULT_HOME_PREFERENCES));
  const [savedPrefs,setSavedPrefs]=useState(()=>normalizeHomePreferences(DEFAULT_HOME_PREFERENCES));
@@ -48,10 +54,12 @@ export default function PersonalizedHome({
  const selected=prefs.widgets;
  const expanded=prefs.layout==='expanded';
  const dirty=JSON.stringify(prefs)!==JSON.stringify(savedPrefs);
- const available=useMemo(()=>[
-  ...selected,
-  ...HOME_WIDGETS.map(x=>x.id).filter(id=>!selected.includes(id))
- ],[selected.join('|')]);
+ // Le preferenze arrivano come oggetto nuovo a ogni modifica: conta solo l'ordine dei riquadri.
+ const selectedKey=selected.join('|');
+ const available=useMemo(()=>{
+  const chosen=selectedKey?selectedKey.split('|'):[];
+  return [...chosen,...HOME_WIDGETS.map(x=>x.id).filter(id=>!chosen.includes(id))];
+ },[selectedKey]);
 
  useEffect(()=>{
   let active=true;
@@ -63,14 +71,14 @@ export default function PersonalizedHome({
    } else if(client&&user?.id){
     const {data,error:loadError}=await client.from('user_home_preferences')
       .select('widget_order,layout').eq('user_id',user.id).maybeSingle();
-    if(loadError && active)setError(tr('home.loadError')+': '+friendlyError(loadError,tr));
+    if(loadError && active)setError(trNow('home.loadError')+': '+friendlyError(loadError,trNow));
     else if(data)next=normalizeHomePreferences(data);
    }
    if(active){setPrefs(next);setSavedPrefs(next);setPrefsLoading(false);}
   };
   load();
   return()=>{active=false;};
- },[client,demo,user?.id]);
+ },[client,demo,user?.id,trNow]);
 
  useEffect(()=>{let active=true;const run=async()=>{
   if(demo||!client){if(active){setExtras(demo&&sampleExtras?sampleExtras:blankExtras());setExtraError('');setExtraLoading(false);}return;}
@@ -88,8 +96,8 @@ export default function PersonalizedHome({
   setExtras({shopping:results[0].data||[],assets:results[1].data||[],contracts:results[2].data||[],decisions:results[3].data||[],inventory:results[4].data||[]});
   setExtraLoading(false);
   const first=results.find(r=>r.error);
-  if(first){console.error('[home]',first.error?.message||first.error);setExtraError(tr('home.extraUnavailable'));}
- };run();return()=>{active=false};},[client,demo,homeId,refreshKey,sampleExtras]);
+  if(first){console.error('[home]',first.error?.message||first.error);setExtraError(trNow('home.extraUnavailable'));}
+ };run();return()=>{active=false};},[client,demo,homeId,refreshKey,sampleExtras,trNow]);
  const openBills=useMemo(()=>bills.filter(b=>!b.paid_at).slice().sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999')),[bills]);
  const openTasks=useMemo(()=>tasks.filter(t=>!t.done_at).slice().sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999')),[tasks]);
  const uncheckedShopping=extras.shopping.filter(x=>!x.checked);
@@ -97,7 +105,8 @@ export default function PersonalizedHome({
   bills,tasks,assets:extras.assets,contracts:extras.contracts,
   decisions:extras.decisions,inventory:extras.inventory,today:todayRome(),
   // Senza i testi della lingua scelta il riquadro usava quelli italiani di riserva.
-  copy:textGroup(tr,'briefing.')
+  copy:textGroup(tr,'briefing.'),
+  paymentDue:days=>tr(days===0?'briefing.briefingPaymentToday':'briefing.briefingPaymentDue',{days})
  }),[bills,tasks,extras,tr]);
  const limit=expanded?5:3;
  const dueAmount=openBills.reduce((sum,b)=>sum+(Number(b.amount)||0),0);
@@ -129,20 +138,25 @@ export default function PersonalizedHome({
   if(!client||!homeId)return;
   setShoppingBusy(true);
   try{
-   const {error:updateError}=await client.from('home_shopping').update({checked:!item.checked}).eq('id',item.id).eq('home_id',homeId);
+   // Solo se è ancora come sullo schermo: un altro membro può averla già spuntata o tolta.
+   const {data:changed,error:updateError}=await client.from('home_shopping').update({checked:!item.checked}).eq('id',item.id).eq('home_id',homeId).eq('checked',Boolean(item.checked)).select('id');
    if(updateError)throw updateError;
+   if(!changed?.length){onNotify(tr('v32.flow.changedByOther'));refresh();return;}
    setExtras(old=>({...old,shopping:old.shopping.map(x=>x.id===item.id?{...x,checked:!item.checked}:x)}));
    onNotify(tr('home.shoppingUpdated'));
   }catch(e){console.error('[home]',e?.message||e);setExtraError(tr('home.shoppingFailed'));}
   finally{setShoppingBusy(false);}
  };
+ // Riquadri delle sezioni nuove (HomeExtraCards.jsx): dati letti solo per quelli scelti.
+ const extraCards=useExtraCards({ids:selected,client,demo,user,homeId,canWrite,limit,refreshKey,onNavigate,onNotify,HomeWidget,bills,utilities});
  const cards={
+  ...extraCards,
   bills:<HomeWidget key="bills" icon={ReceiptText} title={tr('home.widget.bills')}
     count={tr('home.widget.bills.count',{count:openBills.length,amount:money(dueAmount)})}
     onAction={()=>onNavigate('bills')} actionLabel={tr('home.openAll')}>
     {urgent>0&&<p className="home3-alert"><Bell size={15}/> {tr('home.widget.bills.alert',{count:urgent})}</p>}
     {openBills.length?<div className="home3-rows">{openBills.slice(0,limit).map(b=><div className="home3-item" key={b.id}>
-      <div><b>{b.title}</b><small>{b.supplier||b.category} · {shortDate(b.due_date)}</small></div>
+      <div><b>{b.title}</b><small>{b.supplier||b.category} · {shortDate(b.due_date)}</small>{highBills?.has(b.id)&&<HighBillTag info={highBills.get(b.id)}/>}</div>
       <div className="home3-item-actions"><strong>{money(Number(b.amount)||0)}</strong>
        <button type="button" className="home3-check" title={tr('home.bill.markPaid',{title:b.title})} aria-label={tr('home.bill.markPaid',{title:b.title})} disabled={!canWrite} onClick={()=>onPay(b)}><Check size={17}/></button>
       </div></div>)}</div>:<p className="home3-empty">{tr('home.widget.bills.empty')}</p>}
@@ -182,6 +196,16 @@ export default function PersonalizedHome({
     <button type="button" className="btn btn-primary" onClick={()=>setEditing(old=>!old)} aria-expanded={editing} aria-controls="home3-editor"><Settings2 size={17}/> {tr('home.personalize')}</button>
    </div>
   </div>
+  {/* Primo utilizzo (scripts/prove-primo-utilizzo.mjs): un account senza bollette né attività vedeva
+      solo riquadri vuoti; ora tre modi per cominciare. */}
+  {!demo&&loaded&&!bills.length&&!tasks.length&&<section className="panel home3-start" aria-labelledby="home3-start-title">
+   <h2 id="home3-start-title">{tr('home.start.title')}</h2><p>{tr('home.start.help')}</p>
+   <div className="home3-start-actions">
+    <button type="button" className="btn btn-primary" onClick={onNewBill} disabled={!canWrite}><Plus size={16}/> {tr('home.start.bill')}</button>
+    <button type="button" className="btn btn-soft" onClick={()=>onNavigate('connect')}><UploadCloud size={16}/> {tr('home.start.document')}</button>
+    <button type="button" className="btn btn-soft" onClick={()=>onNavigate('household')}><Users size={16}/> {tr('home.start.home')}</button>
+   </div>
+  </section>}
   {status&&<p role="status" className="home3-success"><CheckCircle2 size={16}/>{status}</p>}
   {error&&<p role="alert" className="home3-warning">{error}</p>}
   {editing&&<section className="panel home3-editor" id="home3-editor" aria-label={tr('home.editor.title')}>
@@ -211,6 +235,7 @@ export default function PersonalizedHome({
    </div>
    <small>{tr('home.editor.privacy')}</small>
   </section>}
+  <WhatsNew onNavigate={onNavigate}/>
   {extraError&&<p className="home3-warning" role="status">{extraError}</p>}
   {prefsLoading?<div className="panel home3-loading"><Clock size={18}/> {tr('home.loading')}</div>:
    <div className={'home3-grid '+(expanded?'home3-expanded':'home3-compact')}>

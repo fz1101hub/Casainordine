@@ -24,14 +24,35 @@ const parseValue = v => (v === 'null' ? null : v === 'true' ? true : v === 'fals
 const splitList = s => s.replace(/^\(|\)$/g, '').split(',').map(x => x.replace(/^"|"$/g, ''));
 const same = (a, b) => (a === null || a === undefined ? b === null : String(a) === String(b));
 
-// or=(a.ilike."*x*",b.eq.1): basta una condizione (la ricerca dell'app usa ilike su più colonne).
-function anyOf(row, expr) {
-  const parts = expr.replace(/^\(|\)$/g, '').match(/(?:[^,"]|"[^"]*")+/g) || [];
-  return parts.some(part => { const [col, ...rest] = part.split('.'); return matches(row, col, rest.join('.').replace(/"/g, '')); });
+// or=(a.ilike."*x*",b.eq.1,and(c.eq.2,d.is.null),e.in.(x,y)): basta una condizione; and(...)
+// le vuole tutte (la ricerca usa ilike su più colonne, i pagamenti and/in annidati).
+function splitTop(list) {
+  const parts = []; let depth = 0, quoted = false, current = '';
+  for (const ch of list) {
+    if (ch === '"') quoted = !quoted;
+    if (!quoted && ch === '(') depth++;
+    if (!quoted && ch === ')') depth--;
+    if (!quoted && depth === 0 && ch === ',') { parts.push(current); current = ''; continue; }
+    current += ch;
+  }
+  if (current) parts.push(current);
+  return parts;
 }
+function logic(row, expr, every) {
+  const parts = splitTop(expr.replace(/^\(|\)$/g, ''));
+  const test = part => {
+    const nested = part.match(/^(and|or)\((.*)\)$/);
+    if (nested) return logic(row, nested[2], nested[1] === 'and');
+    const [col, ...rest] = part.split('.');
+    return matches(row, col, rest.join('.').replace(/"/g, ''));
+  };
+  return every ? parts.every(test) : parts.some(test);
+}
+const anyOf = (row, expr) => logic(row, expr, false);
 
 function matches(row, col, expr) {
   if (col === 'or') return anyOf(row, expr);
+  if (col === 'and') return logic(row, expr, true);
   const [op, ...rest] = expr.split('.');
   const raw = rest.join('.');
   const value = row[col];
@@ -46,7 +67,8 @@ function matches(row, col, expr) {
     case 'lte': return value !== null && value !== undefined && String(value) <= raw;
     case 'lt': return value !== null && value !== undefined && String(value) < raw;
     case 'ilike': case 'like': {
-      const pattern = new RegExp(`^${raw.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/[*%]/g, '.*')}$`, op === 'ilike' ? 'is' : 's');
+      // * e % qualsiasi testo, _ una lettera qualsiasi (come in PostgreSQL).
+      const pattern = new RegExp(`^${raw.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/[*%]/g, '.*').replace(/_/g, '.')}$`, op === 'ilike' ? 'is' : 's');
       return value !== null && value !== undefined && pattern.test(String(value));
     }
     default: throw new Error(`filtro non gestito: ${col}=${expr}`);
@@ -73,17 +95,50 @@ const RESERVED = new Set(['select', 'order', 'limit', 'offset', 'on_conflict', '
 const EMBED = { homes: 'home_id', bills: 'bill_id' };
 
 // latency: millisecondi di attesa per ogni richiesta (per le prove con molti dati: rete simulata).
-export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = false, latency = 0 } = {}) {
-  const state = { tables: {}, tokens: new Map(), users: new Map(), passwords: new Map(), rpc: {}, removed: [], files: {}, uploads: [], requests: [], deletedUsers: [], rejectKeys: new Set() };
+// maxRows: come l'impostazione «Max rows» di Supabase (1000 sul progetto vero), nessuna risposta
+// supera quel numero di righe, qualunque sia limit o range.
+// maxUrl: lunghezza massima dell'indirizzo (Supabase: 16 KB fra indirizzo e intestazioni, poi errore 520).
+// missingColumns: { tabella: [colonne] } che il database non ha ancora (migrazione non eseguita):
+// chiederle o scriverle dà l'errore di PostgREST, con select=* non tornano.
+// tokenTtl: durata dei token in secondi (le prove con l'orologio del browser spostato in avanti ne usano una più lunga).
+// Vincoli unici (oltre a id e on_conflict) come in supabase/schema.sql.
+const UNIQUE = { bills: [['user_id', 'source', 'external_id']], home_seasonal_done: [['home_id', 'item_id', 'period']] };
+// Trigger prima di una modifica. Verbali d'affitto (v49_report_guard): firmato da entrambi non si
+// cambia; se cambia il testo, le firme si azzerano.
+const BEFORE_UPDATE = {
+  home_lease_reports: (old, patch) => {
+    if (old.landlord_signed_at && old.tenant_signed_at) return { error: 'Verbale firmato da entrambi: non si modifica' };
+    const changed = ['report_date', 'rooms', 'readings', 'notes'].some(k => k in patch && JSON.stringify(patch[k]) !== JSON.stringify(old[k]));
+    return { patch: changed ? { ...patch, landlord_signed_at: null, tenant_signed_at: null } : patch };
+  },
+};
+// Altri valori predefiniti delle colonne (migrate_v49).
+const COLUMN_DEFAULT = { home_leases: { status: 'invited', tenant_id: null, notes: '' }, home_lease_reports: { landlord_signed_at: null, tenant_signed_at: null } };
+// Colonne con «default auth.uid()» che l'app non manda (migrate_v43, v44, v49, v18).
+const AUTHOR_DEFAULT = { home_automations: ['user_id'], home_leases: ['user_id'], home_lease_reports: ['created_by'], home_lease_photos: ['uploaded_by'],
+  home_professional_notes: ['user_id'], home_shopping: ['created_by'] };
+
+export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = false, latency = 0, maxRows = Infinity, maxUrl = Infinity, tokenTtl = 3600, missingColumns = {} } = {}) {
+  const state = { tables: {}, tokens: new Map(), users: new Map(), passwords: new Map(), rpc: {}, removed: [], files: {}, uploads: [], requests: [], deletedUsers: [], rejectKeys: new Set(), weather: {}, weatherCalls: [], nextId: {} };
   const table = name => (state.tables[name] ||= []);
   const isOwner = (user, homeId) => table('homes').some(h => h.id === homeId && h.owner_id === user.id);
   const memberOf = (user, homeId) => table('home_members').some(m => m.home_id === homeId && m.user_id === user.id);
   // Regole di accesso semplificate.
+  const isLandlord = (lease, user) => lease.user_id === user.id || Boolean(lease.home_id && memberOf(user, lease.home_id));
+  const leaseVisible = (lease, user) => isLandlord(lease, user) || lease.tenant_id === user.id
+    || (!lease.tenant_id && lease.status === 'invited' && lease.tenant_email === String(user.email || '').toLowerCase());
   const visible = (name, row, user) => {
     if (name === 'homes') return memberOf(user, row.id);
     if (name === 'home_members') return memberOf(user, row.home_id);
     if (name === 'home_invites') return table('homes').some(h => h.id === row.home_id && h.owner_id === user.id) || row.email === user.email;
     if (name === 'profiles') return row.id === user.id;
+    // Quote delle spese: come nel database, visibili a chi vede la spesa (anche quelle degli ex membri).
+    if (name === 'home_expense_shares') { const expense = table('home_expenses').find(e => e.id === row.expense_id); return expense ? visible('home_expenses', expense, user) : row.user_id === user.id; }
+    // Affitti (migrate_v49): il contratto lo vedono il locatore (e la sua casa), l'inquilino e, finché
+    // è un invito, chi ha l'email invitata; verbali e foto chi vede il contratto.
+    if (name === 'home_leases') return leaseVisible(row, user);
+    if (name === 'home_lease_reports') { const lease = table('home_leases').find(l => l.id === row.lease_id); return Boolean(lease && leaseVisible(lease, user)); }
+    if (name === 'home_lease_photos') { const report = table('home_lease_reports').find(r => r.id === row.report_id); return Boolean(report && visible('home_lease_reports', report, user)); }
     if (row.home_id) return memberOf(user, row.home_id);
     if ('user_id' in row) return row.user_id === user.id;
     return true;
@@ -92,6 +147,59 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
   const fail = (code, message) => Object.assign(new Error(message), { code });
   // Funzioni delle case, con gli stessi controlli essenziali di quelle vere.
   const homeRpc = {
+    // Affitti (migrate_v49): l'inquilino accetta l'invito alla sua email; ciascuna parte firma per sé.
+    v49_accept_lease: ({ target }, _s, user) => {
+      const lease = table('home_leases').find(l => l.id === target && !l.tenant_id && l.status === 'invited' && l.tenant_email === String(user.email || '').toLowerCase() && l.user_id !== user.id);
+      if (!lease) return false;
+      Object.assign(lease, { tenant_id: user.id, status: 'active', updated_at: new Date().toISOString() });
+      return true;
+    },
+    v49_sign_report: ({ target }, _s, user) => {
+      const report = table('home_lease_reports').find(r => r.id === target);
+      const lease = report && table('home_leases').find(l => l.id === report.lease_id);
+      if (!lease) throw Object.assign(new Error('Verbale non trovato'), { code: 'P0002' });
+      if (lease.status !== 'active') throw Object.assign(new Error('Contratto non attivo'), { code: '42501' });
+      if (isLandlord(lease, user)) { report.landlord_signed_at ||= new Date().toISOString(); return 'landlord'; }
+      if (lease.tenant_id === user.id) { report.tenant_signed_at ||= new Date().toISOString(); return 'tenant'; }
+      throw Object.assign(new Error('Non sei parte di questo contratto'), { code: '42501' });
+    },
+    // Come migrate_v46: «−1» e «+1» atomici sulla quantità di una scorta che chi chiama può vedere.
+    v46_adjust_stock: ({ p_item, p_delta }, _s, user) => {
+      const delta = Number(p_delta);
+      if (!Number.isFinite(delta) || Math.abs(delta) > 100000) throw Object.assign(new Error('Variazione non valida'), { code: '22023' });
+      const item = table('home_stock_items').find(i => i.id === p_item && visible('home_stock_items', i, user));
+      if (!item) throw Object.assign(new Error('Scorta non trovata'), { code: 'P0002' });
+      item.quantity = Math.min(100000, Math.max(0, Math.round((Number(item.quantity) + delta) * 1000) / 1000));
+      return item.quantity;
+    },
+    // Come migrate_v75 e v76: rimette la riga com'era (entro 30 giorni, solo chi può scrivere nello spazio).
+    v20_restore_deleted: ({ target_id }, _s, user) => {
+      const entry = table('home_recycle_bin').find(e => e.id === target_id && !e.restored_at && Date.parse(e.deleted_at) > Date.now() - 30 * 864e5);
+      if (!entry) throw Object.assign(new Error('Elemento non più recuperabile'), { code: 'P0001' });
+      const role = entry.home_id ? table('home_members').find(m => m.home_id === entry.home_id && m.user_id === user.id)?.role : (entry.user_id === user.id ? 'owner' : null);
+      if (!['owner', 'editor'].includes(role)) throw Object.assign(new Error('Accesso negato'), { code: 'P0001' });
+      if (table(entry.source_table).some(r => r.id === entry.record_id)) throw Object.assign(new Error('duplicate key'), { code: '23505' });
+      if (entry.source_table === 'home_vehicles') {
+        // Come migrate_v76: il veicolo con scadenze, utenze e bollette ricollegate.
+        const { deadlines = [], recurring_utilities: utilities = [], bill_links: links = [], ...vehicle } = entry.snapshot;
+        table('home_vehicles').push({ ...vehicle, id: entry.record_id });
+        for (const u of utilities) if (!table('utilities').some(x => x.id === u.id)) table('utilities').push({ ...u });
+        for (const d of deadlines) if (!table('home_vehicle_deadlines').some(x => x.id === d.id)) table('home_vehicle_deadlines').push({ ...d, vehicle_id: entry.record_id });
+        for (const l of links) { const bill = table('bills').find(b => b.id === l.bill_id); if (bill && !bill.utility_id && table('utilities').some(u => u.id === l.utility_id)) bill.utility_id = l.utility_id; }
+      } else if (entry.source_table === 'home_expenses') {
+        const { shares = [], ...expense } = entry.snapshot;
+        table('home_expenses').push({ ...expense, id: entry.record_id });
+        for (const x of shares) if (!table('home_expense_shares').some(y => y.id === x.id)) table('home_expense_shares').push({ ...x, expense_id: entry.record_id });
+      } else if (entry.source_table === 'maintenance_assets') {
+        const { events = [], replacement_plans: plans = [], inventory_links: links = [], ...asset } = entry.snapshot;
+        table('maintenance_assets').push({ ...asset, id: entry.record_id });
+        for (const x of events) if (!table('maintenance_events').some(y => y.id === x.id)) table('maintenance_events').push({ ...x, asset_id: entry.record_id, professional_id: table('home_professionals').some(p => p.id === x.professional_id) ? x.professional_id : null });
+        for (const x of plans) if (!table('home_replacement_plans').some(y => y.asset_id === entry.record_id)) table('home_replacement_plans').push({ ...x, asset_id: entry.record_id });
+        for (const i of table('home_inventory_items')) if (links.includes(i.id) && !i.asset_id) i.asset_id = entry.record_id;
+      } else table(entry.source_table).push({ ...entry.snapshot, id: entry.record_id });
+      entry.restored_at = new Date().toISOString();
+      return entry.record_id;
+    },
     create_home: ({ home_name }, _s, user) => {
       const id = `10000000-0000-4000-8000-${String(table('homes').length + 1).padStart(12, '0')}`;
       table('homes').push({ id, name: home_name, owner_id: user.id, created_at: new Date().toISOString() });
@@ -182,15 +290,20 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
     if (path === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password') {
       const user = [...state.users.values()].find(u => u.email === body?.email);
       if (!user || state.passwords.get(user.id) !== body?.password) return send(400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
-      const access_token = fakeJwt(user);
+      const access_token = fakeJwt(user, tokenTtl);
       state.tokens.set(access_token, user);
-      return send(200, { access_token, token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: `r-${user.id}`, user });
+      return send(200, { access_token, token_type: 'bearer', expires_in: tokenTtl, expires_at: Math.floor(Date.now() / 1000) + tokenTtl, refresh_token: `r-${user.id}`, user });
     }
     if (path === '/auth/v1/logout') return send(204);
+    // Recupero della password: come Supabase, risposta uguale che l'indirizzo esista o no.
+    if (path === '/auth/v1/recover') return send(200, {});
     if (path === '/auth/v1/user') {
       const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
       const user = state.tokens.get(token);
-      return user ? send(200, user) : send(401, { code: 401, msg: 'invalid JWT', error_code: 'bad_jwt' });
+      if (!user) return send(401, { code: 401, msg: 'invalid JWT', error_code: 'bad_jwt' });
+      // Cambio della password (updateUser): la nuova vale per gli accessi successivi.
+      if (req.method === 'PUT' && typeof body?.password === 'string') state.passwords.set(user.id, body.password);
+      return send(200, user);
     }
     const admin = path.match(/^\/auth\/v1\/admin\/users\/([^/]+)$/);
     if (admin) {
@@ -202,6 +315,26 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
         return send(200, {});
       }
       return user ? send(200, user) : send(404, { code: 404, msg: 'User not found' });
+    }
+    // Open-Meteo finto (OPEN_METEO_URL): previsioni e ricerca dei luoghi, dalle prove (state.weather).
+    if (path === '/open-meteo/v1/forecast') {
+      state.weatherCalls.push(String(req.url));
+      return state.weather.down ? send(503, { error: true }) : send(200, state.weather.forecast || { daily: { time: [], temperature_2m_min: [], temperature_2m_max: [] } });
+    }
+    if (path === '/open-meteo/v1/search') {
+      const name = new URL(req.url, 'http://x').searchParams.get('name') || '';
+      return send(200, { results: (state.weather.places || []).filter(p => p.name.toLowerCase().startsWith(name.toLowerCase())) });
+    }
+    // Storage: collegamenti temporanei (createSignedUrls) e scaricamento con il collegamento.
+    const sign = path.match(/^\/storage\/v1\/object\/sign\/([^/]+)(?:\/(.+))?$/);
+    if (sign) {
+      const [, bucket, name] = sign.map(v => (v === undefined ? v : decodeURIComponent(v)));
+      if (req.method === 'POST' && !name) return send(200, (body?.paths || []).map(p => ({ path: p, signedURL: `/object/sign/${bucket}/${p}?token=finto`, error: (state.files[bucket] || []).some(f => f.name === p) ? null : 'Object not found' })));
+      if (req.method === 'GET' && name) {
+        const file = (state.files[bucket] || []).find(f => f.name === name);
+        if (!file) return send(400, { statusCode: '404', error: 'not_found', message: 'Object not found' });
+        res.writeHead(200, { 'content-type': file.type || 'application/octet-stream', ...cors }); return res.end(file.bytes);
+      }
     }
     // Storage: file singoli (caricamento e scaricamento)
     const object = path.match(/^\/storage\/v1\/object\/(?:authenticated\/)?([^/]+)\/(.+)$/);
@@ -241,28 +374,47 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
       if (!fn) return send(404, { code: 'PGRST202', message: `function ${rpc[1]} not found` });
       try { return send(200, await fn(body || {}, state, caller)); } catch (e) { return send(400, { code: e.code || 'P0001', message: e.message }); }
     }
+    if (String(req.url).length > maxUrl) return send(520, { message: 'Indirizzo troppo lungo' });
     const rest = path.match(/^\/rest\/v1\/([^/]+)$/);
     if (!rest) return send(404, { message: `percorso non gestito: ${path}` });
     // Chiave rifiutata (per esempio di un altro progetto).
     if (state.rejectKeys.has(req.headers.apikey)) return send(401, { message: 'Invalid API key', hint: 'Double check your Supabase `anon` or `service_role` API key.' });
     const name = rest[1], rows = table(name);
     const filters = [...url.searchParams.entries()].filter(([k]) => !RESERVED.has(k));
-    const selected = () => rows.filter(r => filters.every(([col, expr]) => matches(r, col, expr)) && (!rls || !caller || visible(name, r, caller)));
+    // Filtri su una tabella collegata (bills.paid_at=is.null con bills!inner(...)): la riga resta solo
+    // se la riga collegata c'è e risponde al filtro, come in PostgREST.
+    const filterOn = (r, col, expr) => {
+      const [embed, column] = col.split('.');
+      if (!column || !EMBED[embed]) return matches(r, col, expr);
+      const target = table(embed).find(x => x.id === r[EMBED[embed]]);
+      return Boolean(target) && matches(target, column, expr);
+    };
+    const selected = () => rows.filter(r => filters.every(([col, expr]) => filterOn(r, col, expr)) && (!rls || !caller || visible(name, r, caller)));
     // Collegamenti incorporati: select=...,homes(id,name) aggiunge la casa a ogni riga.
     const embeds = [...String(url.searchParams.get('select') || '').matchAll(/(\w+)(?:!\w+)?\(/g)].map(m => m[1]).filter(e => EMBED[e]);
     const withEmbeds = list => embeds.length ? list.map(r => ({ ...r, ...Object.fromEntries(embeds.map(e => [e, table(e).find(x => x.id === r[EMBED[e]]) || null])) })) : list;
     const prefer = String(req.headers.prefer || '');
     const wantsObject = String(req.headers.accept || '').includes('vnd.pgrst.object');
-    const reply = (list, status = 200) => {
-      const headers = { 'content-range': `0-${Math.max(list.length - 1, 0)}/${list.length}` };
+    // total: righe che rispondono alla lettura prima di limit/range (come il conteggio di PostgREST).
+    const reply = (list, status = 200, total = list.length, from = 0) => {
+      const headers = { 'content-range': `${list.length ? `${from}-${from + list.length - 1}` : '*'}/${total}` };
       if (req.method === 'HEAD') { res.writeHead(status, { ...cors, ...headers }); return res.end(); }
       list = withEmbeds(list);
       if (wantsObject) return list.length === 1 ? send(status, list[0], headers) : send(406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' });
       if (!prefer.includes('return=representation') && req.method !== 'GET') return send(status === 200 ? 204 : status, undefined, headers);
       return send(status, list, headers);
     };
+    const absent = missingColumns[name] || [];
+    if (absent.length) {
+      const asked = String(url.searchParams.get('select') || '').split(',').map(c => c.trim().split(':').pop());
+      const missing = asked.find(c => absent.includes(c));
+      if (missing) return send(400, { code: '42703', message: `column ${name}.${missing} does not exist` });
+      const written = [].concat(body || []).flatMap(r => (r && typeof r === 'object' ? Object.keys(r) : [])).find(c => absent.includes(c));
+      if (written && req.method !== 'GET') return send(400, { code: 'PGRST204', message: `Could not find the '${written}' column of '${name}' in the schema cache` });
+    }
+    const strip = list => (absent.length ? list.map(r => Object.fromEntries(Object.entries(r).filter(([k]) => !absent.includes(k)))) : list);
     if (req.method === 'GET' || req.method === 'HEAD') {
-      let list = selected();
+      let list = strip(selected());
       const order = url.searchParams.get('order');
       if (order) {
         const [col, dir] = order.split(',')[0].split('.');
@@ -270,31 +422,82 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
       }
       const offset = Number(url.searchParams.get('offset') || 0), limit = url.searchParams.get('limit');
       const range = String(req.headers.range || '').match(/^(\d+)-(\d+)$/);
+      const total = list.length, from = range ? Number(range[1]) : offset;
       if (range) list = list.slice(Number(range[1]), Number(range[2]) + 1);
       else list = list.slice(offset, limit ? offset + Number(limit) : undefined);
-      return reply(list);
+      return reply(list.slice(0, maxRows), 200, total, from);
     }
     if (req.method === 'POST') {
       const input = Array.isArray(body) ? body : [body];
       const conflict = url.searchParams.get('on_conflict');
       const out = [];
-      for (const item of input) {
+      for (const raw of input) {
+        // Come «default auth.uid()» nel database: chi scrive con il suo accesso ne è l'autore (anche per
+        // riconoscere il conflitto di un upsert su professional_id,user_id).
+        const item = { ...raw };
+        for (const column of AUTHOR_DEFAULT[name] || []) if (caller && item[column] === undefined) item[column] = caller.id;
         const keys = (conflict || 'id').split(',');
         const existing = conflict || item.id ? rows.find(r => keys.every(k => item[k] !== undefined && same(r[k], item[k]))) : null;
+        // Vincoli unici del database oltre alla chiave (schema.sql): stessa bolletta esterna due volte.
+        const clash = !existing && (UNIQUE[name] || []).some(cols => cols.every(k => item[k] !== undefined && item[k] !== null) && rows.some(r => cols.every(k => same(r[k], item[k]))));
+        if (clash) return send(409, { code: '23505', message: 'duplicate key value violates unique constraint' });
         if (existing) {
           if (prefer.includes('resolution=merge-duplicates')) { Object.assign(existing, item); out.push(existing); continue; }
           if (prefer.includes('resolution=ignore-duplicates')) continue;
           return send(409, { code: '23505', message: 'duplicate key value violates unique constraint' });
         }
-        const row = { id: item.id || `${name}-${rows.length + 1}`, created_at: new Date().toISOString(), ...item };
+        // Un contatore per tabella: dopo una cancellazione «length + 1» poteva ripetere l'id di una riga esistente.
+        state.nextId[name] = Math.max(state.nextId[name] || 0, rows.length) + 1;
+        const row = { id: item.id || `${name}-${state.nextId[name]}`, created_at: new Date().toISOString(), ...item };
+        for (const [column, value] of Object.entries(COLUMN_DEFAULT[name] || {})) if (row[column] === undefined) row[column] = value;
         rows.push(row); out.push(row);
       }
       return reply(out, 201);
     }
-    if (req.method === 'PATCH') { const list = selected(); for (const r of list) Object.assign(r, body); return reply(list); }
+    if (req.method === 'PATCH') {
+      const list = selected();
+      const guard = BEFORE_UPDATE[name];
+      if (guard) for (const r of list) { const problem = guard(r, body).error; if (problem) return send(400, { code: 'P0001', message: problem }); }
+      for (const r of list) Object.assign(r, guard ? guard(r, body).patch : body);
+      return reply(list);
+    }
     if (req.method === 'DELETE') {
       const list = selected();
+      // Come cancel_vehicle_recurring (migrate_v76): prima di togliere un veicolo, il pacchetto per il
+      // cestino (scadenze con le utenze, utenze, bollette collegate); poi via scadenze e utenze.
+      const packages = new Map();
+      if (name === 'home_vehicles') for (const v of list) {
+        const deadlines = table('home_vehicle_deadlines').filter(d => d.vehicle_id === v.id);
+        const utilityIds = deadlines.map(d => d.utility_id).filter(Boolean);
+        packages.set(v.id, { ...v, deadlines: deadlines.map(d => ({ ...d })), recurring_utilities: table('utilities').filter(u => utilityIds.includes(u.id)).map(u => ({ ...u })),
+          bill_links: table('bills').filter(b => utilityIds.includes(b.utility_id)).map(b => ({ bill_id: b.id, utility_id: b.utility_id })) });
+        state.tables.home_vehicle_deadlines = table('home_vehicle_deadlines').filter(d => d.vehicle_id !== v.id);
+        state.tables.utilities = table('utilities').filter(u => !utilityIds.includes(u.id));
+        for (const b of table('bills')) if (utilityIds.includes(b.utility_id)) b.utility_id = null;
+      }
+      // Come i trigger della v77: la spesa con le quote, l'oggetto con interventi, piano e inventario.
+      if (name === 'home_expenses') for (const e of list) {
+        packages.set(e.id, { ...e, shares: table('home_expense_shares').filter(x => x.expense_id === e.id).map(x => ({ ...x })) });
+        state.tables.home_expense_shares = table('home_expense_shares').filter(x => x.expense_id !== e.id);
+      }
+      if (name === 'maintenance_assets') for (const a of list) {
+        packages.set(a.id, { ...a, events: table('maintenance_events').filter(x => x.asset_id === a.id).map(x => ({ ...x })),
+          replacement_plans: table('home_replacement_plans').filter(x => x.asset_id === a.id).map(x => ({ ...x })),
+          inventory_links: table('home_inventory_items').filter(x => x.asset_id === a.id).map(x => x.id) });
+        state.tables.maintenance_events = table('maintenance_events').filter(x => x.asset_id !== a.id);
+        state.tables.home_replacement_plans = table('home_replacement_plans').filter(x => x.asset_id !== a.id);
+        for (const i of table('home_inventory_items')) if (i.asset_id === a.id) i.asset_id = null;
+      }
       state.tables[name] = rows.filter(r => !list.includes(r));
+      // Come il trigger v20_audit e quelli della v76 e v77: queste righe eliminate vanno nel cestino.
+      if (['bills', 'house_tasks', 'home_shopping', 'home_contracts', 'meter_readings', 'home_vehicles', 'home_expenses', 'maintenance_assets'].includes(name)) {
+        const bin = state.tables.home_recycle_bin ||= [];
+        for (const r of list) {
+          const old = bin.find(e => e.source_table === name && e.record_id === r.id);
+          const entry = { user_id: r.user_id || r.created_by || caller?.id, home_id: r.home_id || null, source_table: name, record_id: r.id, snapshot: packages.get(r.id) || { ...r }, deleted_by: caller?.id || null, deleted_at: new Date().toISOString(), restored_at: null };
+          if (old) Object.assign(old, entry); else bin.push({ id: `bin-${bin.length + 1}`, ...entry });
+        }
+      }
       return reply(list);
     }
     return send(405, { message: 'metodo non gestito' });
