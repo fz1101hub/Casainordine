@@ -79,6 +79,8 @@
     "test:rental": "node scripts/prove-affitti.mjs",
     "test:stock": "node scripts/prove-scorte.mjs",
     "test:professionals": "node scripts/prove-professionisti.mjs",
+    "test:seasonal": "node scripts/prove-stagionale.mjs",
+    "test:projects": "node scripts/prove-progetti.mjs",
     "test:pets": "node scripts/prove-animali.mjs"
   },
   "dependencies": {
