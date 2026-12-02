@@ -67,6 +67,8 @@ const V21Hub=lazy(()=>import('./V21Hub'));
 const SampleAccountSetup=lazy(()=>import('./SampleAccountSetup'));
 
 const categories = BILL_CATEGORIES;
+// Eliminazioni che si possono annullare (cestino, migrate_v75).
+const UNDOABLE = ['bills','house_tasks'];
 const frequencies = [{value:'none'},{value:'monthly'},{value:'bimonthly'},{value:'quarterly'},{value:'yearly'},{value:'biennial'}];
 const menu = [
   {id:'dashboard',icon:LayoutDashboard},
@@ -189,7 +191,8 @@ function CategoryIcon({value}) {
 }
 // Avviso in basso: gli errori con role="alert" (letti subito) e un altro colore; errore e riuscita
 // della stessa azione insieme (lib/toast.mjs). key: un avviso nuovo si annuncia di nuovo.
-function Toast({message,onClose}) { const {t}=useLanguage(); return message?.text ? <div key={message.at} className={message.error?'toast toast-error':'toast'} role={message.error?'alert':'status'}>{message.text}<button onClick={onClose} aria-label={t('ui.close')}><X size={16}/></button></div> : null; }
+// action: {text,label,run} per «Annulla» dopo un'eliminazione (migrate_v75).
+function Toast({message,onClose}) { const {t}=useLanguage(); return message?.text ? <div key={message.at} className={message.error?'toast toast-error':'toast'} role={message.error?'alert':'status'}><span>{message.text}</span>{message.action&&<button type="button" className="toast-action" onClick={()=>{const run=message.action.run;onClose();run();}} aria-label={message.action.label}>{message.action.text}</button>}<button onClick={onClose} aria-label={t('ui.close')}><X size={16}/></button></div> : null; }
 function Empty({icon:Icon,title,body,action,button}) {return <div className="empty-state"><div className="empty-icon"><Icon size={24}/></div><h3>{title}</h3><p>{body}</p>{action&&<button className="btn btn-primary" onClick={action}><Plus size={16}/>{button}</button>}</div>;}
 
 // Esiti del ritorno da Google/Microsoft (app/api/mail/callback/route.js).
@@ -226,7 +229,7 @@ export default function MainApp({initialRecovery=false}) {
   const [ratePlan,setRatePlan]=useState(null), [ratePaste,setRatePaste]=useState(''), [rateUnit,setRateUnit]=useState(''), [rateSupplier,setRateSupplier]=useState('Condominio'), [billPaste,setBillPaste]=useState('');
 
   // {error:true}: il messaggio è un errore (non si perde sotto un «Salvato» che arriva subito dopo).
-  const notify = (txt,{error=false}={})=>{setToast(old=>nextToast(old,txt,{error}));};
+  const notify = (txt,{error=false,action=null}={})=>{setToast(old=>{const next=nextToast(old,txt,{error});return action&&next?{...next,action}:next;});};
   const homesSeq=useRef(0), dataSeq=useRef(0), dataHome=useRef(undefined);
   // Dati caricati almeno una volta: prima «Per cominciare» compariva per un attimo anche a chi ha già
   // bollette, mentre si caricavano.
@@ -415,9 +418,26 @@ export default function MainApp({initialRecovery=false}) {
   async function deleteRow(table,id,key=table) {
     if(!canWrite){notify(tr('v32.feedback.1'));return;}
     if (!(await askConfirm(tr('v32.flow.deleteConfirm'),{danger:true}))) return;
-    if(demo){localUpdate(key,rows=>rows.filter(x=>x.id!==id));notify(tr('v32.feedback.2'));return;}
-    const {data,error}=await client.from(table).delete().eq('id',id).select('id');
-    if(error)notify(friendlyError(error,tr),{error:true});else{await reload();notify(tr(data?.length?'v32.feedback.2':'v32.flow.changedByOther'));}
+    // «Annulla» per bollette e attività: dal cestino (migrate_v75), nella prova dal dispositivo.
+    const row=(data[key]||[]).find(x=>x.id===id),title=row?.title||'';
+    const undoable=UNDOABLE.includes(table);
+    if(demo){localUpdate(key,rows=>rows.filter(x=>x.id!==id));notify(tr('v32.feedback.2'),{action:undoable&&row?{text:tr('undo.action'),label:tr('undo.actionNamed',{title}),run:()=>{localUpdate(key,rows=>rows.some(x=>x.id===id)?rows:[...rows,row]);notify(tr('undo.done'));}}:null});return;}
+    const {data:gone,error}=await client.from(table).delete().eq('id',id).select('id');
+    if(error){notify(friendlyError(error,tr),{error:true});return;}
+    await reload();
+    if(!gone?.length){notify(tr('v32.flow.changedByOther'));return;}
+    let action=null;
+    if(undoable){
+      // Senza la v75 le bollette non vanno nel cestino: niente «Annulla», come prima.
+      const {data:entry}=await client.from('home_recycle_bin').select('id').eq('source_table',table).eq('record_id',id).is('restored_at',null).maybeSingle();
+      if(entry?.id)action={text:tr('undo.action'),label:tr('undo.actionNamed',{title}),run:()=>restoreDeleted(entry.id)};
+    }
+    notify(tr('v32.feedback.2'),{action});
+  }
+  async function restoreDeleted(binId){
+    const {error}=await client.rpc('v20_restore_deleted',{target_id:binId});
+    if(error){notify(friendlyError(error,tr),{error:true});return;}
+    await reload();notify(tr('undo.done'));
   }
   // Bollette con il file originale nell'archivio (home_documents.bill_id): pulsante per riscaricarlo.
   async function loadBillFiles(){

@@ -966,3 +966,5 @@ label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--gr
 .stale-actions{display:flex;flex-wrap:wrap;gap:6px}
 .stale-actions .btn{min-height:36px;padding:6px 10px;font-size:12px}
 .stale-more{padding:0 21px 16px}
+/* «Annulla» nell'avviso dopo un'eliminazione (migrate_v75) */
+.toast .toast-action{font-weight:800;text-decoration:underline;white-space:nowrap;font-size:12px;padding:4px 6px}
