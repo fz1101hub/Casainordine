@@ -55,6 +55,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 40. `migrate_v71_bollette_care.sql`: avviso «bolletta più cara del solito» (tipo `bill_high` negli avvisi, indice sulle bollette nuove).
 41. `migrate_v72_resoconto_email.sql`: resoconto dell'anno per email a gennaio (interruttore in Impostazioni, registro degli invii, avviso `year_report`).
 42. `migrate_v73_prezzo_unitario.sql`: prezzo dell'energia dell'offerta nei contratti (`unit_price` e `unit_price_unit`, per «Quanto paghi al kWh e al Smc»).
+43. `migrate_v74_prezzo_bloccato.sql`: data di fine del prezzo bloccato nei contratti (`price_locked_until`) e avviso `price_lock` 60 giorni prima.
 
 Ogni script è in una sola transazione e si può rieseguire. Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 
