@@ -6,7 +6,7 @@ import {
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
   Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
-  Sparkles, Moon, Files,
+  Sparkles, Moon, Files, Clock3,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
 import { db } from '../lib/supabase-browser';
@@ -67,6 +67,8 @@ const V21Hub=lazy(()=>import('./V21Hub'));
 const SampleAccountSetup=lazy(()=>import('./SampleAccountSetup'));
 
 const categories = BILL_CATEGORIES;
+// Eliminazioni che si possono annullare (cestino, migrate_v75).
+const UNDOABLE = ['bills','house_tasks'];
 const frequencies = [{value:'none'},{value:'monthly'},{value:'bimonthly'},{value:'quarterly'},{value:'yearly'},{value:'biennial'}];
 const menu = [
   {id:'dashboard',icon:LayoutDashboard},
@@ -189,7 +191,8 @@ function CategoryIcon({value}) {
 }
 // Avviso in basso: gli errori con role="alert" (letti subito) e un altro colore; errore e riuscita
 // della stessa azione insieme (lib/toast.mjs). key: un avviso nuovo si annuncia di nuovo.
-function Toast({message,onClose}) { const {t}=useLanguage(); return message?.text ? <div key={message.at} className={message.error?'toast toast-error':'toast'} role={message.error?'alert':'status'}>{message.text}<button onClick={onClose} aria-label={t('ui.close')}><X size={16}/></button></div> : null; }
+// action: {text,label,run} per «Annulla» dopo un'eliminazione (migrate_v75).
+function Toast({message,onClose}) { const {t}=useLanguage(); return message?.text ? <div key={message.at} className={message.error?'toast toast-error':'toast'} role={message.error?'alert':'status'}><span>{message.text}</span>{message.action&&<button type="button" className="toast-action" onClick={()=>{const run=message.action.run;onClose();run();}} aria-label={message.action.label}>{message.action.text}</button>}<button onClick={onClose} aria-label={t('ui.close')}><X size={16}/></button></div> : null; }
 function Empty({icon:Icon,title,body,action,button}) {return <div className="empty-state"><div className="empty-icon"><Icon size={24}/></div><h3>{title}</h3><p>{body}</p>{action&&<button className="btn btn-primary" onClick={action}><Plus size={16}/>{button}</button>}</div>;}
 
 // Esiti del ritorno da Google/Microsoft (app/api/mail/callback/route.js).
@@ -226,7 +229,7 @@ export default function MainApp({initialRecovery=false}) {
   const [ratePlan,setRatePlan]=useState(null), [ratePaste,setRatePaste]=useState(''), [rateUnit,setRateUnit]=useState(''), [rateSupplier,setRateSupplier]=useState('Condominio'), [billPaste,setBillPaste]=useState('');
 
   // {error:true}: il messaggio è un errore (non si perde sotto un «Salvato» che arriva subito dopo).
-  const notify = (txt,{error=false}={})=>{setToast(old=>nextToast(old,txt,{error}));};
+  const notify = (txt,{error=false,action=null}={})=>{setToast(old=>{const next=nextToast(old,txt,{error});return action&&next?{...next,action}:next;});};
   const homesSeq=useRef(0), dataSeq=useRef(0), dataHome=useRef(undefined);
   // Dati caricati almeno una volta: prima «Per cominciare» compariva per un attimo anche a chi ha già
   // bollette, mentre si caricavano.
@@ -415,9 +418,26 @@ export default function MainApp({initialRecovery=false}) {
   async function deleteRow(table,id,key=table) {
     if(!canWrite){notify(tr('v32.feedback.1'));return;}
     if (!(await askConfirm(tr('v32.flow.deleteConfirm'),{danger:true}))) return;
-    if(demo){localUpdate(key,rows=>rows.filter(x=>x.id!==id));notify(tr('v32.feedback.2'));return;}
-    const {data,error}=await client.from(table).delete().eq('id',id).select('id');
-    if(error)notify(friendlyError(error,tr),{error:true});else{await reload();notify(tr(data?.length?'v32.feedback.2':'v32.flow.changedByOther'));}
+    // «Annulla» per bollette e attività: dal cestino (migrate_v75), nella prova dal dispositivo.
+    const row=(data[key]||[]).find(x=>x.id===id),title=row?.title||'';
+    const undoable=UNDOABLE.includes(table);
+    if(demo){localUpdate(key,rows=>rows.filter(x=>x.id!==id));notify(tr('v32.feedback.2'),{action:undoable&&row?{text:tr('undo.action'),label:tr('undo.actionNamed',{title}),run:()=>{localUpdate(key,rows=>rows.some(x=>x.id===id)?rows:[...rows,row]);notify(tr('undo.done'));}}:null});return;}
+    const {data:gone,error}=await client.from(table).delete().eq('id',id).select('id');
+    if(error){notify(friendlyError(error,tr),{error:true});return;}
+    await reload();
+    if(!gone?.length){notify(tr('v32.flow.changedByOther'));return;}
+    let action=null;
+    if(undoable){
+      // Senza la v75 le bollette non vanno nel cestino: niente «Annulla», come prima.
+      const {data:entry}=await client.from('home_recycle_bin').select('id').eq('source_table',table).eq('record_id',id).is('restored_at',null).maybeSingle();
+      if(entry?.id)action={text:tr('undo.action'),label:tr('undo.actionNamed',{title}),run:()=>restoreDeleted(entry.id)};
+    }
+    notify(tr('v32.feedback.2'),{action});
+  }
+  async function restoreDeleted(binId){
+    const {error}=await client.rpc('v20_restore_deleted',{target_id:binId});
+    if(error){notify(friendlyError(error,tr),{error:true});return;}
+    await reload();notify(tr('undo.done'));
   }
   // Bollette con il file originale nell'archivio (home_documents.bill_id): pulsante per riscaricarlo.
   async function loadBillFiles(){
@@ -458,7 +478,9 @@ export default function MainApp({initialRecovery=false}) {
     const twin=twins.findDuplicate(item,data.bills);
     if(twin&&!(await askConfirm(tr('duplicates.confirmSave',{title:twin.title||twin.supplier,amount:money(twin.amount),date:longDate(twin.due_date)}),{confirmLabel:tr('duplicates.saveAnyway')}))){setBusy(false);return;}
     // Stima ancora aperta della stessa utenza: dopo il salvataggio si propone di toglierla.
-    const estimate=twins.matchingEstimate(item,data.bills,{frequencies:new Map((data.utilities||[]).map(u=>[u.id,u.frequency]))});
+    // «Sostituisci» da una stima vecchia (lib/stale-estimates.mjs): si toglie quella, senza chiedere.
+    const chosen=form.replaces_estimate?data.bills.find(b=>b.id===form.replaces_estimate&&b.is_estimate&&!b.paid_at):null;
+    const estimate=chosen?null:twins.matchingEstimate(item,data.bills,{frequencies:new Map((data.utilities||[]).map(u=>[u.id,u.frequency]))});
     let savedBillId=null;
     if(demo)localUpdate('bills',x=>[...x,{...item,id:uuid()}]);
     else {const {data:created,error}=await client.from('bills').insert({...item,user_id:user.id,home_id:activeHomeId}).select('id').single(); if(error){notify(error.code==='23505'?tr('v32.payment.duplicate'):friendlyError(error,tr),{error:true});setBusy(false);return;}savedBillId=created.id;await reload();}
@@ -493,7 +515,8 @@ export default function MainApp({initialRecovery=false}) {
       try {const {data:{session}}=await client.auth.getSession();const response=await fetch('/api/mail/documents',{method:'PATCH',headers:{Authorization:`Bearer ${session?.access_token||''}`,'Content-Type':'application/json'},body:JSON.stringify({id:form.mail_doc_id,action:'imported',bill_id:savedBillId})});const outcome=await response.json().catch(()=>({}));if(!response.ok)throw shownError(apiErrorText(outcome,tr,'import.mailArchiveFailed'));const warning=apiText(outcome.warning,tr);if(warning)postSaveWarning=[postSaveWarning,warning].filter(Boolean).join(' · ');setMailRefresh(x=>x+1);}catch(error){postSaveWarning=tr('import.mailStillPending',{detail:friendlyError(error,tr)});}
     }
     setModal(null);setBusy(false);notify(postSaveWarning||tr('v32.payment.saved'),{error:Boolean(postSaveWarning)});
-    if(estimate)await removeEstimate(estimate);
+    if(chosen)await dropEstimates([chosen.id],{ask:false});
+    else if(estimate)await removeEstimate(estimate);
   }
   const longDate=iso=>formatDay(iso,{day:'numeric',month:'long',year:'numeric'});
   // Togliere la stima di un'utenza quando è arrivata la bolletta vera (solo se è ancora una stima aperta).
@@ -504,6 +527,25 @@ export default function MainApp({initialRecovery=false}) {
     const {data:gone,error}=await client.from('bills').delete().eq('id',estimate.id).eq('is_estimate',true).is('paid_at',null).select('id');
     if(error){notify(friendlyError(error,tr),{error:true});return;}
     await reload();notify(tr(gone?.length?'duplicates.estimateRemoved':'v32.flow.changedByOther'));
+  }
+  // Togliere stime ancora aperte (solo se sono ancora stime non pagate: un altro membro può averle
+  // cambiate). ask: conferma con il nome (una) o il numero (più di una).
+  async function dropEstimates(ids,{ask=true,title=''}={}){
+    if(!canWrite||!ids.length)return false;
+    const named=title||data.bills.find(b=>b.id===ids[0])?.title||'';
+    if(ask&&!(await askConfirm(ids.length===1?tr('stale.removeConfirm',{title:named}):tr('stale.removeManyConfirm',{count:ids.length}),{confirmLabel:tr('stale.remove'),danger:true})))return false;
+    if(demo){localUpdate('bills',x=>x.filter(b=>!ids.includes(b.id)));notify(tr('stale.removed',{count:ids.length}));return true;}
+    const {data:gone,error}=await client.from('bills').delete().in('id',ids).eq('is_estimate',true).is('paid_at',null).select('id');
+    if(error){notify(friendlyError(error,tr),{error:true});return false;}
+    await reload();
+    notify(gone?.length?tr('stale.removed',{count:gone.length}):tr('v32.flow.changedByOther'));
+    return Boolean(gone?.length);
+  }
+  // Aprire la bolletta vera al posto di una stima: stessi dati, importo da scrivere.
+  function replaceEstimate(estimate){
+    if(!canWrite){notify(tr('v32.feedback.30'),{error:true});return;}
+    setForm({...billDefault,title:estimate.title||'',supplier:estimate.supplier||'',category:estimate.category||'Altro',amount:'',due_date:estimate.due_date,replaces_estimate:estimate.id});
+    setModal('bill');
   }
   async function saveUtility(e) {
     e.preventDefault();if(!canWrite)return notify(tr('v32.feedback.3'));setBusy(true);
@@ -809,6 +851,15 @@ export default function MainApp({initialRecovery=false}) {
     import('../lib/bill-duplicates.mjs').then(m=>{if(live)setDuplicates(m.duplicatePairs(bills,{dismissed:m.readDismissed(localStorage,m.dismissedKey(user?.id,activeHomeId)),limit:200,frequencies:utilityFrequency}));}).catch(()=>{});
     return()=>{live=false;};
   },[bills,user?.id,activeHomeId,dismissVersion,utilityFrequency]);
+  // Stime vecchie da sistemare (lib/stale-estimates.mjs): solo con «Bollette» aperta.
+  const [stale,setStale]=useState([]);
+  useEffect(()=>{
+    if(!billsOpen){setStale([]);return;}
+    let live=true;
+    import('../lib/stale-estimates.mjs').then(m=>{if(live)setStale(m.staleEstimates(bills,{today,frequencies:utilityFrequency}));}).catch(()=>{});
+    return()=>{live=false;};
+  },[billsOpen,bills,today,utilityFrequency]);
+  const staleReplaced=stale.filter(r=>r.replacement);
   async function notDuplicates(pair){
     const m=await import('../lib/bill-duplicates.mjs'),key=m.dismissedKey(user?.id,activeHomeId);
     const set=m.readDismissed(localStorage,key);set.add(pair.key);m.saveDismissed(localStorage,key,set);
@@ -936,6 +987,10 @@ export default function MainApp({initialRecovery=false}) {
           {duplicates.length>0&&<section className="panel duplicates-panel" aria-labelledby="duplicates-title"><div className="panel-header"><div><h2 id="duplicates-title"><Files size={17} aria-hidden="true"/> {tr('duplicates.title',{count:duplicates.length})}</h2><p>{tr('duplicates.help')}</p></div></div>
             <ul className="duplicate-list">{duplicates.slice(0,10).map(pair=><DuplicatePair key={pair.key} pair={pair} canWrite={canWrite} onDelete={b=>deleteRow('bills',b.id)} onDismiss={notDuplicates}/>)}</ul>
             {duplicates.length>10&&<p className="helper-text duplicate-more">{tr('duplicates.more',{count:duplicates.length-10})}</p>}</section>}
+          {stale.length>0&&<section className="panel stale-panel" aria-labelledby="stale-title"><div className="panel-header"><div><h2 id="stale-title"><Clock3 size={17} aria-hidden="true"/> {tr('stale.title',{count:stale.length})}</h2><p>{tr('stale.help',{amount:money(stale.reduce((sum,r)=>sum+Math.round(Number(r.estimate.amount||0)*100),0)/100)})}</p></div>{canWrite&&staleReplaced.length>0&&<button type="button" className="btn btn-soft" onClick={()=>dropEstimates(staleReplaced.map(r=>r.estimate.id))}>{tr('stale.removeReplaced',{count:staleReplaced.length})}</button>}</div>
+            <ul className="stale-list">{stale.slice(0,10).map(({estimate:e,late,replacement:r})=><li className="stale-item" key={e.id}><div className="mini-bill-info"><b>{e.title}</b><small>{tr('stale.detail',{date:formatDay(e.due_date,{day:'numeric',month:'short',year:'numeric'}),amount:money(e.amount),count:late})}</small>{r&&<small className="stale-replaced">{tr('stale.replacedBy',{title:r.title||r.supplier,date:formatDay(r.due_date,{day:'numeric',month:'short',year:'numeric'}),amount:money(r.amount)})}</small>}</div>
+              {canWrite&&<div className="stale-actions"><button type="button" className="btn btn-soft" onClick={()=>dropEstimates([e.id],{title:e.title})} aria-label={tr('stale.removeNamed',{title:e.title})}>{tr('stale.remove')}</button>{!r&&<><button type="button" className="btn btn-soft" onClick={()=>replaceEstimate(e)} aria-label={tr('stale.replaceNamed',{title:e.title})}>{tr('stale.replace')}</button><button type="button" className="btn btn-soft" onClick={()=>pay(e)} aria-label={tr('stale.paidNamed',{title:e.title,amount:money(e.amount)})}>{tr('stale.paid')}</button></>}</div>}</li>)}</ul>
+            {stale.length>10&&<p className="helper-text stale-more">{tr('stale.more',{count:stale.length-10})}</p>}</section>}
           <section className="panel padded"><div className="table-controls"><div className="searchbox"><Search size={18} aria-hidden="true"/><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder={tr('bills.search')} aria-label={tr('bills.search')}/></div><div className="filter-tabs">{[['all',tr('general.all')],['unpaid',tr('bills.filter.unpaid')],['soon',tr('bills.filter.soon')],['paid',tr('bills.filter.paid')]].map(([k,label])=><button key={k} onClick={()=>setBillFilter(k)} className={billFilter===k?'selected':''} aria-pressed={billFilter===k}>{label}</button>)}</div></div>
             {filteredBills.length?<div className="table-scroll"><table className="bills-table"><thead><tr><th>{tr('bills.column.bill')}</th><th>{tr('bills.column.due')}</th><th>{tr('bills.column.amount')}</th><th>{tr('bills.column.status')}</th><th>{tr('bills.column.actions')}</th></tr></thead><tbody>{visibleBills.map(b=><tr key={b.id}><td><div className="table-identity"><CategoryIcon value={b.category}/><div><b>{b.title}</b><small>{b.supplier||tr('billCategory.'+b.category)} {b.is_estimate?' · '+tr('bills.estimated'):''}</small></div></div></td><td><DateText iso={b.due_date}/></td><td className="amount-cell">{money(b.amount)}</td><td><Status bill={b}/>{high.has(b.id)&&<HighBillTag info={high.get(b.id)}/>}</td><td><div className="actions"><button className={`action-btn ${b.paid_at?'muted-action':'pay-action'}`} title={b.paid_at?tr('demo.bill.reopen'):tr('demo.bill.markPaid')} onClick={()=>pay(b)}>{b.paid_at?<RefreshCcw size={16}/>:<Check size={17}/>}</button>{billFiles.has(b.id)&&<button className="action-btn muted-action" title={tr('bill.downloadFile',{name:billFiles.get(b.id).name})} aria-label={tr('bill.downloadFile',{name:billFiles.get(b.id).name})} onClick={()=>downloadBillFile(b)}><Download size={16}/></button>}<button className="action-btn muted-action" title={tr('ui.delete')} onClick={()=>deleteRow('bills',b.id)}><Trash2 size={16}/></button></div></td></tr>)}</tbody></table>{filteredBills.length>visibleBills.length&&<div className="bills-more"><button type="button" className="btn btn-soft" onClick={()=>setBillRows(n=>n+BILL_PAGE)}>{tr('bills.showMore',{count:Math.min(BILL_PAGE,filteredBills.length-visibleBills.length)})}</button><small className="muted">{tr('bills.shownOf',{shown:visibleBills.length,total:filteredBills.length})}</small></div>}</div>:<Empty icon={Filter} title={tr('bills.empty.title')} body={tr('bills.empty.help')} action={()=>openModal('bill')} button={tr('form.addBill')}/>}</section>
         </>}

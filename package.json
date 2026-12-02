@@ -66,6 +66,8 @@
     "test:toasts": "node scripts/prove-avvisi.mjs",
     "test:app-dialogs": "node scripts/prove-finestre-app.mjs",
     "test:sos": "node scripts/prove-sos-cifrate.mjs",
+    "test:stale-estimates": "node scripts/prove-stime-vecchie.mjs",
+    "test:undo": "node scripts/prove-annulla.mjs",
     "test:taxcal": "node scripts/prove-scadenze-fiscali.mjs",
     "test:many-sections": "node scripts/prove-molti-dati-sezioni.mjs",
     "test:automations": "node scripts/prove-automazioni.mjs",

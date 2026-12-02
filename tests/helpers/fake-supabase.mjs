@@ -162,6 +162,17 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
       if (lease.tenant_id === user.id) { report.tenant_signed_at ||= new Date().toISOString(); return 'tenant'; }
       throw Object.assign(new Error('Non sei parte di questo contratto'), { code: '42501' });
     },
+    // Come migrate_v75: rimette la riga com'era (entro 30 giorni, solo chi può scrivere nello spazio).
+    v20_restore_deleted: ({ target_id }, _s, user) => {
+      const entry = table('home_recycle_bin').find(e => e.id === target_id && !e.restored_at && Date.parse(e.deleted_at) > Date.now() - 30 * 864e5);
+      if (!entry) throw Object.assign(new Error('Elemento non più recuperabile'), { code: 'P0001' });
+      const role = entry.home_id ? table('home_members').find(m => m.home_id === entry.home_id && m.user_id === user.id)?.role : (entry.user_id === user.id ? 'owner' : null);
+      if (!['owner', 'editor'].includes(role)) throw Object.assign(new Error('Accesso negato'), { code: 'P0001' });
+      if (table(entry.source_table).some(r => r.id === entry.record_id)) throw Object.assign(new Error('duplicate key'), { code: '23505' });
+      table(entry.source_table).push({ ...entry.snapshot, id: entry.record_id });
+      entry.restored_at = new Date().toISOString();
+      return entry.record_id;
+    },
     create_home: ({ home_name }, _s, user) => {
       const id = `10000000-0000-4000-8000-${String(table('homes').length + 1).padStart(12, '0')}`;
       table('homes').push({ id, name: home_name, owner_id: user.id, created_at: new Date().toISOString() });
@@ -424,6 +435,15 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
     if (req.method === 'DELETE') {
       const list = selected();
       state.tables[name] = rows.filter(r => !list.includes(r));
+      // Come il trigger v20_audit (migrate_v75): bollette, attività e spesa eliminate vanno nel cestino.
+      if (['bills', 'house_tasks', 'home_shopping'].includes(name)) {
+        const bin = state.tables.home_recycle_bin ||= [];
+        for (const r of list) {
+          const old = bin.find(e => e.source_table === name && e.record_id === r.id);
+          const entry = { user_id: r.user_id || r.created_by || caller?.id, home_id: r.home_id || null, source_table: name, record_id: r.id, snapshot: { ...r }, deleted_by: caller?.id || null, deleted_at: new Date().toISOString(), restored_at: null };
+          if (old) Object.assign(old, entry); else bin.push({ id: `bin-${bin.length + 1}`, ...entry });
+        }
+      }
       return reply(list);
     }
     return send(405, { message: 'metodo non gestito' });
