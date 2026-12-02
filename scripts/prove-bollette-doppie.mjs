@@ -2,6 +2,7 @@
 // sera):
 // - nell'elenco delle bollette: «Possibile doppione» con le due bollette, il motivo e le scelte; le
 //   bollette mensili con lo stesso importo non sono doppioni; accessibilità nei due temi;
+// - nella campanella le stesse coppie, con il collegamento a Bollette (2 dicembre 2026);
 // - «Elimina questa» toglie la bolletta in più; «Non sono doppioni» nasconde la coppia anche dopo aver
 //   ricaricato la pagina;
 // - salvare a mano una bolletta già registrata: la finestra lo dice; «Annulla» non salva, «Salva lo
@@ -88,6 +89,17 @@ try {
   const dark = await ui.axe();
   check(!dark.length, `axe nel tema scuro: ${dark.join(', ') || 'nessun problema'}`);
   await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
+
+  // Campanella: le coppie anche lì (da qualunque strada siano arrivate), con il collegamento a Bollette.
+  await ui.go(tr('nav.dashboard'));
+  await page.locator('.bell-button').click();
+  const bell = page.locator('.bell-popover');
+  const bellText = (await bell.innerText().catch(() => '')).replace(/\s+/g, ' ');
+  check(bellText.includes(tr('duplicates.title', { count: 2 })) && bellText.includes(tr('duplicates.bellSame', { other: 'Bolletta luce' })), `campanella: «${tr('duplicates.title', { count: 2 })}» con la coppia della luce`);
+  check(await page.locator('.bell-button .notification-dot').count() === 1, 'pallino sulla campanella');
+  await bell.getByRole('button', { name: tr('duplicates.bellOpen') }).first().click();
+  await main.locator('.bills-table').waitFor({ timeout: 5000 });
+  check(await panel.count() === 1, 'dalla campanella si arriva in Bollette, al pannello');
 
   // 2. «Elimina questa»: chiede conferma e toglie solo quella.
   await panel.getByRole('button', { name: deleteLabel }).click();
