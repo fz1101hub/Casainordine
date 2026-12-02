@@ -36,13 +36,13 @@ export default function HealthExpenses({ client, demo, user, homeId, person, app
   async function linkTax(expense) {
     const row = { ...expenseTaxItem(expense, person), user_id: user.id, home_id: homeId || null };
     const { data, error } = await client.from('home_tax_items').insert(row).select('id,source_id').single();
-    if (error && error.code !== '23505') { onNotify(friendlyError(error, tr)); return false; }
+    if (error && error.code !== '23505') { onNotify(friendlyError(error, tr),{error:true}); return false; }
     setTaxLinks(map => new Map(map).set(expense.id, data?.id || true));
     return true;
   }
   async function unlinkTax(expense) {
     const { error } = await client.from('home_tax_items').delete().eq('source', 'health_expense').eq('source_id', expense.id);
-    if (error) { onNotify(friendlyError(error, tr)); return false; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return false; }
     setTaxLinks(map => { const next = new Map(map); next.delete(expense.id); return next; });
     return true;
   }
@@ -52,12 +52,12 @@ export default function HealthExpenses({ client, demo, user, homeId, person, app
     const { id, in730, ...input } = form;
     const result = normalizeExpense({ ...input, appointment_id: input.appointment_id || null }, today);
     if (result.error) { onNotify(tr(result.error)); return; }
-    if (!id && mine.length >= HEALTH_LIMITS.expensesPerPerson) { onNotify(tr('health.error.expenseLimit')); return; }
+    if (!id && mine.length >= HEALTH_LIMITS.expensesPerPerson) { onNotify(tr('health.error.expenseLimit'),{error:true}); return; }
     setWorking(true);
     try {
       let saved;
       if (id) {
-        if (!demo) { const { error } = await client.from('health_expenses').update(result.value).eq('id', id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+        if (!demo) { const { error } = await client.from('health_expenses').update(result.value).eq('id', id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
         saved = { ...expenses.find(e => e.id === id), ...result.value };
         setExpenses(list => list.map(e => (e.id === id ? saved : e)));
       } else if (demo) {
@@ -65,7 +65,7 @@ export default function HealthExpenses({ client, demo, user, homeId, person, app
         setExpenses(list => [...list, saved]);
       } else {
         const { data, error } = await client.from('health_expenses').insert({ ...result.value, person_id: person.id }).select('*').single();
-        if (error) { onNotify(friendlyError(error, tr)); return; }
+        if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
         saved = data; setExpenses(list => [...list, data]);
       }
       // Spese detraibili: aggiunta, aggiornata o tolta insieme alla spesa.
@@ -76,7 +76,7 @@ export default function HealthExpenses({ client, demo, user, homeId, person, app
         else if (in730 && linked) {
           const { tax_year, description, amount_cents, paid_on, payment_method, cash_ok } = expenseTaxItem(saved, person);
           const { error } = await client.from('home_tax_items').update({ tax_year, description, amount_cents, paid_on, payment_method, cash_ok }).eq('source', 'health_expense').eq('source_id', saved.id);
-          if (error) onNotify(friendlyError(error, tr)); else note = tr('health.expenseIn730');
+          if (error) onNotify(friendlyError(error, tr),{error:true}); else note = tr('health.expenseIn730');
         } else if (!in730 && linked) await unlinkTax(saved);
       }
       onNotify([tr(id ? 'health.expenseUpdated' : 'health.expenseSaved', { amount: money(saved.amount_cents) }), note].filter(Boolean).join(' '));
@@ -87,7 +87,7 @@ export default function HealthExpenses({ client, demo, user, homeId, person, app
 
   async function remove(expense) {
     if (!(await askConfirm(tr(taxLinks.has(expense.id) ? 'health.expenseDeleteConfirm730' : 'health.expenseDeleteConfirm', { description: expense.description }), { danger: true }))) return;
-    if (!demo) { const { error } = await client.from('health_expenses').delete().eq('id', expense.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('health_expenses').delete().eq('id', expense.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setExpenses(list => list.filter(e => e.id !== expense.id));
     setTaxLinks(map => { const next = new Map(map); next.delete(expense.id); return next; });
     onNotify(tr('health.expenseDeleted'));

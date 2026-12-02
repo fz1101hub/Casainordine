@@ -40,7 +40,7 @@ function SeasonalSection({ client, demo, user, homeId, canWrite, onNotify = () =
     setLoading(false);
     const error = settings.error || marks.error;
     if (error) {
-      if (MISSING_TABLE.has(error.code)) setMissing(true); else notifyNow(friendlyError(error, trNow));
+      if (MISSING_TABLE.has(error.code)) setMissing(true); else notifyNow(friendlyError(error, trNow),{error:true});
       return;
     }
     setMissing(false);
@@ -60,7 +60,7 @@ function SeasonalSection({ client, demo, user, homeId, canWrite, onNotify = () =
         ? await client.from('home_seasonal_settings').update(profile).eq('id', saved.id)
         : await client.from('home_seasonal_settings').insert({ ...profile, home_id: homeId || null });
       setWorking(false);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       await load();
     } else setSaved({ ...profile });
     onNotify(tr('seasonal.profileSaved'));
@@ -72,7 +72,7 @@ function SeasonalSection({ client, demo, user, homeId, canWrite, onNotify = () =
     else {
       const { error } = await client.from('home_seasonal_done').insert({ ...row, home_id: homeId || null });
       // Già segnata da qualcun altro della casa: basta ricaricare.
-      if (error && error.code !== '23505') { onNotify(friendlyError(error, tr)); return; }
+      if (error && error.code !== '23505') { onNotify(friendlyError(error, tr),{error:true}); return; }
       await load();
     }
     onNotify(tr('seasonal.markedDone'));
@@ -82,7 +82,7 @@ function SeasonalSection({ client, demo, user, homeId, canWrite, onNotify = () =
     if (!entry.done) return;
     if (!demo) {
       const { error } = await client.from('home_seasonal_done').delete().eq('id', entry.done.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setDone(list => list.filter(row => row.id !== entry.done.id));
     onNotify(tr('seasonal.undone'));

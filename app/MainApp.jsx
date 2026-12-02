@@ -18,6 +18,7 @@ import { selectAll } from '../lib/select-all.mjs';
 import { textMatches } from '../lib/search-text.mjs';
 import { downloadCalendar } from '../lib/calendar-download.js';
 import { PasswordRecoveryDialog, DeleteAccountPanel } from './AccountSecurity';
+import { nextToast } from '../lib/toast.mjs';
 import Auth, { AppLoading } from './AuthScreen';
 import { clearPasswordUpgrade, needsPasswordUpgrade } from '../lib/password-policy.mjs';
 import { MENU_TOP, MENU_GROUPS, MENU_BOTTOM, toggleGroup, withPageGroup, readOpenGroups, saveOpenGroups } from '../lib/menu-groups.mjs';
@@ -186,7 +187,9 @@ function CategoryIcon({value}) {
     {value==='Luce'?<Zap size={19}/>:value==='Internet'?<Cloud size={18}/>:value==='Acqua'?<span>◒</span>:value==='Gas'?<span>♨</span>:<House size={18}/>}
   </span>;
 }
-function Toast({message,onClose}) { const {t}=useLanguage(); return message && <div className="toast" role="status">{message}<button onClick={onClose} aria-label={t('ui.close')}><X size={16}/></button></div>; }
+// Avviso in basso: gli errori con role="alert" (letti subito) e un altro colore; errore e riuscita
+// della stessa azione insieme (lib/toast.mjs). key: un avviso nuovo si annuncia di nuovo.
+function Toast({message,onClose}) { const {t}=useLanguage(); return message?.text ? <div key={message.at} className={message.error?'toast toast-error':'toast'} role={message.error?'alert':'status'}>{message.text}<button onClick={onClose} aria-label={t('ui.close')}><X size={16}/></button></div> : null; }
 function Empty({icon:Icon,title,body,action,button}) {return <div className="empty-state"><div className="empty-icon"><Icon size={24}/></div><h3>{title}</h3><p>{body}</p>{action&&<button className="btn btn-primary" onClick={action}><Plus size={16}/>{button}</button>}</div>;}
 
 // Esiti del ritorno da Google/Microsoft (app/api/mail/callback/route.js).
@@ -209,7 +212,7 @@ export default function MainApp({initialRecovery=false}) {
   const homeMembership=homes.find(h=>h.home_id===activeHomeId);
   const canWrite=!activeHomeId||['owner','editor'].includes(homeMembership?.role);
   const [modal,setModal] = useState(null), [form,setForm] = useState({});
-  const [toast,setToast] = useState(''),[busy,setBusy] = useState(false);
+  const [toast,setToast] = useState(null),[busy,setBusy] = useState(false);
   const [search,setSearch] = useState(''), [billFilter,setBillFilter] = useState('all'), [bellOpen,setBellOpen] = useState(false);
   const [integration,setIntegration] = useState(null), [newToken,setNewToken] = useState('');
   const [documentState,setDocumentState] = useState({busy:false,message:''});
@@ -222,7 +225,8 @@ export default function MainApp({initialRecovery=false}) {
   const [documentFile,setDocumentFile]=useState(null),[billFiles,setBillFiles]=useState(()=>new Map());
   const [ratePlan,setRatePlan]=useState(null), [ratePaste,setRatePaste]=useState(''), [rateUnit,setRateUnit]=useState(''), [rateSupplier,setRateSupplier]=useState('Condominio'), [billPaste,setBillPaste]=useState('');
 
-  const notify = txt=>{setToast(txt);};
+  // {error:true}: il messaggio è un errore (non si perde sotto un «Salvato» che arriva subito dopo).
+  const notify = (txt,{error=false}={})=>{setToast(old=>nextToast(old,txt,{error}));};
   const homesSeq=useRef(0), dataSeq=useRef(0), dataHome=useRef(undefined);
   // Dati caricati almeno una volta: prima «Per cominciare» compariva per un attimo anche a chi ha già
   // bollette, mentre si caricavano.
@@ -239,7 +243,7 @@ export default function MainApp({initialRecovery=false}) {
     const uid=session?.user?.id;if(!uid)return;
     const {data:membership,error}=await client.from('home_members').select('home_id,role,homes(id,name,owner_id)').eq('user_id',uid).order('joined_at');
     if(seq!==homesSeq.current)return;
-    if(error){if(error.code!=='42P01')notify(trNow('v32.flow.homesError',{error:friendlyError(error,trNow)}));return;}
+    if(error){if(error.code!=='42P01')notify(trNow('v32.flow.homesError',{error:friendlyError(error,trNow)}),{error:true});return;}
     const allowed=membership||[];
     setHomes(allowed);
     setActiveHomeId(old=>old && !allowed.some(h=>h.home_id===old)?null:old);
@@ -272,7 +276,7 @@ export default function MainApp({initialRecovery=false}) {
     // liste vuote farebbero credere che non ci sia nessuna bolletta da pagare. Quelli di un'altra
     // casa invece non devono restare sotto il nome di questa.
     if (err) {
-      notify(trNow('v32.flow.loadError',{error:friendlyError(err.error,trNow)}));
+      notify(trNow('v32.flow.loadError',{error:friendlyError(err.error,trNow)}),{error:true});
       if (dataHome.current===(activeHomeId||null)) return;
     }
     dataHome.current=err?undefined:(activeHomeId||null);
@@ -305,7 +309,7 @@ export default function MainApp({initialRecovery=false}) {
     client.from('home_former_members').select('user_id,display_name').eq('home_id',activeHomeId).then(({data,error})=>{if(current)setFormerMembers(error?[]:data||[]);});
     client.from('home_members').select('user_id,email,role').eq('home_id',activeHomeId).then(({data,error})=>{
       if(!current)return;
-      if(error)notify(friendlyError(error,trNow));else setHomeMembers(data||[]);
+      if(error)notify(friendlyError(error,trNow),{error:true});else setHomeMembers(data||[]);
     });
     return ()=>{current=false;};
   },[client,activeHomeId,homes,trNow]);
@@ -402,7 +406,7 @@ export default function MainApp({initialRecovery=false}) {
     savingRows.current.add(rowKey);
     try {
       const {data,error} = await guard(client.from(table).update(patch).eq('id',id)).select('id');
-      if(error) {notify(friendlyError(error,tr));return false;}
+      if(error) {notify(friendlyError(error,tr),{error:true});return false;}
       await reload();
       if(!data?.length){notify(tr('v32.flow.changedByOther'));return false;}
       return true;
@@ -413,7 +417,7 @@ export default function MainApp({initialRecovery=false}) {
     if (!(await askConfirm(tr('v32.flow.deleteConfirm'),{danger:true}))) return;
     if(demo){localUpdate(key,rows=>rows.filter(x=>x.id!==id));notify(tr('v32.feedback.2'));return;}
     const {data,error}=await client.from(table).delete().eq('id',id).select('id');
-    if(error)notify(friendlyError(error,tr));else{await reload();notify(tr(data?.length?'v32.feedback.2':'v32.flow.changedByOther'));}
+    if(error)notify(friendlyError(error,tr),{error:true});else{await reload();notify(tr(data?.length?'v32.feedback.2':'v32.flow.changedByOther'));}
   }
   // Bollette con il file originale nell'archivio (home_documents.bill_id): pulsante per riscaricarlo.
   async function loadBillFiles(){
@@ -429,7 +433,7 @@ export default function MainApp({initialRecovery=false}) {
   async function downloadBillFile(bill){
     const doc=billFiles.get(bill.id);if(!doc)return;
     try{const {downloadStoredFile}=await import('../lib/file-download.js');await downloadStoredFile(client,{path:doc.storage_path,name:doc.name,type:doc.mime_type});}
-    catch(err){notify(tr('extra.archive.unavailable',{error:friendlyError(err,tr)}));}
+    catch(err){notify(tr('extra.archive.unavailable',{error:friendlyError(err,tr)}),{error:true});}
   }
   async function saveBill(e) {
     e.preventDefault();if(!canWrite)return notify(tr('v32.feedback.3'));
@@ -457,7 +461,7 @@ export default function MainApp({initialRecovery=false}) {
     const estimate=twins.matchingEstimate(item,data.bills,{frequencies:new Map((data.utilities||[]).map(u=>[u.id,u.frequency]))});
     let savedBillId=null;
     if(demo)localUpdate('bills',x=>[...x,{...item,id:uuid()}]);
-    else {const {data:created,error}=await client.from('bills').insert({...item,user_id:user.id,home_id:activeHomeId}).select('id').single(); if(error){notify(error.code==='23505'?tr('v32.payment.duplicate'):friendlyError(error,tr));setBusy(false);return;}savedBillId=created.id;await reload();}
+    else {const {data:created,error}=await client.from('bills').insert({...item,user_id:user.id,home_id:activeHomeId}).select('id').single(); if(error){notify(error.code==='23505'?tr('v32.payment.duplicate'):friendlyError(error,tr),{error:true});setBusy(false);return;}savedBillId=created.id;await reload();}
     let postSaveWarning='';
     // A detected Italian IBAN is hashed locally and never saved in full.
     // The security check only queues a review; it does not authorize the payee or confirm payment.
@@ -488,7 +492,7 @@ export default function MainApp({initialRecovery=false}) {
     if(form.mail_doc_id && !demo){
       try {const {data:{session}}=await client.auth.getSession();const response=await fetch('/api/mail/documents',{method:'PATCH',headers:{Authorization:`Bearer ${session?.access_token||''}`,'Content-Type':'application/json'},body:JSON.stringify({id:form.mail_doc_id,action:'imported',bill_id:savedBillId})});const outcome=await response.json().catch(()=>({}));if(!response.ok)throw shownError(apiErrorText(outcome,tr,'import.mailArchiveFailed'));const warning=apiText(outcome.warning,tr);if(warning)postSaveWarning=[postSaveWarning,warning].filter(Boolean).join(' · ');setMailRefresh(x=>x+1);}catch(error){postSaveWarning=tr('import.mailStillPending',{detail:friendlyError(error,tr)});}
     }
-    setModal(null);setBusy(false);notify(postSaveWarning||tr('v32.payment.saved'));
+    setModal(null);setBusy(false);notify(postSaveWarning||tr('v32.payment.saved'),{error:Boolean(postSaveWarning)});
     if(estimate)await removeEstimate(estimate);
   }
   const longDate=iso=>formatDay(iso,{day:'numeric',month:'long',year:'numeric'});
@@ -498,7 +502,7 @@ export default function MainApp({initialRecovery=false}) {
     if(!(await askConfirm(tr('duplicates.estimateConfirm',{title:estimate.title||estimate.supplier,amount:money(estimate.amount),date:longDate(estimate.due_date)}),{confirmLabel:tr('duplicates.removeEstimate')})))return;
     if(demo){localUpdate('bills',x=>x.filter(b=>b.id!==estimate.id));notify(tr('duplicates.estimateRemoved'));return;}
     const {data:gone,error}=await client.from('bills').delete().eq('id',estimate.id).eq('is_estimate',true).is('paid_at',null).select('id');
-    if(error){notify(friendlyError(error,tr));return;}
+    if(error){notify(friendlyError(error,tr),{error:true});return;}
     await reload();notify(tr(gone?.length?'duplicates.estimateRemoved':'v32.flow.changedByOther'));
   }
   async function saveUtility(e) {
@@ -512,7 +516,7 @@ export default function MainApp({initialRecovery=false}) {
     if(demo){const id=uuid(); writeDemo({...data,utilities:[...data.utilities,{...item,id,next_due_date:following||item.next_due_date}],bills:[...data.bills,{...initialBill,id:uuid(),utility_id:id}]});}
     else {
       const {data:created,error}=await client.from('utilities').insert({...item,user_id:user.id,home_id:activeHomeId}).select('id').single();
-      if(error){notify(friendlyError(error,tr));setBusy(false);return;}
+      if(error){notify(friendlyError(error,tr),{error:true});setBusy(false);return;}
       const {error:billError}=await client.from('bills').insert({...initialBill,utility_id:created.id,user_id:user.id,home_id:activeHomeId});
       // Un problema dopo aver creato l'utenza si dice, e non viene coperto dal messaggio di successo
       // (prima «Utenza aggiunta…» sostituiva subito l'avviso: audit, 1° dicembre 2026).
@@ -536,7 +540,7 @@ export default function MainApp({initialRecovery=false}) {
     savingRows.current.add(quickKey);
     try {
       const {error}=await client.from('house_tasks').insert({...item,user_id:user.id,home_id:activeHomeId});
-      if(error){notify(friendlyError(error,tr));return false;}
+      if(error){notify(friendlyError(error,tr),{error:true});return false;}
       await reload();return true;
     } finally { savingRows.current.delete(quickKey); }
   }
@@ -544,7 +548,7 @@ export default function MainApp({initialRecovery=false}) {
     e.preventDefault();if(!canWrite)return notify(tr('v32.feedback.3'));setBusy(true);
     const item={title:form.title.trim(),due_date:form.due_date||null,done_at:null,...(activeHomeId?{assigned_to:form.assigned_to||null}:{})};
     if(demo)localUpdate('tasks',x=>[...x,{...item,id:uuid()}]);
-    else {const {error}=await client.from('house_tasks').insert({...item,user_id:user.id,home_id:activeHomeId});if(error){notify(friendlyError(error,tr));setBusy(false);return;}await reload();}
+    else {const {error}=await client.from('house_tasks').insert({...item,user_id:user.id,home_id:activeHomeId});if(error){notify(friendlyError(error,tr),{error:true});setBusy(false);return;}await reload();}
     setModal(null);setBusy(false);notify(tr('v32.feedback.8'));
   }
   async function addSupplier(e){
@@ -555,7 +559,7 @@ export default function MainApp({initialRecovery=false}) {
     if((data.suppliers||[]).some(s=>s.name.toLowerCase()===name.toLowerCase()&&s.category===supplierForm.category)){notify(tr('v32.feedback.11'));return;}
     const item={name,category:supplierForm.category,sender_email:address||null};
     if(demo)localUpdate('suppliers',rows=>[...(rows||[]),{id:uuid(),...item}]);
-    else {const {error}=await client.from('user_suppliers').insert({...item,user_id:user.id});if(error){notify(friendlyError(error,tr));return;}await reload();}
+    else {const {error}=await client.from('user_suppliers').insert({...item,user_id:user.id});if(error){notify(friendlyError(error,tr),{error:true});return;}await reload();}
     setSupplierForm({...supplierForm,name:'',sender_email:''});notify(tr('v32.feedback.12'));
   }
   async function prepareRatePlan(text,source,partial=false){
@@ -580,7 +584,7 @@ export default function MainApp({initialRecovery=false}) {
     const file=event.target.files?.[0];event.target.value='';if(!file)return;
     setDocumentState({busy:true,message:tr('import.readingRatePlan')});
     try{const {readRatePlanDocument}=await import('../lib/document-reader.js');const result=await readRatePlanDocument(file,progress=>setDocumentState({busy:true,message:tr(progress.key,progress.params)}));prepareRatePlan(result.text,file.name,result.partial);}
-    catch(e){notify(tr('v32.import.rateReadError',{detail:friendlyError(e,tr)}));}
+    catch(e){notify(tr('v32.import.rateReadError',{detail:friendlyError(e,tr)}),{error:true});}
     finally{setDocumentState({busy:false,message:''});}
   }
   async function saveRatePlan(){
@@ -606,13 +610,13 @@ export default function MainApp({initialRecovery=false}) {
       if(demo)localUpdate('bills',rows=>[...rows,...todo.map(row=>({...row,id:uuid()}))]);
       else {const {error}=await client.from('bills').upsert(todo.map(item=>({...item,user_id:user.id,home_id:activeHomeId})),{onConflict:'user_id,source,external_id',ignoreDuplicates:true});if(error)throw error;await reload();}
       setRatePlan(null);notify(tr('v32.import.rateSaved',{count:todo.length}));
-    }catch(e){notify(tr('v32.import.rateSaveError',{detail:friendlyError(e,tr)}));}
+    }catch(e){notify(tr('v32.import.rateSaveError',{detail:friendlyError(e,tr)}),{error:true});}
     finally{setBusy(false);}
   }
   async function updateSummaryPrefs(patch){
     if(demo){writeDemo({...data,profile:{...data.profile,...patch}});return;}
     const {error}=await client.from('profiles').update(patch).eq('id',user.id);
-    if(error)notify(friendlyError(error,tr));else await reload();
+    if(error)notify(friendlyError(error,tr),{error:true});else await reload();
   }
   // Solo se la bolletta è ancora com'era sullo schermo: se un altro membro l'ha già segnata pagata,
   // non si sovrascrive la sua data e si avvisa (niente doppio pagamento senza saperlo).
@@ -671,7 +675,7 @@ export default function MainApp({initialRecovery=false}) {
       if(demo)localUpdate('bills',x=>[...x,...fresh.map(b=>({...b,id:uuid()}))]);
       else {const {error}=await client.from('bills').insert(fresh.map(b=>({...b,user_id:user.id,home_id:activeHomeId})));if(error)throw error;await reload();}
       notify(tr('v32.import.csvSaved',{count:fresh.length,ignored:(errors.length?tr('v32.import.csvIgnored',{count:errors.length}):'')+(repeated.length?tr('duplicates.csvSavedSkipped',{count:repeated.length}):'')}));
-    } catch(e){notify(tr('v32.import.csvError',{detail:friendlyError(e,tr)}));}
+    } catch(e){notify(tr('v32.import.csvError',{detail:friendlyError(e,tr)}),{error:true});}
     finally{event.target.value='';}
   }
   async function documentImport(event) {
@@ -702,7 +706,7 @@ export default function MainApp({initialRecovery=false}) {
       const {captureProposal}=await import('../lib/capture.mjs');
       const proposal=captureProposal(extracted.text,extracted,data.bills);
       setCapture({file,fingerprint,extracted,choice:demo?'bill':proposal.suggested,...proposal});
-    }catch(error){notify(tr('v32.import.documentReadError',{detail:friendlyError(error,tr)}));}
+    }catch(error){notify(tr('v32.import.documentReadError',{detail:friendlyError(error,tr)}),{error:true});}
     finally{setDocumentState({busy:false,message:''});}
   }
   // Dopo la scelta nella finestra dell'acquisizione unica: bolletta → modulo della bolletta;
@@ -741,7 +745,7 @@ export default function MainApp({initialRecovery=false}) {
         paid:false,keep_file:keepFilePreference(),source:'document',external_id:fingerprint,mail_doc_id:document.id,import_file:file.name,
         import_document_type:extracted.documentType,ibanCandidate:extracted.ibanCandidate,mailSender:document.sender||'',mailSenderAuth:suggested.sender_auth==='reported_fail'?'fail':'unknown',import_warnings:[...(extracted.warnings||[]).map(key=>tr(key)),...(suggested.learned_supplier_hint?[tr(suggested.sender_match==='exact'?'import.senderHintExact':'import.senderHintDomain',{supplier:suggested.learned_supplier_hint})]:[]),...(suggested.sender_auth==='reported_fail'?[tr('import.senderAuthFailed')]:[])]});
       setModal('bill');notify(tr('v32.feedback.27'));
-    }catch(e){notify(tr('v32.import.emailReadError',{detail:friendlyError(e,tr)}));}
+    }catch(e){notify(tr('v32.import.emailReadError',{detail:friendlyError(e,tr)}),{error:true});}
     finally{setDocumentState({busy:false,message:''});}
   }
   async function authApi(method='GET') {
@@ -749,34 +753,34 @@ export default function MainApp({initialRecovery=false}) {
     const response=await fetch('/api/integration-key',{method,headers:{Authorization:`Bearer ${session?.access_token||''}`}});
     const payload=await response.json().catch(()=>({}));if(!response.ok)throw shownError(apiErrorText(payload,tr));return payload;
   }
-  async function loadIntegration() {if(demo)return;try{setIntegration(await authApi());}catch(e){notify(friendlyError(e,tr));}}
-  async function generateToken() {try{const p=await authApi('POST');setNewToken(p.token);await loadIntegration();notify(tr('v32.feedback.28'));}catch(e){notify(friendlyError(e,tr));}}
-  async function revokeToken() {if(!(await askConfirm(tr('v32.flow.revokeConfirm'),{danger:true})))return;try{await authApi('DELETE');setNewToken('');await loadIntegration();notify(tr('v32.feedback.29'));}catch(e){notify(friendlyError(e,tr));}}
+  async function loadIntegration() {if(demo)return;try{setIntegration(await authApi());}catch(e){notify(friendlyError(e,tr),{error:true});}}
+  async function generateToken() {try{const p=await authApi('POST');setNewToken(p.token);await loadIntegration();notify(tr('v32.feedback.28'));}catch(e){notify(friendlyError(e,tr),{error:true});}}
+  async function revokeToken() {if(!(await askConfirm(tr('v32.flow.revokeConfirm'),{danger:true})))return;try{await authApi('DELETE');setNewToken('');await loadIntegration();notify(tr('v32.feedback.29'));}catch(e){notify(friendlyError(e,tr),{error:true});}}
   async function toggleEmails() {
     const enabled=!data.profile?.reminders_enabled;
     if(demo){writeDemo({...data,profile:{...data.profile,reminders_enabled:enabled}});return;}
     const {error}=await client.from('profiles').update({reminders_enabled:enabled}).eq('id',user.id);
-    if(error)notify(friendlyError(error,tr));else await reload();
+    if(error)notify(friendlyError(error,tr),{error:true});else await reload();
   }
   // Email dei promemoria: scelta personale, separata dai promemoria nell'app e dalle push.
   async function toggleReminderEmails() {
     const enabled=data.profile?.reminder_emails===false;
     if(demo){writeDemo({...data,profile:{...data.profile,reminder_emails:enabled}});return;}
     const {error}=await client.from('profiles').update({reminder_emails:enabled}).eq('id',user.id);
-    if(error)notify(friendlyError(error,tr));else await reload();
+    if(error)notify(friendlyError(error,tr),{error:true});else await reload();
   }
   // Resoconto dell'anno per email a gennaio (v72): acceso di partenza, si spegne solo per sé.
   async function toggleYearEmail() {
     const enabled=data.profile?.year_report_email===false;
     if(demo){writeDemo({...data,profile:{...data.profile,year_report_email:enabled}});return;}
     const {error}=await client.from('profiles').update({year_report_email:enabled}).eq('id',user.id);
-    if(error)notify(friendlyError(error,tr));else await reload();
+    if(error)notify(friendlyError(error,tr),{error:true});else await reload();
   }
   async function toggleAutoPayment() {
     const enabled=!data.profile?.auto_confirm_payments;
     if(demo){writeDemo({...data,profile:{...data.profile,auto_confirm_payments:enabled}});return;}
     const {error}=await client.from('profiles').update({auto_confirm_payments:enabled}).eq('id',user.id);
-    if(error)notify(friendlyError(error,tr));else await reload();
+    if(error)notify(friendlyError(error,tr),{error:true});else await reload();
   }
   const loadIntegrationNow=useStableCallback(loadIntegration), signedInId=user?.id;
   useEffect(()=>{if(tab==='connect'&&!demo&&signedInId)loadIntegrationNow();},[tab,demo,signedInId,loadIntegrationNow]);
@@ -1001,6 +1005,6 @@ export default function MainApp({initialRecovery=false}) {
         {modal==='task'&&<><label>{tr('form.task')}<input autoFocus required maxLength={180} value={form.title||''} onChange={e=>setForm({...form,title:e.target.value})} placeholder={tr('form.taskPlaceholder')}/></label><label>{tr('form.taskDate')}<input type="date" value={form.due_date||''} onChange={e=>setForm({...form,due_date:e.target.value})}/></label>{activeHomeId&&<label>{tr('form.assignTo')}<select value={form.assigned_to||''} onChange={e=>setForm({...form,assigned_to:e.target.value})}><option value="">{tr('form.unassigned')}</option>{homeMembers.map(m=><option key={m.user_id} value={m.user_id}>{m.email}</option>)}</select></label>}</>}
         <div className="modal-actions"><button type="button" className="btn btn-soft" onClick={()=>setModal(null)}>{tr('general.cancel')}</button><button className="btn btn-primary" type="submit" disabled={busy}>{tr(busy?'form.saving':modal==='bill'?'form.confirmSave':modal==='utility'?'form.addUtility':'form.saveTask')}<Check size={17}/></button></div>
       </form></div></div>}
-    <Toast message={toast} onClose={()=>setToast('')}/>
+    <Toast message={toast} onClose={()=>setToast(null)}/>
   </div>;
 }

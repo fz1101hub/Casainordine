@@ -44,7 +44,7 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
     setLoading(false);
     if (ruleResult.error) {
       if (MISSING_TABLE.has(ruleResult.error.code)) setMissing(true);
-      else notifyNow(friendlyError(ruleResult.error, trNow));
+      else notifyNow(friendlyError(ruleResult.error, trNow),{error:true});
       return;
     }
     setMissing(false); setRules(ruleResult.data || []); setContracts(contractResult.data || []);
@@ -104,14 +104,14 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
   async function save(event) {
     event.preventDefault();
     const value = checked(); if (!value) return;
-    if (rules.length >= AUTOMATION_LIMITS.perSpace) { onNotify(tr('automation.error.limit')); return; }
+    if (rules.length >= AUTOMATION_LIMITS.perSpace) { onNotify(tr('automation.error.limit'),{error:true}); return; }
     if (demo) {
       setRules(list => [...list, { ...value, id: crypto.randomUUID(), created_at: new Date().toISOString() }]);
     } else {
       setWorking(true);
       const { error } = await client.from('home_automations').insert({ ...value, home_id: homeId || null });
       setWorking(false);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       await load();
     }
     onNotify(tr('automation.saved'));
@@ -122,7 +122,7 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
     const paused = !rule.paused;
     if (!demo) {
       const { error } = await client.from('home_automations').update({ paused }).eq('id', rule.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setRules(list => list.map(r => (r.id === rule.id ? { ...r, paused } : r)));
     onNotify(tr(paused ? 'automation.pausedDone' : 'automation.resumedDone'));
@@ -132,7 +132,7 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
     if (!(await askConfirm(tr('automation.deleteConfirm'), { danger: true }))) return;
     if (!demo) {
       const { error } = await client.from('home_automations').delete().eq('id', rule.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setRules(list => list.filter(r => r.id !== rule.id));
     if (preview?.key === rule.id) setPreview(null);

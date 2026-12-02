@@ -219,6 +219,9 @@ jobs:
       - name: Fine del prezzo bloccato (contratti e agenda)
         timeout-minutes: 4
         run: node scripts/prove-prezzo-bloccato.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Avvisi che non si coprono
+        timeout-minutes: 4
+        run: node scripts/prove-avvisi.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Scadenze fiscali di famiglia
         timeout-minutes: 4
         run: node scripts/prove-scadenze-fiscali.mjs http://localhost:3000 || (tail -50 next.log; exit 1)

@@ -93,7 +93,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     if (!fresh()) return;
     if (list.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow));
+      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow),{error:true});
       return;
     }
     const ids = (list.data || []).map(p => p.id);
@@ -108,7 +108,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     setStock(items.error ? [] : items.data || []);
     setShopping(list2.error ? [] : (list2.data || []).map(r => r.title));
     const failed = plan.error || done.error;
-    if (failed) { notifyNow(friendlyError(failed, trNow)); return; }
+    if (failed) { notifyNow(friendlyError(failed, trNow),{error:true}); return; }
     setMissing(false); setPets(list.data || []); setTasks(plan.data || []); setLog(done.data || []);
     setOlderFrom(ids.length ? historyStart(todayRome()) : null);
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
@@ -127,7 +127,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     const from = olderFrom, ids = pets.map(x => x.id);
     if (!from || !ids.length) return;
     const older = await selectIn((part, count) => client.from('home_pet_log').select('*', count ? { count: 'exact' } : undefined).in('pet_id', part).lt('done_on', from).order('done_on', { ascending: false }).order('id'), ids);
-    if (older.error) { onNotify(friendlyError(older.error, tr)); return; }
+    if (older.error) { onNotify(friendlyError(older.error, tr),{error:true}); return; }
     setLog(list => mergeById(list, older.data || [], (a, b) => b.done_on.localeCompare(a.done_on) || String(a.id).localeCompare(String(b.id))));
     setOlderFrom(null);
     if (!(older.data || []).length) onNotify(tr('older.none'));
@@ -160,10 +160,10 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
       rows.push({ ...result.value, pet_id: petId });
     }
     if (!rows.length) return [];
-    if ((tasksBy.get(petId) || []).length + rows.length > PET_LIMITS.tasksPerPet) { onNotify(tr('pets.error.taskLimit')); return null; }
+    if ((tasksBy.get(petId) || []).length + rows.length > PET_LIMITS.tasksPerPet) { onNotify(tr('pets.error.taskLimit'),{error:true}); return null; }
     if (demo) { const made = rows.map(r => ({ ...r, id: uid() })); setTasks(all => [...all, ...made]); return made; }
     const { data, error } = await client.from('home_pet_tasks').insert(rows).select('*');
-    if (error) { onNotify(friendlyError(error, tr)); return null; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return null; }
     setTasks(all => [...all, ...(data || [])]);
     return data || [];
   }
@@ -174,14 +174,14 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     if (result.error) { onNotify(tr(result.error)); return; }
     const chosen = form.id ? [] : proposal.filter(p => p.use);
     for (const item of chosen) { const check = normalizePetTask(item); if (check.error) { onNotify(`${item.title || tr('pets.taskTitle')}: ${tr(check.error)}`); return; } }
-    if (!form.id && pets.length >= PET_LIMITS.petsPerSpace) { onNotify(tr('pets.error.limit')); return; }
+    if (!form.id && pets.length >= PET_LIMITS.petsPerSpace) { onNotify(tr('pets.error.limit'),{error:true}); return; }
     setWorking(true);
     try {
       if (form.id) {
         const { ended_on, ...changes } = result.value;
         if (!demo) {
           const { error } = await client.from('home_pets').update(changes).eq('id', form.id);
-          if (error) { onNotify(friendlyError(error, tr)); return; }
+          if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
         }
         setPets(list => list.map(p => (p.id === form.id ? { ...p, ...changes } : p)));
         onNotify(tr('pets.updated'));
@@ -190,7 +190,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
         if (demo) pet = { ...result.value, id: uid(), home_id: homeId || null };
         else {
           const { data, error } = await client.from('home_pets').insert({ ...result.value, user_id: user.id, home_id: homeId || null }).select('*').single();
-          if (error) { onNotify(friendlyError(error, tr)); return; }
+          if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
           pet = data;
         }
         setPets(list => [...list, pet]);
@@ -213,7 +213,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     if (!(await askConfirm(tr('pets.deleteConfirm', { name: pet.name }), { danger: true }))) return;
     if (!demo) {
       const { error } = await client.from('home_pets').delete().eq('id', pet.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setPets(list => list.filter(p => p.id !== pet.id));
     setTasks(list => list.filter(t => t.pet_id !== pet.id));
@@ -225,7 +225,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
   async function setEnded(pet, ended) {
     if (!demo) {
       const { error } = await client.from('home_pets').update({ ended_on: ended }).eq('id', pet.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setPets(list => list.map(p => (p.id === pet.id ? { ...p, ended_on: ended } : p)));
     onNotify(tr(ended ? 'pets.endedSaved' : 'pets.restored'));
@@ -246,7 +246,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
       } else {
         if (!demo) {
           const { error } = await client.from('home_pet_tasks').update(result.value).eq('id', id);
-          if (error) { onNotify(friendlyError(error, tr)); return; }
+          if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
         }
         setTasks(list => list.map(t => (t.id === id ? { ...t, ...result.value } : t)));
         onNotify(tr('pets.taskUpdated'));
@@ -259,7 +259,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     if (!(await askConfirm(tr('pets.taskDeleteConfirm', { title: task.title }), { danger: true }))) return;
     if (!demo) {
       const { error } = await client.from('home_pet_tasks').delete().eq('id', task.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setTasks(list => list.filter(t => t.id !== task.id));
     setLog(list => list.map(l => (l.task_id === task.id ? { ...l, task_id: null } : l)));
@@ -272,7 +272,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     let query = client.from('home_pet_tasks').update(patch).eq('id', task.id);
     query = task.next_on ? query.eq('next_on', task.next_on) : query.is('next_on', null);
     const { data, error } = await query.select('id');
-    if (error) { onNotify(friendlyError(error, tr)); return false; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return false; }
     if (!data?.length) { onNotify(tr('v32.flow.changedByOther')); await load(); return false; }
     setTasks(list => list.map(t => (t.id === task.id ? { ...t, ...patch } : t)));
     return true;
@@ -281,7 +281,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
   async function writeLog(petId, entry) {
     if (demo) { const row = { ...entry, pet_id: petId, id: uid(), created_at: new Date().toISOString() }; setLog(list => [row, ...list]); return row; }
     const { data, error } = await client.from('home_pet_log').insert({ ...entry, pet_id: petId }).select('*').single();
-    if (error) { onNotify(friendlyError(error, tr)); return null; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return null; }
     setLog(list => [data, ...list].sort((a, b) => b.done_on.localeCompare(a.done_on)));
     return data;
   }
@@ -317,7 +317,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
   async function addToShopping(item) {
     if (shopping.some(title => titleKey(title) === titleKey(item.name))) return;
     const { error } = await client.from('home_shopping').insert({ home_id: homeId, title: item.name, quantity: `${number(item.usual_buy)} ${tr('pets.unit.' + item.unit)}`.slice(0, 40) });
-    if (error) { onNotify(friendlyError(error, tr)); return; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     setShopping(list => [...list, item.name]);
     onNotify(tr('pets.addedToList', { name: item.name }));
   }
@@ -360,7 +360,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     if (!(await askConfirm(tr('pets.logDeleteConfirm'), { danger: true }))) return;
     if (!demo) {
       const { error } = await client.from('home_pet_log').delete().eq('id', entry.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setLog(list => list.filter(l => l.id !== entry.id));
     onNotify(tr('pets.logDeleted'));

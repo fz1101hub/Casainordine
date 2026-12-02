@@ -42,7 +42,7 @@ function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () 
     ]);
     if (!fresh()) return;
     setLoading(false);
-    if (list.error) { if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow)); return; }
+    if (list.error) { if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow),{error:true}); return; }
     setMissing(false); setDocs(list.data || []); setPeople(names.error ? [] : names.data || []);
   }, [client, demo, scope, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setDocs([]); setForm(null); setRenew(null); load(); }, [load]);
@@ -63,11 +63,11 @@ function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () 
     const { id, ...input } = form;
     const result = normalizeDocument(input);
     if (result.error) { onNotify(tr(result.error)); return; }
-    if (!id && docs.length >= DOC_LIMITS.perSpace) { onNotify(tr('iddocs.error.limit')); return; }
+    if (!id && docs.length >= DOC_LIMITS.perSpace) { onNotify(tr('iddocs.error.limit'),{error:true}); return; }
     setWorking(true);
     try {
       if (id) {
-        if (!demo) { const { error } = await client.from('family_documents').update(result.value).eq('id', id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+        if (!demo) { const { error } = await client.from('family_documents').update(result.value).eq('id', id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
         setDocs(list => keepDemo(list.map(d => (d.id === id ? { ...d, ...result.value } : d))));
         onNotify(tr('iddocs.updated'));
       } else {
@@ -75,7 +75,7 @@ function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () 
         if (demo) made = { ...result.value, id: uid() };
         else {
           const { data, error } = await client.from('family_documents').insert({ ...result.value, user_id: user.id, home_id: homeId || null }).select('*').single();
-          if (error) { onNotify(friendlyError(error, tr)); return; }
+          if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
           made = data;
         }
         setDocs(list => keepDemo([...list, made]));
@@ -88,10 +88,10 @@ function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () 
   async function saveRenew(event) {
     event.preventDefault();
     const doc = docs.find(d => d.id === renew.id);
-    if (!doc || !renew.expires_on || renew.expires_on <= today) { onNotify(tr('iddocs.error.renewDate')); return; }
+    if (!doc || !renew.expires_on || renew.expires_on <= today) { onNotify(tr('iddocs.error.renewDate'),{error:true}); return; }
     setWorking(true);
     try {
-      if (!demo) { const { error } = await client.from('family_documents').update({ expires_on: renew.expires_on }).eq('id', doc.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+      if (!demo) { const { error } = await client.from('family_documents').update({ expires_on: renew.expires_on }).eq('id', doc.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
       setDocs(list => keepDemo(list.map(d => (d.id === doc.id ? { ...d, expires_on: renew.expires_on } : d))));
       onNotify(tr('iddocs.renewed', { what: what(doc), holder: doc.holder, date: day(renew.expires_on) }));
       setRenew(null);
@@ -100,7 +100,7 @@ function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () 
 
   async function remove(doc) {
     if (!(await askConfirm(tr('iddocs.deleteConfirm', { what: what(doc), holder: doc.holder }), { danger: true }))) return;
-    if (!demo) { const { error } = await client.from('family_documents').delete().eq('id', doc.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('family_documents').delete().eq('id', doc.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setDocs(list => keepDemo(list.filter(d => d.id !== doc.id)));
     onNotify(tr('iddocs.deleted'));
   }
