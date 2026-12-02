@@ -30,6 +30,7 @@ import { friendlyError, apiErrorText, apiText, shownError } from '../lib/friendl
 import { memberName } from '../lib/member-names.mjs';
 import dynamic from 'next/dynamic';
 import { askConfirm } from './ConfirmDialog';
+import { UNDOABLE_TABLES, findBinEntry, restoreFromBin } from '../lib/undo.mjs';
 import DecimalInput from './DecimalInput';
 import { inertOutside } from './inert-outside';
 import ThemeSelector from './ThemeSelector';
@@ -68,7 +69,6 @@ const SampleAccountSetup=lazy(()=>import('./SampleAccountSetup'));
 
 const categories = BILL_CATEGORIES;
 // Eliminazioni che si possono annullare (cestino, migrate_v75).
-const UNDOABLE = ['bills','house_tasks'];
 const frequencies = [{value:'none'},{value:'monthly'},{value:'bimonthly'},{value:'quarterly'},{value:'yearly'},{value:'biennial'}];
 const menu = [
   {id:'dashboard',icon:LayoutDashboard},
@@ -420,7 +420,7 @@ export default function MainApp({initialRecovery=false}) {
     if (!(await askConfirm(tr('v32.flow.deleteConfirm'),{danger:true}))) return;
     // «Annulla» per bollette e attività: dal cestino (migrate_v75), nella prova dal dispositivo.
     const row=(data[key]||[]).find(x=>x.id===id),title=row?.title||'';
-    const undoable=UNDOABLE.includes(table);
+    const undoable=UNDOABLE_TABLES.includes(table);
     if(demo){localUpdate(key,rows=>rows.filter(x=>x.id!==id));notify(tr('v32.feedback.2'),{action:undoable&&row?{text:tr('undo.action'),label:tr('undo.actionNamed',{title}),run:()=>{localUpdate(key,rows=>rows.some(x=>x.id===id)?rows:[...rows,row]);notify(tr('undo.done'));}}:null});return;}
     const {data:gone,error}=await client.from(table).delete().eq('id',id).select('id');
     if(error){notify(friendlyError(error,tr),{error:true});return;}
@@ -429,13 +429,13 @@ export default function MainApp({initialRecovery=false}) {
     let action=null;
     if(undoable){
       // Senza la v75 le bollette non vanno nel cestino: niente «Annulla», come prima.
-      const {data:entry}=await client.from('home_recycle_bin').select('id').eq('source_table',table).eq('record_id',id).is('restored_at',null).maybeSingle();
-      if(entry?.id)action={text:tr('undo.action'),label:tr('undo.actionNamed',{title}),run:()=>restoreDeleted(entry.id)};
+      const entry=await findBinEntry(client,table,id);
+      if(entry)action={text:tr('undo.action'),label:tr('undo.actionNamed',{title}),run:()=>restoreDeleted(entry)};
     }
     notify(tr('v32.feedback.2'),{action});
   }
   async function restoreDeleted(binId){
-    const {error}=await client.rpc('v20_restore_deleted',{target_id:binId});
+    const {error}=await restoreFromBin(client,binId);
     if(error){notify(friendlyError(error,tr),{error:true});return;}
     await reload();notify(tr('undo.done'));
   }
@@ -1027,7 +1027,7 @@ export default function MainApp({initialRecovery=false}) {
           <div className="informative"><Info size={19}/><p>{tr('connect.gmailNotice')}</p></div>
         </>}
         {['household','budget','shopping','vehicles'].includes(tab)&&<><div className="page-heading"><div><div className="eyebrow">{tr('v32.batch.familyEyebrow')}</div><h1>{tr('nav.'+tab)}</h1><p>{activeHomeId?`${homeMembership?.homes?.name||tr('general.house')} · ${tr('v32.overview.familyRole'+(homeMembership?.role==='owner'?'Owner':homeMembership?.role==='editor'?'Editor':homeMembership?.role==='viewer'?'Viewer':'Member'))}`:tr('v32.batch.familyHelp')}</p></div></div>
-          <HouseholdHub client={client} demo={demo} user={user} homes={homes} homeId={activeHomeId} role={homeMembership?.role} onChangeHome={switchHome} onHomesReload={async()=>{await reloadHomes();await reload();}} onNotify={notify} section={tab} bills={bills}/></>}
+          <HouseholdHub onRefresh={reload} client={client} demo={demo} user={user} homes={homes} homeId={activeHomeId} role={homeMembership?.role} onChangeHome={switchHome} onHomesReload={async()=>{await reloadHomes();await reload();}} onNotify={notify} section={tab} bills={bills}/></>}
         {tab==='settings'&&<><div className="page-heading"><div><div className="eyebrow">{tr('settings.eyebrow')}</div><h1>{tr('nav.settings')}</h1><p>{tr('settings.help')}</p></div></div><section className="panel settings-panel"><div className="settings-heading"><span className="settings-icon"><Sparkles size={20}/></span><div><h2>{tr('news.title')}</h2><p>{tr('news.settingsHelp')}</p></div></div><button type="button" className="btn btn-soft" onClick={()=>{resetNews((()=>{try{return window.localStorage;}catch{return null;}})());setTab('dashboard');}}>{tr('news.reopen')}</button></section>{!demo&&user&&<SampleAccountSetup client={client} user={user} homes={homes} onNotify={notify} onCreated={async id=>{await reloadHomes();setActiveHomeId(id);setTab('dashboard');}}/>}<section className="panel settings-panel lang-settings"><div className="settings-heading"><span className="settings-icon"><Settings size={20}/></span><div><h2>{tr('settings.language')}</h2><p>{tr('settings.language.help')}</p></div></div><LanguageSelector label={false} id="settings-language"/><p className="muted">{tr('general.currencyNote')}</p></section><section className="panel settings-panel theme-settings"><div className="settings-heading"><span className="settings-icon"><Moon size={20}/></span><div><h2>{tr('settings.theme')}</h2><p>{tr('settings.theme.help')}</p></div></div><ThemeSelector/></section><div className="settings-grid"><section className="panel settings-panel"><div className="settings-heading"><span className="settings-icon"><Bell size={20}/></span><div><h2>{tr('settings.reminders')}</h2><p>{tr('settings.remindersHelp')}</p></div></div><div className="setting-row"><div><b>{tr('settings.remindersEnabled')}</b><small>{tr('settings.remindersChannels')}</small></div><button className={`toggle ${data.profile?.reminders_enabled?'on':''}`} onClick={toggleEmails} aria-label={tr('settings.toggleReminders')} aria-pressed={!!data.profile?.reminders_enabled}><span/></button></div><div className="setting-row"><div><b>{tr('settings.reminderEmails')}</b><small>{tr('settings.reminderEmailsHelp')}</small></div><button className={`toggle ${data.profile?.reminders_enabled&&data.profile?.reminder_emails!==false?'on':''}`} onClick={toggleReminderEmails} disabled={!data.profile?.reminders_enabled} aria-label={tr('settings.toggleReminderEmails')} aria-pressed={!!data.profile?.reminders_enabled&&data.profile?.reminder_emails!==false}><span/></button></div><div className="setting-row"><div><b>{tr('settings.yearEmail')}</b><small>{tr('settings.yearEmailHelp')}</small></div><button className={`toggle ${data.profile?.year_report_email!==false?'on':''}`} onClick={toggleYearEmail} aria-label={tr('settings.toggleYearEmail')} aria-pressed={data.profile?.year_report_email!==false}><span/></button></div><div className="setting-row"><div><b>{tr('settings.reminderAdvance')}</b><small>{tr('settings.unpaidNote')}</small></div><Tag tone="green">{tr('settings.threeDays')}</Tag></div><div className="summary-settings"><h3>{tr('settings.monthSummary')}</h3><p>{tr('settings.monthSummaryHelp')}</p>
             <label>{tr('settings.summaryFrequency')}<select value={data.profile?.summary_frequency||'off'} onChange={e=>updateSummaryPrefs({summary_frequency:e.target.value})}>{['off','daily','weekly','biweekly','monthly'].map(v=><option value={v} key={v}>{tr('settings.freq.'+v)}</option>)}</select></label>
             {['weekly','biweekly'].includes(data.profile?.summary_frequency)&&<label>{tr('settings.weekday')}<select value={data.profile?.summary_weekday??1} onChange={e=>updateSummaryPrefs({summary_weekday:Number(e.target.value)})}>{[0,1,2,3,4,5,6].map(i=><option key={i} value={i}>{weekdayLabel(i)}</option>)}</select></label>}

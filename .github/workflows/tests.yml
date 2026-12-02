@@ -234,6 +234,9 @@ jobs:
       - name: Annulla dopo un'eliminazione
         timeout-minutes: 4
         run: node scripts/prove-annulla.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Annulla per contratti, letture e veicoli
+        timeout-minutes: 4
+        run: node scripts/prove-annulla-altre.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Prossima bolletta dalle autoletture
         timeout-minutes: 4
         run: node scripts/prove-prossima-bolletta.mjs http://localhost:3000 || (tail -50 next.log; exit 1)

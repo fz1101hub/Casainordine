@@ -68,6 +68,7 @@
     "test:sos": "node scripts/prove-sos-cifrate.mjs",
     "test:stale-estimates": "node scripts/prove-stime-vecchie.mjs",
     "test:undo": "node scripts/prove-annulla.mjs",
+    "test:undo-more": "node scripts/prove-annulla-altre.mjs",
     "test:meter-forecast": "node scripts/prove-prossima-bolletta.mjs",
     "test:taxcal": "node scripts/prove-scadenze-fiscali.mjs",
     "test:many-sections": "node scripts/prove-molti-dati-sezioni.mjs",
