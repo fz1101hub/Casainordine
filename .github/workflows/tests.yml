@@ -240,6 +240,9 @@ jobs:
       - name: Prossima bolletta dalle autoletture
         timeout-minutes: 4
         run: node scripts/prove-prossima-bolletta.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Controllo delle letture
+        timeout-minutes: 4
+        run: node scripts/prove-controllo-letture.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Scadenze fiscali di famiglia
         timeout-minutes: 4
         run: node scripts/prove-scadenze-fiscali.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
