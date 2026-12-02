@@ -102,7 +102,7 @@ const EMBED = { homes: 'home_id', bills: 'bill_id' };
 // chiederle o scriverle dà l'errore di PostgREST, con select=* non tornano.
 // tokenTtl: durata dei token in secondi (le prove con l'orologio del browser spostato in avanti ne usano una più lunga).
 // Vincoli unici (oltre a id e on_conflict) come in supabase/schema.sql.
-const UNIQUE = { bills: [['user_id', 'source', 'external_id']] };
+const UNIQUE = { bills: [['user_id', 'source', 'external_id']], home_seasonal_done: [['home_id', 'item_id', 'period']] };
 // Trigger prima di una modifica. Verbali d'affitto (v49_report_guard): firmato da entrambi non si
 // cambia; se cambia il testo, le firme si azzerano.
 const BEFORE_UPDATE = {

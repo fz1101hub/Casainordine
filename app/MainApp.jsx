@@ -575,6 +575,8 @@ export default function MainApp({initialRecovery=false}) {
     if(!canWrite){notify(tr('v32.feedback.3'));return false;}
     const item={title:String(title||'').trim().slice(0,200),due_date:due_date||null,done_at:null};
     if(!item.title)return false;
+    // La stessa attività ancora da fare (stesso titolo e scadenza): non si aggiunge una seconda volta.
+    if((data.tasks||[]).some(x=>!x.done_at&&String(x.title||'').trim().toLowerCase()===item.title.toLowerCase()&&(x.due_date||null)===item.due_date)){notify(tr('tasks.alreadyThere',{title:item.title}));return false;}
     if(demo){localUpdate('tasks',x=>[...x,{...item,id:uuid()}]);return true;}
     // Doppio clic su «Aggiungi come attività»: una sola attività.
     const quickKey=`task:${item.title}|${item.due_date}`;

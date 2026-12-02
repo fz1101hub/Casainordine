@@ -111,10 +111,10 @@ function SeasonalSection({ client, demo, user, homeId, canWrite, onNotify = () =
       {writable && <div className="extra-buttons">
         {/* Segnare come fatta serve la migrazione v45; aggiungere alle attività no. */}
         {entry.done
-          ? canSave && <button className="btn btn-soft" onClick={() => undo(entry)}><Undo2 size={15} /> {tr('seasonal.undo')}</button>
+          ? canSave && <button className="btn btn-soft" aria-label={tr('seasonal.undoNamed', { name: tr('seasonal.item.' + entry.id) })} onClick={() => undo(entry)}><Undo2 size={15} /> {tr('seasonal.undo')}</button>
           : <>
-            {canSave && <button className="btn btn-soft" onClick={() => markDone(entry)}><Check size={15} /> {tr('seasonal.markDone')}</button>}
-            <button className="btn btn-soft" onClick={() => addTask(entry)}><ListPlus size={15} /> {tr('seasonal.addTask')}</button>
+            {canSave && <button className="btn btn-soft" aria-label={tr('seasonal.markDoneNamed', { name: tr('seasonal.item.' + entry.id) })} onClick={() => markDone(entry)}><Check size={15} /> {tr('seasonal.markDone')}</button>}
+            <button className="btn btn-soft" aria-label={tr('seasonal.addTaskNamed', { name: tr('seasonal.item.' + entry.id) })} onClick={() => addTask(entry)}><ListPlus size={15} /> {tr('seasonal.addTask')}</button>
           </>}
       </div>}
     </div>;

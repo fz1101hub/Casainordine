@@ -111,10 +111,12 @@ try {
   });
 
   await section('Programma stagionale', async () => {
-    const before = await button('Segna come fatta').count();
-    await button('Segna come fatta').first().click(); await settle();
-    check(await button('Segna come fatta').count() === before - 1, 'Programma stagionale: una voce si segna come fatta');
-    await button('Aggiungi alle attività').first().click(); await settle();
+    // I pulsanti dicono quale voce («Segna come fatta: …»).
+    const markDone = () => main().getByRole('button', { name: /^Segna come fatta: / });
+    const before = await markDone().count();
+    await markDone().first().click(); await settle();
+    check(await markDone().count() === before - 1, 'Programma stagionale: una voce si segna come fatta');
+    await main().getByRole('button', { name: /^Aggiungi alle attività: / }).first().click(); await settle();
     check((await toast()).length > 0, 'Programma stagionale: una voce diventa un’attività');
     await main().getByLabel('Camino o stufa').check(); await settle(200);
     check(await button('Salva il profilo').isEnabled(), 'Programma stagionale: cambiando la casa il profilo si può salvare');
@@ -138,7 +140,7 @@ try {
     await main().getByLabel('Importo', { exact: true }).last().fill('900');
     await button('Aggiungi spesa').click(); await settle();
     check(await has('Piastrelle'), 'Progetti: si aggiunge una spesa');
-    await button('Elimina').first().click(); await confirm();
+    await button('Elimina il progetto «Bagno nuovo»').click(); await confirm();
     check(!(await has('Bagno nuovo')), 'Progetti: il progetto si elimina');
   });
 

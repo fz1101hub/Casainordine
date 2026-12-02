@@ -258,6 +258,12 @@ jobs:
       - name: Professionisti di fiducia
         timeout-minutes: 4
         run: node scripts/prove-professionisti.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Programma stagionale
+        timeout-minutes: 4
+        run: node scripts/prove-stagionale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Progetti e lavori
+        timeout-minutes: 4
+        run: node scripts/prove-progetti.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
   database:
     # Migrazioni e prove del database su PostgreSQL 17 (la versione di Supabase), con un
