@@ -1,6 +1,6 @@
 # Fase 2 — Registro esecuzione collaudi (modello, nessun test eseguito)
 
-Questo registro integra [FASE2_COLLAUDO_REALE.md](FASE2_COLLAUDO_REALE.md). **Non compilare PASS senza prova riproducibile.** Non contiene credenziali, dati personali, URL firmati o token. Ogni sessione di collaudo usa una copia di questa tabella, datata, in una PR separata; conservare screenshot anonimizzati in un archivio autorizzato e riportare solo il riferimento.
+Questo registro integra [FASE2_COLLAUDO_REALE.md](FASE2_COLLAUDO_REALE.md); la copertura automatica di ogni riga è in [FASE2_EVIDENZA_AUTOMATICA_20261202.md](FASE2_EVIDENZA_AUTOMATICA_20261202.md). **Non compilare PASS senza prova riproducibile.** Non contiene credenziali, dati personali, URL firmati o token. Ogni sessione di collaudo usa una copia di questa tabella, datata, in una PR separata; conservare screenshot anonimizzati in un archivio autorizzato e riportare solo il riferimento.
 
 ## Identificazione della sessione
 
@@ -11,7 +11,7 @@ Questo registro integra [FASE2_COLLAUDO_REALE.md](FASE2_COLLAUDO_REALE.md). **No
 | CI: URL run, SHA, test/build/test:languages | BLOCKED — non verificati per questa sessione |
 | Deployment: URL e risposta HTTP/login | BLOCKED — non verificati per questa sessione |
 | Supabase: progetto/ambiente (senza ID sensibili) | DA RILEVARE |
-| Migrazioni v43–v52 (versioni effettivamente applicate) | BLOCKED — da confrontare con storico DB |
+| Migrazioni v43–v77 (versioni effettivamente applicate) | BLOCKED — da confrontare con storico DB (al 2 dicembre 2026 l'ultima è `v77_annulla_spese`) |
 | Browser/dispositivi | DA RILEVARE |
 | Account sintetici A/B, case H1/H2 e ruoli | DA PREPARARE |
 | Responsabile accettazione | DA INDICARE |
