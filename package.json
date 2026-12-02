@@ -64,6 +64,8 @@
     "test:former-members": "node scripts/prove-ex-membri.mjs",
     "test:price-lock": "node scripts/prove-prezzo-bloccato.mjs",
     "test:toasts": "node scripts/prove-avvisi.mjs",
+    "test:app-dialogs": "node scripts/prove-finestre-app.mjs",
+    "test:sos": "node scripts/prove-sos-cifrate.mjs",
     "test:taxcal": "node scripts/prove-scadenze-fiscali.mjs",
     "test:many-sections": "node scripts/prove-molti-dati-sezioni.mjs",
     "test:pets": "node scripts/prove-animali.mjs"
