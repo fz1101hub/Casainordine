@@ -751,6 +751,7 @@ select{min-height:24px}
 .forecast-col:hover .forecast-tip,.forecast-col:focus-visible .forecast-tip,.forecast-col[aria-pressed="true"] .forecast-tip{opacity:1}
 .forecast-month{font-size:12px;white-space:nowrap;line-height:1.1;text-align:center}
 .forecast-month small{display:block;font-size:12px}
+.forecast-col[aria-pressed="true"] .forecast-month small{color:inherit}
 .forecast-detail{margin-top:1rem}
 .forecast-detail h3{font-size:1rem;margin:0 0 .5rem}
 .forecast-detail ul{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:.35rem}
@@ -968,3 +969,10 @@ label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--gr
 .stale-more{padding:0 21px 16px}
 /* «Annulla» nell'avviso dopo un'eliminazione (migrate_v75) */
 .toast .toast-action{font-weight:800;text-decoration:underline;white-space:nowrap;font-size:12px;padding:4px 6px}
+/* Prossima bolletta dalle autoletture (app/MeterForecast.jsx) */
+.meter-forecast h2{display:flex;align-items:center;gap:7px}
+.meter-forecast-list{list-style:none;margin:0;padding:0}
+.meter-forecast-list li{border-top:1px solid var(--line);padding:12px 0}
+.meter-forecast-list p{margin:3px 0;font-size:13px}
+.meter-forecast .meter-forecast-value{font-weight:800;font-size:15px;color:var(--ink)}
+.meter-forecast-utility{background:var(--soft);border-radius:9px;padding:8px 10px}
