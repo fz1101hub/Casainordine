@@ -186,6 +186,16 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
         for (const u of utilities) if (!table('utilities').some(x => x.id === u.id)) table('utilities').push({ ...u });
         for (const d of deadlines) if (!table('home_vehicle_deadlines').some(x => x.id === d.id)) table('home_vehicle_deadlines').push({ ...d, vehicle_id: entry.record_id });
         for (const l of links) { const bill = table('bills').find(b => b.id === l.bill_id); if (bill && !bill.utility_id && table('utilities').some(u => u.id === l.utility_id)) bill.utility_id = l.utility_id; }
+      } else if (entry.source_table === 'home_expenses') {
+        const { shares = [], ...expense } = entry.snapshot;
+        table('home_expenses').push({ ...expense, id: entry.record_id });
+        for (const x of shares) if (!table('home_expense_shares').some(y => y.id === x.id)) table('home_expense_shares').push({ ...x, expense_id: entry.record_id });
+      } else if (entry.source_table === 'maintenance_assets') {
+        const { events = [], replacement_plans: plans = [], inventory_links: links = [], ...asset } = entry.snapshot;
+        table('maintenance_assets').push({ ...asset, id: entry.record_id });
+        for (const x of events) if (!table('maintenance_events').some(y => y.id === x.id)) table('maintenance_events').push({ ...x, asset_id: entry.record_id, professional_id: table('home_professionals').some(p => p.id === x.professional_id) ? x.professional_id : null });
+        for (const x of plans) if (!table('home_replacement_plans').some(y => y.asset_id === entry.record_id)) table('home_replacement_plans').push({ ...x, asset_id: entry.record_id });
+        for (const i of table('home_inventory_items')) if (links.includes(i.id) && !i.asset_id) i.asset_id = entry.record_id;
       } else table(entry.source_table).push({ ...entry.snapshot, id: entry.record_id });
       entry.restored_at = new Date().toISOString();
       return entry.record_id;
@@ -465,9 +475,22 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
         state.tables.utilities = table('utilities').filter(u => !utilityIds.includes(u.id));
         for (const b of table('bills')) if (utilityIds.includes(b.utility_id)) b.utility_id = null;
       }
+      // Come i trigger della v77: la spesa con le quote, l'oggetto con interventi, piano e inventario.
+      if (name === 'home_expenses') for (const e of list) {
+        packages.set(e.id, { ...e, shares: table('home_expense_shares').filter(x => x.expense_id === e.id).map(x => ({ ...x })) });
+        state.tables.home_expense_shares = table('home_expense_shares').filter(x => x.expense_id !== e.id);
+      }
+      if (name === 'maintenance_assets') for (const a of list) {
+        packages.set(a.id, { ...a, events: table('maintenance_events').filter(x => x.asset_id === a.id).map(x => ({ ...x })),
+          replacement_plans: table('home_replacement_plans').filter(x => x.asset_id === a.id).map(x => ({ ...x })),
+          inventory_links: table('home_inventory_items').filter(x => x.asset_id === a.id).map(x => x.id) });
+        state.tables.maintenance_events = table('maintenance_events').filter(x => x.asset_id !== a.id);
+        state.tables.home_replacement_plans = table('home_replacement_plans').filter(x => x.asset_id !== a.id);
+        for (const i of table('home_inventory_items')) if (i.asset_id === a.id) i.asset_id = null;
+      }
       state.tables[name] = rows.filter(r => !list.includes(r));
-      // Come il trigger v20_audit (migrate_v75, migrate_v76): queste righe eliminate vanno nel cestino.
-      if (['bills', 'house_tasks', 'home_shopping', 'home_contracts', 'meter_readings', 'home_vehicles'].includes(name)) {
+      // Come il trigger v20_audit e quelli della v76 e v77: queste righe eliminate vanno nel cestino.
+      if (['bills', 'house_tasks', 'home_shopping', 'home_contracts', 'meter_readings', 'home_vehicles', 'home_expenses', 'maintenance_assets'].includes(name)) {
         const bin = state.tables.home_recycle_bin ||= [];
         for (const r of list) {
           const old = bin.find(e => e.source_table === name && e.record_id === r.id);

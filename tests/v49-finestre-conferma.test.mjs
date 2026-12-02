@@ -19,8 +19,11 @@ test('Nessuna finestra nativa del browser nei componenti', () => {
 // che non eliminano e una sola finestra nella pagina: scripts/prove-finestre.mjs nel browser.
 
 test('Le conferme di cancellazione usano il pulsante rosso', () => {
-  for (const [name, key] of [['HouseholdHub.jsx', 'family.deleteExpenseConfirm'], ['HomeExtra.jsx', 'extra.archive.deleteConfirm'], ['SosProtection.jsx', 'sos.resetConfirm']]) {
+  for (const [name, key] of [['HomeExtra.jsx', 'extra.archive.deleteConfirm'], ['SosProtection.jsx', 'sos.resetConfirm']]) {
     const text = readFileSync(new URL(name, app), 'utf8');
     assert.ok(text.includes(`askConfirm(${name === 'SosProtection.jsx' ? 't' : 'tr'}('${key}'),{danger:true})`), `${name} ${key}`);
   }
+  // Spese e veicoli passano da deleteWithUndo (con «Annulla»): la conferma resta rossa.
+  const hub = readFileSync(new URL('HouseholdHub.jsx', app), 'utf8');
+  assert.ok(hub.includes('askConfirm(confirmText,{danger:true})') && hub.includes("deleteWithUndo('home_expenses',e.id,e.title,tr('family.deleteExpenseConfirmNamed'"), 'HouseholdHub spese');
 });
