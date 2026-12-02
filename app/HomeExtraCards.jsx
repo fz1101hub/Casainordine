@@ -111,7 +111,7 @@ export function useExtraCards({ ids, client, demo, user, homeId, canWrite, limit
       const stockItem = entry.dose.therapy.stock_item_id ? data.stock.find(s => s.id === entry.dose.therapy.stock_item_id) : null;
       const result = await saveDose(client, { dose: entry.dose, status: 'taken', row: entry.row, stockItem });
       if (result.stale) { load(); return; }
-      if (result.error) { onNotify(friendlyError(result.error, tr)); load(); return; }
+      if (result.error) { onNotify(friendlyError(result.error, tr),{error:true}); load(); return; }
       setData(d => ({ ...d, doses: [...d.doses.filter(x => x.id !== result.saved.id), result.saved],
         stock: result.delta ? d.stock.map(s => (s.id === stockItem.id ? { ...s, quantity: result.quantity } : s)) : d.stock }));
       onNotify(tr('home.medicines.taken', { name: entry.dose.therapy.name, time: entry.dose.time }));

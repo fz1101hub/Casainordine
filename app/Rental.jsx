@@ -50,7 +50,7 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     ]);
     if (!fresh()) return;
     setLoading(false);
-    if (ownResult.error) { if (MISSING_TABLE.has(ownResult.error.code)) setMissing(true); else notifyNow(friendlyError(ownResult.error, trNow)); return; }
+    if (ownResult.error) { if (MISSING_TABLE.has(ownResult.error.code)) setMissing(true); else notifyNow(friendlyError(ownResult.error, trNow),{error:true}); return; }
     setMissing(false);
     setOwn(ownResult.data || []); setRented(rentedResult.data || []);
     setInvites((inviteResult.data || []).filter(invite => invite.user_id !== user.id));
@@ -69,7 +69,7 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!leaseId || demo || missing) return;
     const { data, error } = await client.from('home_lease_reports').select('*').eq('lease_id', leaseId);
     if (!fresh()) return;
-    if (error) { notifyNow(friendlyError(error, trNow)); return; }
+    if (error) { notifyNow(friendlyError(error, trNow),{error:true}); return; }
     const ids = (data || []).map(r => r.id);
     const pics = ids.length ? await client.from('home_lease_photos').select('*').in('report_id', ids).order('created_at') : { data: [] };
     if (!fresh()) return;
@@ -86,13 +86,13 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     event.preventDefault();
     const result = normalizeLease(form);
     if (result.error) { onNotify(tr(result.error)); return; }
-    if (result.value.tenant_email === myEmail) { onNotify(tr('rental.error.self')); return; }
+    if (result.value.tenant_email === myEmail) { onNotify(tr('rental.error.self'),{error:true}); return; }
     if (demo) { const id = uid(); setOwn(list => [{ ...result.value, id, status: 'invited', tenant_id: null }, ...list]); setSelectedId(id); }
     else {
       setBusy('lease');
       const { data, error } = await client.from('home_leases').insert({ ...result.value, home_id: homeId || null }).select('*').single();
       setBusy('');
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       setOwn(list => [data, ...list]); setSelectedId(data.id);
     }
     setForm(blankLease()); setShowForm(false);
@@ -101,14 +101,14 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 
   async function accept(invite) {
     const { data, error } = await client.rpc('v49_accept_lease', { target: invite.id });
-    if (error || !data) { onNotify(error ? friendlyError(error, tr) : tr('rental.error.invite')); return; }
+    if (error || !data) { onNotify(error ? friendlyError(error, tr) : tr('rental.error.invite'),{error:true}); return; }
     onNotify(tr('rental.accepted'));
     await load(); setSelectedId(invite.id);
   }
 
   async function endLease() {
     if (!(await askConfirm(tr('rental.endConfirm')))) return;
-    if (!demo) { const { error } = await client.from('home_leases').update({ status: 'ended' }).eq('id', lease.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('home_leases').update({ status: 'ended' }).eq('id', lease.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setOwn(list => list.map(l => (l.id === lease.id ? { ...l, status: 'ended' } : l)));
     onNotify(tr('rental.ended'));
   }
@@ -118,9 +118,9 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!(await askConfirm(tr('rental.deleteConfirm'), { danger: true }))) return;
     if (!demo) {
       const paths = photos.map(p => p.storage_path);
-      if (paths.length) { const { error } = await client.storage.from(BUCKET).remove(paths); if (error) { onNotify(friendlyError(error, tr)); return; } }
+      if (paths.length) { const { error } = await client.storage.from(BUCKET).remove(paths); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
       const { error } = await client.from('home_leases').delete().eq('id', lease.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setOwn(list => list.filter(l => l.id !== lease.id)); setSelectedId(null); setReports([]); setPhotos([]);
     onNotify(tr('rental.deleted'));
@@ -138,7 +138,7 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       readings: kind === 'check_out' && previous ? normalizeReadings(previous.readings).map(r => ({ meter: r.meter, value: '', unit: r.unit })) : [], notes: '' };
     if (demo) { setReports(list => [...list, { ...row, id: uid() }]); return; }
     const { data, error } = await client.from('home_lease_reports').insert({ ...row, readings: [] }).select('*').single();
-    if (error) { onNotify(friendlyError(error, tr)); return; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     setReports(list => [...list, data]);
     if (row.readings.length) setDrafts(all => ({ ...all, [data.id]: { report_date: data.report_date, rooms: data.rooms, readings: row.readings, notes: '' } }));
   }
@@ -150,7 +150,7 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       setBusy('report');
       const { data, error } = await client.from('home_lease_reports').update(patch).eq('id', report.id).select('*').single();
       setBusy('');
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       setReports(list => list.map(r => (r.id === report.id ? data : r)));
     } else setReports(list => list.map(r => (r.id === report.id ? { ...r, ...patch, landlord_signed_at: null, tenant_signed_at: null } : r)));
     setDrafts(all => { const next = { ...all }; delete next[report.id]; return next; });
@@ -163,7 +163,7 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (demo) setReports(list => list.map(r => (r.id === report.id ? { ...r, landlord_signed_at: new Date().toISOString() } : r)));
     else {
       const { error } = await client.rpc('v49_sign_report', { target: report.id });
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       await loadReports();
     }
     onNotify(tr('rental.signed'));
@@ -173,15 +173,15 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!picked) return;
     // Foto HEIC dell'iPhone o molto pesanti: JPEG leggero prima del controllo.
     let file;
-    try { file = (await preparePhoto(picked)).file; } catch (error) { onNotify(friendlyError(error, tr)); return; }
-    if (!validDocument(file, IMAGE_MIME_TYPES)) { onNotify(tr('rental.error.photo')); return; }
+    try { file = (await preparePhoto(picked)).file; } catch (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
+    if (!validDocument(file, IMAGE_MIME_TYPES)) { onNotify(tr('rental.error.photo'),{error:true}); return; }
     if (demo) { const id = uid(); setUrls(all => ({ ...all, [id]: URL.createObjectURL(file) })); setPhotos(list => [...list, { id, report_id: report.id, storage_path: id }]); return; }
     setBusy('photo');
     const path = leasePhotoPath(lease.id, file.type);
     const uploaded = await client.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
-    if (uploaded.error) { setBusy(''); onNotify(friendlyError(uploaded.error, tr)); return; }
+    if (uploaded.error) { setBusy(''); onNotify(friendlyError(uploaded.error, tr),{error:true}); return; }
     const { error } = await client.from('home_lease_photos').insert({ report_id: report.id, storage_path: path });
-    if (error) { await client.storage.from(BUCKET).remove([path]); setBusy(''); onNotify(friendlyError(error, tr)); return; }
+    if (error) { await client.storage.from(BUCKET).remove([path]); setBusy(''); onNotify(friendlyError(error, tr),{error:true}); return; }
     setBusy(''); await loadReports();
   }
 
@@ -189,7 +189,7 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!(await askConfirm(tr('rental.deletePhotoConfirm'), { danger: true }))) return;
     if (!demo) {
       const { error } = await client.from('home_lease_photos').delete().eq('id', photo.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       await client.storage.from(BUCKET).remove([photo.storage_path]);
     }
     setPhotos(list => list.filter(p => p.id !== photo.id));

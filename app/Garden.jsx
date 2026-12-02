@@ -129,7 +129,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!fresh()) return;
     if (list.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow));
+      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow),{error:true});
       return;
     }
     const ids = (list.data || []).map(p => p.id);
@@ -152,7 +152,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!fresh()) return;
     setLoading(false);
     const failed = plan.error || done.error;
-    if (failed) { notifyNow(friendlyError(failed, trNow)); return; }
+    if (failed) { notifyNow(friendlyError(failed, trNow),{error:true}); return; }
     // Senza la v58 (colonne dell'orto, delle scorte e dell'attesa) la sezione resta quella della v57.
     const probe = list.data?.length ? { error: 'planted_on' in list.data[0] ? null : { code: '42703' } } : await client.from('home_garden_plants').select('planted_on').limit(1);
     if (!fresh()) return;
@@ -187,7 +187,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     const from = olderFrom, ids = plants.map(x => x.id);
     if (!from || !ids.length) return;
     const older = await selectIn((part, count) => client.from('home_garden_log').select('*', count ? { count: 'exact' } : undefined).in('plant_id', part).lt('done_on', from).order('done_on', { ascending: false }).order('id'), ids);
-    if (older.error) { onNotify(friendlyError(older.error, tr)); return; }
+    if (older.error) { onNotify(friendlyError(older.error, tr),{error:true}); return; }
     setLog(list => mergeById(list, older.data || [], (a, b) => b.done_on.localeCompare(a.done_on) || String(a.id).localeCompare(String(b.id))));
     setOlderFrom(null);
     if (!(older.data || []).length) onNotify(tr('older.none'));
@@ -235,7 +235,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     const { data, error } = climateRow?.id
       ? await client.from('home_seasonal_settings').update({ climate: value }).eq('id', climateRow.id).select(weatherOn ? SETTINGS_COLUMNS : 'id,climate').maybeSingle()
       : await client.from('home_seasonal_settings').insert({ climate: value, home_id: homeId || null }).select(weatherOn ? SETTINGS_COLUMNS : 'id,climate').maybeSingle();
-    if (error) { onNotify(friendlyError(error, tr)); return; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     if (data) setClimateRow(data);
     onNotify(tr('garden.climateSaved'));
   }
@@ -274,7 +274,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     const { data, error } = climateRow?.id
       ? await client.from('home_seasonal_settings').update(patch).eq('id', climateRow.id).select(SETTINGS_COLUMNS).maybeSingle()
       : await client.from('home_seasonal_settings').insert({ climate, home_id: homeId || null, ...patch }).select(SETTINGS_COLUMNS).maybeSingle();
-    if (error) { onNotify(friendlyError(error, tr)); return false; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return false; }
     if (data) setClimateRow(data);
     onNotify(message);
     return true;
@@ -296,10 +296,10 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       rows.push({ ...result.value, plant_id: plantId });
     }
     if (!rows.length) return [];
-    if ((tasksBy.get(plantId) || []).length + rows.length > GARDEN_LIMITS.tasksPerPlant) { onNotify(tr('garden.error.taskLimit')); return null; }
+    if ((tasksBy.get(plantId) || []).length + rows.length > GARDEN_LIMITS.tasksPerPlant) { onNotify(tr('garden.error.taskLimit'),{error:true}); return null; }
     if (demo) { const made = rows.map(r => ({ ...r, id: uid() })); setTasks(all => [...all, ...made]); return made; }
     const { data, error } = await client.from('home_garden_tasks').insert(v58 ? rows : rows.map(r => withoutV58('home_garden_tasks', r))).select('*');
-    if (error) { onNotify(friendlyError(error, tr)); return null; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return null; }
     setTasks(all => [...all, ...(data || [])]);
     return data || [];
   }
@@ -310,14 +310,14 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (result.error) { onNotify(tr(result.error)); return; }
     const chosen = form.id ? [] : proposal.filter(p => p.use);
     for (const item of chosen) { const check = normalizeTask(item, today); if (check.error) { onNotify(`${item.title || tr('garden.taskTitle')}: ${tr(check.error)}`); return; } }
-    if (!form.id && plants.length >= GARDEN_LIMITS.plantsPerSpace) { onNotify(tr('garden.error.limit')); return; }
+    if (!form.id && plants.length >= GARDEN_LIMITS.plantsPerSpace) { onNotify(tr('garden.error.limit'),{error:true}); return; }
     setWorking(true);
     try {
       if (form.id) {
         if (demo) setPlants(list => list.map(p => (p.id === form.id ? { ...p, ...result.value } : p)));
         else {
           const { error } = await client.from('home_garden_plants').update(v58 ? result.value : withoutV58('home_garden_plants', result.value)).eq('id', form.id);
-          if (error) { onNotify(friendlyError(error, tr)); return; }
+          if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
           setPlants(list => list.map(p => (p.id === form.id ? { ...p, ...result.value } : p)));
         }
         onNotify(tr('garden.updated'));
@@ -326,7 +326,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
         if (demo) plant = { ...result.value, id: uid(), home_id: homeId || null };
         else {
           const { data, error } = await client.from('home_garden_plants').insert({ ...(v58 ? result.value : withoutV58('home_garden_plants', result.value)), user_id: user.id, home_id: homeId || null }).select('*').single();
-          if (error) { onNotify(friendlyError(error, tr)); return; }
+          if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
           plant = data;
         }
         setPlants(list => [...list, plant]);
@@ -349,7 +349,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!(await askConfirm(tr('garden.deleteConfirm'), { danger: true }))) return;
     if (!demo) {
       const { error } = await client.from('home_garden_plants').delete().eq('id', plant.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setPlants(list => list.filter(p => p.id !== plant.id));
     setTasks(list => list.filter(t => t.plant_id !== plant.id));
@@ -361,7 +361,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   async function setEnded(plant, ended) {
     if (!demo) {
       const { error } = await client.from('home_garden_plants').update({ ended_on: ended }).eq('id', plant.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setPlants(list => list.map(p => (p.id === plant.id ? { ...p, ended_on: ended } : p)));
     onNotify(tr(ended ? 'garden.ended' : 'garden.restored'));
@@ -384,7 +384,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       } else {
         if (!demo) {
           const { error } = await client.from('home_garden_tasks').update(v58 ? result.value : withoutV58('home_garden_tasks', result.value)).eq('id', id);
-          if (error) { onNotify(friendlyError(error, tr)); return; }
+          if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
         }
         setTasks(list => list.map(t => (t.id === id ? { ...t, ...result.value } : t)));
         onNotify(tr('garden.taskUpdated'));
@@ -397,7 +397,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!(await askConfirm(tr('garden.taskDeleteConfirm'), { danger: true }))) return;
     if (!demo) {
       const { error } = await client.from('home_garden_tasks').delete().eq('id', task.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setTasks(list => list.filter(t => t.id !== task.id));
     setLog(list => list.map(l => (l.task_id === task.id ? { ...l, task_id: null } : l)));
@@ -410,7 +410,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     let query = client.from('home_garden_tasks').update(patch).eq('id', task.id);
     query = task.next_on ? query.eq('next_on', task.next_on) : query.is('next_on', null);
     const { data, error } = await query.select('id');
-    if (error) { onNotify(friendlyError(error, tr)); return false; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return false; }
     if (!data?.length) { onNotify(tr('v32.flow.changedByOther')); await load(); return false; }
     setTasks(list => list.map(t => (t.id === task.id ? { ...t, ...patch } : t)));
     return true;
@@ -419,7 +419,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   async function writeLog(plantId, entry) {
     if (demo) { const row = { ...entry, plant_id: plantId, id: uid(), created_at: new Date().toISOString() }; setLog(list => [row, ...list]); return row; }
     const { data, error } = await client.from('home_garden_log').insert({ ...(v58 ? entry : withoutV58('home_garden_log', entry)), plant_id: plantId }).select('*').single();
-    if (error) { onNotify(friendlyError(error, tr)); return false; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return false; }
     setLog(list => [data, ...list].sort((a, b) => b.done_on.localeCompare(a.done_on)));
     return data;
   }
@@ -431,9 +431,9 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     setPhotoBusy(true);
     try {
       let file;
-      try { file = (await preparePhoto(picked)).file; } catch (error) { onNotify(friendlyError(error, tr)); return false; }
-      if (!IMAGE_MIME_TYPES.includes(file.type)) { onNotify(tr('garden.photoError')); return false; }
-      if ((photos.filter(f => f.plant_id === plant.id)).length >= GARDEN_LIMITS.photosPerPlant) { onNotify(tr('garden.error.photoLimit')); return false; }
+      try { file = (await preparePhoto(picked)).file; } catch (error) { onNotify(friendlyError(error, tr),{error:true}); return false; }
+      if (!IMAGE_MIME_TYPES.includes(file.type)) { onNotify(tr('garden.photoError'),{error:true}); return false; }
+      if ((photos.filter(f => f.plant_id === plant.id)).length >= GARDEN_LIMITS.photosPerPlant) { onNotify(tr('garden.error.photoLimit'),{error:true}); return false; }
       const row = { plant_id: plant.id, log_id, caption: String(caption || '').trim().slice(0, GARDEN_LIMITS.caption), taken_on: taken_on || today };
       if (demo) {
         const id = uid();
@@ -444,10 +444,10 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       }
       let documentId;
       try { documentId = (await uploadHouseDocument(client, { file, userId: user.id, homeId: homeId || null, docType: 'altro', notes: plant.name, types: IMAGE_MIME_TYPES })).id; }
-      catch (error) { onNotify(error?.i18nKey ? tr(error.i18nKey) : tr('extra.archive.uploadError', { error: friendlyError(error, tr) })); return false; }
+      catch (error) { onNotify(error?.i18nKey ? tr(error.i18nKey) : tr('extra.archive.uploadError', { error: friendlyError(error, tr) }),{error:true}); return false; }
       if (photos.some(f => f.plant_id === plant.id && f.document_id === documentId)) { onNotify(tr('garden.photoAlready')); return false; }
       const { data, error } = await client.from('home_garden_photos').insert({ ...row, document_id: documentId }).select('*').single();
-      if (error) { onNotify(friendlyError(error, tr)); return false; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return false; }
       const attached = await attachDocuments([documentId]);
       setDocs(all => ({ ...all, ...attached }));
       setPhotos(list => [data, ...list].sort((a, b) => b.taken_on.localeCompare(a.taken_on)));
@@ -461,9 +461,9 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!(await askConfirm(tr('garden.deletePhotoConfirm'), { danger: true }))) return;
     if (!demo) {
       const document = docs[photo.document_id];
-      if (document?.storage_path) { const { error } = await client.storage.from('house-documents').remove([document.storage_path]); if (error) { onNotify(friendlyError(error, tr)); return; } }
+      if (document?.storage_path) { const { error } = await client.storage.from('house-documents').remove([document.storage_path]); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
       const { error } = await client.from('home_documents').delete().eq('id', photo.document_id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setPhotos(list => list.filter(f => f.id !== photo.id));
     onNotify(tr('garden.photoDeleted'));
@@ -495,7 +495,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   async function addToShopping(item) {
     if (shopping.some(title => titleKey(title) === titleKey(item.name))) return;
     const { error } = await client.from('home_shopping').insert({ home_id: homeId, title: item.name, quantity: `${number(item.usual_buy)} ${tr('garden.unit.' + item.unit)}`.slice(0, 40) });
-    if (error) { onNotify(friendlyError(error, tr)); return; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     setShopping(list => [...list, item.name]);
     onNotify(tr('garden.addedToList', { name: item.name }));
   }
@@ -539,7 +539,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!(await askConfirm(tr('garden.logDeleteConfirm'), { danger: true }))) return;
     if (!demo) {
       const { error } = await client.from('home_garden_log').delete().eq('id', entry.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setLog(list => list.filter(l => l.id !== entry.id));
     onNotify(tr('garden.logDeleted'));

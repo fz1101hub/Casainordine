@@ -38,14 +38,14 @@ function ReplacementSection({ client, demo, user, homeId, canWrite, onNotify = (
     const query = client.from('maintenance_assets').select('id,name,category,purchased_on');
     const list = await (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user.id).is('home_id', null)).order('name').limit(600);
     if (!fresh()) return;
-    if (list.error) { setLoading(false); notifyNow(friendlyError(list.error, trNow)); return; }
+    if (list.error) { setLoading(false); notifyNow(friendlyError(list.error, trNow),{error:true}); return; }
     const ids = (list.data || []).map(a => a.id);
     // A gruppi di 100 id: fino a 600 oggetti nell'indirizzo superavano il limite di Supabase (16 KB).
     const saved = ids.length ? await selectIn((part, count) => client.from('home_replacement_plans').select('*', count ? { count: 'exact' } : undefined).in('asset_id', part).order('asset_id'), ids) : { data: [] };
     if (!fresh()) return;
     setLoading(false);
     setAssets(list.data || []);
-    if (saved.error) { if (MISSING_TABLE.has(saved.error.code)) setMissing(true); else notifyNow(friendlyError(saved.error, trNow)); setPlans({}); return; }
+    if (saved.error) { if (MISSING_TABLE.has(saved.error.code)) setMissing(true); else notifyNow(friendlyError(saved.error, trNow),{error:true}); setPlans({}); return; }
     setMissing(false);
     setPlans(Object.fromEntries((saved.data || []).map(p => [p.asset_id, p])));
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
@@ -63,7 +63,7 @@ function ReplacementSection({ client, demo, user, homeId, canWrite, onNotify = (
       setSaving(asset.id);
       const { error } = await client.from('home_replacement_plans').upsert({ asset_id: asset.id, ...result.value }, { onConflict: 'asset_id' });
       setSaving('');
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setPlans(all => ({ ...all, [asset.id]: { ...(all[asset.id] || {}), asset_id: asset.id, ...result.value } }));
     setDrafts(all => { const next = { ...all }; delete next[asset.id]; return next; });

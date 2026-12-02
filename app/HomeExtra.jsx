@@ -72,16 +72,16 @@ export default function HomeExtra({client,demo,user,homeId,canWrite,bills=[],uti
   // Cambiando casa in fretta può arrivare per ultima la risposta della casa precedente: si scarta.
   if(seq!==loadSeq.current)return;
   const errors=responses.filter(r=>r.error);
-  if(errors.length){console.error('[extra]',errors[0].error?.message);notifyNow(trNow('extra.errors.migration'));}
+  if(errors.length){console.error('[extra]',errors[0].error?.message);notifyNow(trNow('extra.errors.migration'),{error:true});}
   const next={};for(let i=0;i<keys.length;i++)next[keys[i]]=responses[i].data||[];
   next.alerts=responses[keys.length].data||[];next.preferences=responses[keys.length+1].data||null;
   setRows(next);setLoading(false);
  },[client,homeId,user?.id,notifyNow,trNow]);
  useEffect(()=>{load();},[load]);
  async function run(op,success,{refreshParent=false,personal=false}={}){
-   if(!canWrite&&!personal){onNotify(tr('extra.errors.readOnly'));return false;}setWorking(true);
+   if(!canWrite&&!personal){onNotify(tr('extra.errors.readOnly'),{error:true});return false;}setWorking(true);
    try {const result=await op();if(result?.error)throw result.error;onNotify(success);await load();if(refreshParent)onRefresh();return true;}
-   catch(e){onNotify(friendlyError(e,tr));return false;}
+   catch(e){onNotify(friendlyError(e,tr),{error:true});return false;}
    finally{setWorking(false);}
  }
  const common={user_id:user?.id,home_id:homeId||null};
@@ -108,15 +108,15 @@ export default function HomeExtra({client,demo,user,homeId,canWrite,bills=[],uti
     onNotify(tr(duplicate?'extra.archive.duplicate':'extra.archive.saved'));if(!duplicate)await load();return id;
   }catch(e){
     if(e?.i18nKey==='extra.archive.invalidFile'||e?.i18nKey==='extra.archive.quotaFull')onNotify(tr(e.i18nKey));
-    else onNotify(tr('extra.archive.uploadError',{error:friendlyError(e,tr)}));
+    else onNotify(tr('extra.archive.uploadError',{error:friendlyError(e,tr)}),{error:true});
     return null;
   }finally{setDocumentBusy('');}
  }
  // Scarica il file con il suo nome (lib/file-download.js), per mandarlo o conservarlo a parte.
- async function downloadDocument(document){try{const {downloadStoredFile}=await import('../lib/file-download.js');await downloadStoredFile(client,{path:document.storage_path,name:document.name,type:document.mime_type});}catch(e){onNotify(tr('extra.archive.unavailable',{error:friendlyError(e,tr)}));}}
- async function openDocument(document){const popup=window.open('about:blank','_blank');if(popup)popup.opener=null;try{const {data,error}=await client.storage.from('house-documents').createSignedUrl(document.storage_path,60);if(error)throw error;if(popup)popup.location.replace(data.signedUrl);else window.location.assign(data.signedUrl);}catch(e){popup?.close();onNotify(tr('extra.archive.unavailable',{error:friendlyError(e,tr)}))}}
+ async function downloadDocument(document){try{const {downloadStoredFile}=await import('../lib/file-download.js');await downloadStoredFile(client,{path:document.storage_path,name:document.name,type:document.mime_type});}catch(e){onNotify(tr('extra.archive.unavailable',{error:friendlyError(e,tr)}),{error:true});}}
+ async function openDocument(document){const popup=window.open('about:blank','_blank');if(popup)popup.opener=null;try{const {data,error}=await client.storage.from('house-documents').createSignedUrl(document.storage_path,60);if(error)throw error;if(popup)popup.location.replace(data.signedUrl);else window.location.assign(data.signedUrl);}catch(e){popup?.close();onNotify(tr('extra.archive.unavailable',{error:friendlyError(e,tr)}),{error:true})}}
  async function deleteDocument(document){if(!(await askConfirm(tr('extra.archive.deleteConfirm'),{danger:true})))return;
-  const {error}=await client.storage.from('house-documents').remove([document.storage_path]);if(error){onNotify(friendlyError(error,tr));return;}
+  const {error}=await client.storage.from('house-documents').remove([document.storage_path]);if(error){onNotify(friendlyError(error,tr),{error:true});return;}
   await run(()=>client.from('home_documents').delete().eq('id',document.id),tr('extra.archive.deleted'));
  }
  async function analyseConsumption(file){if(!file)return;setReview(tr('extra.insights.ocrWorking'));try{
@@ -163,7 +163,7 @@ export default function HomeExtra({client,demo,user,homeId,canWrite,bills=[],uti
    const collected=await zipTools.collectDocumentFiles(client.storage.from('house-documents'),documents,{onProgress:p=>{const step=Math.floor(p.done*20/Math.max(1,p.total));if(step!==shown||p.done===p.total){shown=step;setZipProgress(p);}}});
    downloadBlob(`casa-in-ordine-${stamp}.zip`,zipTools.buildBackupZip(bundle,collected),'application/zip');
    onNotify(collected.missing.length?tr('extra.backup.zipMissing',{count:collected.missing.length}):tr('extra.backup.zipDone',{count:collected.manifest.length}));
-  }catch(e){onNotify(tr('extra.backup.failed',{error:friendlyError(e,tr)}))}finally{setWorking(false);setZipProgress(null)}
+  }catch(e){onNotify(tr('extra.backup.failed',{error:friendlyError(e,tr)}),{error:true})}finally{setWorking(false);setZipProgress(null)}
  }
 
  if(demo)return <section className="panel extra-panel"><h1>{tr('extra.tab.'+tab)}</h1><p>{tr('extra.demoHelp')}</p></section>;

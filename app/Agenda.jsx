@@ -74,7 +74,7 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
       setSources({ bills, plans, installments, taxSettings, people, appointments, documents, pets, petTasks, plants: activePlants, gardenTasks, contracts, priceLocks, assets, meters, tasks,
         therapies: therapies.filter(t => !t.end_on || t.end_on >= from) });
     } catch (error) {
-      if (ticket === seq.current) onNotify(friendlyError(error, tr));
+      if (ticket === seq.current) onNotify(friendlyError(error, tr),{error:true});
     } finally { if (ticket === seq.current) setLoading(false); }
   }, [client, demo, demoData, homeId, user?.id, range.from, range.to, today]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);

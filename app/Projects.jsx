@@ -55,7 +55,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
     if (!fresh()) return;
     if (list.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow));
+      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow),{error:true});
       return;
     }
     const ids = (list.data || []).map(p => p.id);
@@ -65,7 +65,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
     ]);
     if (!fresh()) return;
     const next = { ...EMPTY };
-    for (const [key, result] of children) { if (result.error) { notifyNow(friendlyError(result.error, trNow)); } next[key] = result.data || []; }
+    for (const [key, result] of children) { if (result.error) { notifyNow(friendlyError(result.error, trNow),{error:true}); } next[key] = result.data || []; }
     const docIds = [...new Set([...next.quotes, ...next.expenses, ...next.photos].map(r => r.document_id).filter(Boolean))];
     const documents = await attachDocuments(docIds);
     if (!fresh()) return;
@@ -84,18 +84,18 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
   async function insertItem(key, row) {
     if (demo) { const created = { ...row, id: uid(), created_at: new Date().toISOString() }; setItems(all => ({ ...all, [key]: [...all[key], created] })); return created; }
     const { data, error } = await client.from(TABLES[key]).insert(row).select('*').single();
-    if (error) { onNotify(friendlyError(error, tr)); return null; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return null; }
     setItems(all => ({ ...all, [key]: [...all[key], data] }));
     return data;
   }
   async function updateItem(key, id, patch) {
-    if (!demo) { const { error } = await client.from(TABLES[key]).update(patch).eq('id', id); if (error) { onNotify(friendlyError(error, tr)); return false; } }
+    if (!demo) { const { error } = await client.from(TABLES[key]).update(patch).eq('id', id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return false; } }
     setItems(all => ({ ...all, [key]: all[key].map(row => (row.id === id ? { ...row, ...patch } : row)) }));
     return true;
   }
   async function deleteItem(key, id) {
     if (!(await askConfirm(tr('project.deleteItemConfirm'), { danger: true }))) return false;
-    if (!demo) { const { error } = await client.from(TABLES[key]).delete().eq('id', id); if (error) { onNotify(friendlyError(error, tr)); return false; } }
+    if (!demo) { const { error } = await client.from(TABLES[key]).delete().eq('id', id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return false; } }
     setItems(all => ({ ...all, [key]: all[key].filter(row => row.id !== id) }));
     return true;
   }
@@ -104,7 +104,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
     event.preventDefault();
     const result = normalizeProject(form);
     if (result.error) { onNotify(tr(result.error)); return; }
-    if (!form.id && projects.length >= PROJECT_LIMITS.perSpace) { onNotify(tr('project.error.limit')); return; }
+    if (!form.id && projects.length >= PROJECT_LIMITS.perSpace) { onNotify(tr('project.error.limit'),{error:true}); return; }
     const value = result.value;
     if (demo) {
       const id = form.id || uid();
@@ -116,7 +116,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
         ? await client.from('home_projects').update(value).eq('id', form.id).select('*').single()
         : await client.from('home_projects').insert({ ...value, home_id: homeId || null }).select('*').single();
       setBusy('');
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       setProjects(list => (form.id ? list.map(p => (p.id === data.id ? data : p)) : [data, ...list]));
       setSelectedId(data.id);
     }
@@ -126,7 +126,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
 
   async function removeProject() {
     if (!project || !(await askConfirm(tr('project.deleteConfirm'), { danger: true }))) return;
-    if (!demo) { const { error } = await client.from('home_projects').delete().eq('id', project.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('home_projects').delete().eq('id', project.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setProjects(list => list.filter(p => p.id !== project.id));
     setItems(all => Object.fromEntries(Object.entries(all).map(([key, rows]) => [key, rows.filter(row => row.project_id !== project.id)])));
     setSelectedId(null);
@@ -134,7 +134,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
   }
 
   async function setStatus(status) {
-    if (!demo) { const { error } = await client.from('home_projects').update({ status }).eq('id', project.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('home_projects').update({ status }).eq('id', project.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setProjects(list => list.map(p => (p.id === project.id ? { ...p, status } : p)));
   }
 
@@ -154,7 +154,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
       setDocs(all => ({ ...all, ...attached }));
       return id;
     } catch (error) {
-      onNotify(error?.i18nKey ? tr(error.i18nKey) : tr('extra.archive.uploadError', { error: friendlyError(error, tr) }));
+      onNotify(error?.i18nKey ? tr(error.i18nKey) : tr('extra.archive.uploadError', { error: friendlyError(error, tr) }),{error:true});
       return null;
     }
   }
@@ -183,8 +183,8 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
     setBusy('photo');
     // Foto HEIC dell'iPhone o molto pesanti: JPEG leggero prima del controllo.
     let file;
-    try { file = (await preparePhoto(picked)).file; } catch (error) { setBusy(''); onNotify(friendlyError(error, tr)); return; }
-    if (!IMAGE_MIME_TYPES.includes(file.type)) { setBusy(''); onNotify(tr('project.error.photo')); return; }
+    try { file = (await preparePhoto(picked)).file; } catch (error) { setBusy(''); onNotify(friendlyError(error, tr),{error:true}); return; }
+    if (!IMAGE_MIME_TYPES.includes(file.type)) { setBusy(''); onNotify(tr('project.error.photo'),{error:true}); return; }
     const document_id = await upload(file, 'foto', IMAGE_MIME_TYPES);
     if (document_id && !own.photos.some(p => p.document_id === document_id)) await insertItem('photos', { project_id: project.id, document_id, kind: photoKind });
     setBusy('');
@@ -195,9 +195,9 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
     if (!(await askConfirm(tr('project.deletePhotoConfirm'), { danger: true }))) return;
     if (!demo) {
       const document = docs[photo.document_id];
-      if (document?.storage_path) { const { error } = await client.storage.from('house-documents').remove([document.storage_path]); if (error) { onNotify(friendlyError(error, tr)); return; } }
+      if (document?.storage_path) { const { error } = await client.storage.from('house-documents').remove([document.storage_path]); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
       const { error } = await client.from('home_documents').delete().eq('id', photo.document_id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setItems(all => ({ ...all, photos: all.photos.filter(p => p.id !== photo.id) }));
   }

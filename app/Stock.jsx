@@ -40,7 +40,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     if (!fresh()) return;
     setLoading(false);
     if (stock.error) {
-      if (MISSING_TABLE.has(stock.error.code)) setMissing(true); else notifyNow(friendlyError(stock.error, trNow));
+      if (MISSING_TABLE.has(stock.error.code)) setMissing(true); else notifyNow(friendlyError(stock.error, trNow),{error:true});
       return;
     }
     setMissing(false); setItems(stock.data || []); setShopping((list.data || []).map(row => row.title));
@@ -55,7 +55,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     event.preventDefault();
     const result = normalizeStockItem(form);
     if (result.error) { onNotify(tr(result.error)); return; }
-    if (!form.id && items.length >= STOCK_LIMITS.perSpace) { onNotify(tr('stock.error.limit')); return; }
+    if (!form.id && items.length >= STOCK_LIMITS.perSpace) { onNotify(tr('stock.error.limit'),{error:true}); return; }
     const value = result.value;
     if (demo) setItems(list => (form.id ? list.map(i => (i.id === form.id ? { ...i, ...value } : i)) : [...list, { ...value, id: uid() }]));
     else {
@@ -64,7 +64,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
         ? await client.from('home_stock_items').update(value).eq('id', form.id)
         : await client.from('home_stock_items').insert({ ...value, home_id: homeId || null });
       setWorking(false);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       await load();
     }
     onNotify(tr(form.id ? 'stock.updated' : 'stock.saved'));
@@ -77,7 +77,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     let next = adjustQuantity(item.quantity, delta);
     if (!demo) {
       const { data, error } = await client.rpc('v46_adjust_stock', { p_item: item.id, p_delta: delta });
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       next = Number(data);
     }
     setItems(list => list.map(i => (i.id === item.id ? { ...i, quantity: next } : i)));
@@ -93,7 +93,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     if (!(await askConfirm(tr('stock.deleteConfirm'), { danger: true }))) return;
     if (!demo) {
       const { error } = await client.from('home_stock_items').delete().eq('id', item.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setItems(list => list.filter(i => i.id !== item.id));
     if (form.id === item.id) setForm(blank());
@@ -106,7 +106,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
       .map(({ item }) => ({ home_id: homeId, title: item.name, quantity: amount(item.usual_buy, item.unit).slice(0, 40) }));
     if (!rows.length) return;
     const { error } = await client.from('home_shopping').insert(rows);
-    if (error) { onNotify(friendlyError(error, tr)); return; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     setShopping(list => [...list, ...rows.map(row => row.title)]);
     onNotify(rows.length === 1 ? tr('stock.addedOne', { name: rows[0].title }) : tr('stock.addedMany', { count: rows.length }));
   }
@@ -115,7 +115,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   async function copyList() {
     const text = proposal.map(({ item }) => `- ${item.name}: ${amount(item.usual_buy, item.unit)}`).join('\n');
     try { await navigator.clipboard.writeText(text); onNotify(tr('stock.copied')); }
-    catch { onNotify(tr('stock.copyFailed')); }
+    catch { onNotify(tr('stock.copyFailed'),{error:true}); }
   }
 
   const set = patch => setForm(f => ({ ...f, ...patch }));

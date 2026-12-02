@@ -46,6 +46,6 @@ export default function PushSettings({client,onNotify}){
   else{if(existing)await existing.unsubscribe().catch(()=>{});const permission=await Notification.requestPermission();if(permission!=='granted')throw shownError(t('push.permissionDenied'));
   const subscription=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:toBytes(key)});try{await api('POST',subscription.toJSON());}catch(e){await subscription.unsubscribe();throw e;}
   setEnabled(true);onNotify(t('push.enabled'));}
- }catch(e){onNotify(friendlyError(e,t));}finally{setBusy(false);}}
+ }catch(e){onNotify(friendlyError(e,t),{error:true});}finally{setBusy(false);}}
  return <div className="summary-settings"><h3><BellRing size={17}/> {t('push.title')}</h3><p>{t('push.description')}</p>{key&&supported?<button className="btn btn-soft" disabled={busy} onClick={toggle}>{t(enabled?'push.off':'push.on')}</button>:<small>{t('push.unavailable')}</small>}</div>;
 }

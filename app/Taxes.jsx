@@ -60,7 +60,7 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     const firstYear = Number(todayRome().slice(0, 4)) - 2;
     const list = await selectAll(count => scope(client.from('home_tax_items').select('*', count ? { count: 'exact' } : undefined)).gte('tax_year', firstYear).order('paid_on', { ascending: false }).order('id'));
     if (!fresh()) return;
-    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow)); return; }
+    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow),{error:true}); return; }
     setMissing(false); setItems(list.data || []); setOlderYear(firstYear);
     await loadDocs(list.data || []);
     if (!fresh()) return;
@@ -70,7 +70,7 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   async function loadOlder() {
     if (!olderYear) return;
     const older = await selectAll(count => scope(client.from('home_tax_items').select('*', count ? { count: 'exact' } : undefined)).lt('tax_year', olderYear).order('paid_on', { ascending: false }).order('id'));
-    if (older.error) { onNotify(friendlyError(older.error, tr)); return; }
+    if (older.error) { onNotify(friendlyError(older.error, tr),{error:true}); return; }
     setItems(list => mergeById(list, older.data || [], (a, b) => String(b.paid_on || '').localeCompare(String(a.paid_on || '')) || String(a.id).localeCompare(String(b.id))));
     await loadDocs(older.data || []);
     setOlderYear(null);
@@ -118,14 +118,14 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     // Foto della ricevuta (anche HEIC dell'iPhone o molto pesanti): JPEG leggero, come nell'archivio.
     let file = picked;
     if (picked.type?.startsWith('image/') || looksHeic(picked)) {
-      try { file = (await preparePhoto(picked)).file; } catch (error) { onNotify(friendlyError(error, tr)); return undefined; }
+      try { file = (await preparePhoto(picked)).file; } catch (error) { onNotify(friendlyError(error, tr),{error:true}); return undefined; }
     }
     if (demo) { const id = uid(); setDocs(all => ({ ...all, [id]: { id, name: file.name } })); return id; }
     try {
       const { id } = await uploadHouseDocument(client, { file, userId: user.id, homeId: homeId || null, docType: 'ricevuta', notes: label });
       setDocs(all => ({ ...all, [id]: { id, name: file.name } }));
       return id;
-    } catch (error) { onNotify(error?.i18nKey ? tr(error.i18nKey) : tr('extra.archive.uploadError', { error: friendlyError(error, tr) })); return undefined; }
+    } catch (error) { onNotify(error?.i18nKey ? tr(error.i18nKey) : tr('extra.archive.uploadError', { error: friendlyError(error, tr) }),{error:true}); return undefined; }
   }
 
   async function saveItem(event) {
@@ -133,14 +133,14 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     const { id, file, ...input } = form;
     const result = normalizeTaxItem({ ...input, tax_year: year, document_id: form.document_id || null });
     if (result.error) { onNotify(tr(result.error)); return; }
-    if (!id && items.length >= TAX_LIMITS.perSpace) { onNotify(tr('taxes.error.limit')); return; }
+    if (!id && items.length >= TAX_LIMITS.perSpace) { onNotify(tr('taxes.error.limit'),{error:true}); return; }
     setWorking(true);
     try {
       const documentId = file ? await attach(file, result.value.description) : result.value.document_id;
       if (documentId === undefined) return;
       const row = { ...result.value, document_id: documentId };
       if (id) {
-        if (!demo) { const { error } = await client.from('home_tax_items').update(row).eq('id', id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+        if (!demo) { const { error } = await client.from('home_tax_items').update(row).eq('id', id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
         setItems(list => list.map(i => (i.id === id ? { ...i, ...row } : i)));
         onNotify(tr('taxes.updated'));
       } else {
@@ -155,7 +155,7 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   async function insert(row) {
     if (demo) { const made = { ...row, id: uid(), home_id: homeId || null }; setItems(list => [made, ...list]); return made; }
     const { data, error } = await client.from('home_tax_items').insert({ ...row, user_id: user.id, home_id: homeId || null }).select('*').single();
-    if (error) { onNotify(error.code === '23505' ? tr('taxes.error.already') : friendlyError(error, tr)); return null; }
+    if (error) { onNotify(error.code === '23505' ? tr('taxes.error.already') : friendlyError(error, tr),{error:true}); return null; }
     setItems(list => [data, ...list]);
     return data;
   }
@@ -178,7 +178,7 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 
   async function deleteItem(item) {
     if (!(await askConfirm(tr('taxes.deleteConfirm', { description: item.description }), { danger: true }))) return;
-    if (!demo) { const { error } = await client.from('home_tax_items').delete().eq('id', item.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('home_tax_items').delete().eq('id', item.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setItems(list => list.filter(i => i.id !== item.id));
     onNotify(tr('taxes.deleted'));
   }

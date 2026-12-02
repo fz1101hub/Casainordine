@@ -30,7 +30,7 @@ export default function TaxCalendar({ client, demo, user, homeId, canWrite, item
     setLoading(true);
     scope(client.from('tax_calendar_settings').select('id,groups,remind_days,done')).limit(1).then(({ data, error }) => {
       if (!live) return;
-      if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else notifyNow(friendlyError(error, trNow)); setLoading(false); return; }
+      if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else notifyNow(friendlyError(error, trNow),{error:true}); setLoading(false); return; }
       const row = data?.[0];
       setRowId(row?.id || null);
       setSettings(normalizeTaxSettings(row || {}));
@@ -55,7 +55,7 @@ export default function TaxCalendar({ client, demo, user, homeId, canWrite, item
       onNotify(tr('taxes.cal.saved'));
     } catch (error) {
       setSettings(before);
-      onNotify(friendlyError(error, tr));
+      onNotify(friendlyError(error, tr),{error:true});
     } finally { setSaving(false); }
   }
 

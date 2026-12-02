@@ -38,7 +38,7 @@ export default function MailImporter({client,onReview,notify,refresh=0,onPayment
       const [c,d,p,s]=await Promise.all([request('connections'),request('documents'),request('payments'),request('senders')]);
       if(generation !== loadGeneration.current)return;
       setConnections(c.connections||[]);setDocuments(d.documents||[]);setPayments(p.payments||[]);setTrustedSenders(p.trusted_senders||[]);setBillSenders(s.senders||[]);
-    }catch(e){if(generation === loadGeneration.current)notify(friendlyError(e,tr));}
+    }catch(e){if(generation === loadGeneration.current)notify(friendlyError(e,tr),{error:true});}
     finally{if(generation === loadGeneration.current)setLoading(false);}
   }
   // Si rilegge solo quando cambiano il collegamento o la richiesta di aggiornare (app/use-stable.js).
@@ -48,7 +48,7 @@ export default function MailImporter({client,onReview,notify,refresh=0,onPayment
     loadNow();
     return ()=>{generations.current++;};
   },[client,refresh,loadNow]);
-  async function act(name,fn){setBusy(name);try{await fn();}catch(e){notify(friendlyError(e,tr));}finally{setBusy('');}}
+  async function act(name,fn){setBusy(name);try{await fn();}catch(e){notify(friendlyError(e,tr),{error:true});}finally{setBusy('');}}
   const connect=provider=>act(`connect-${provider}`,async()=>{
     const {url}=await request('start','POST',{provider});
     window.location.assign(url);

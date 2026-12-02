@@ -38,7 +38,7 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
     if (!fresh()) return;
     if (people.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(people.error.code)) setMissing(true); else notifyNow(friendlyError(people.error, trNow));
+      if (MISSING_TABLE.has(people.error.code)) setMissing(true); else notifyNow(friendlyError(people.error, trNow),{error:true});
       return;
     }
     const ids = (people.data || []).map(p => p.id);
@@ -68,7 +68,7 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
         ? await client.from('home_professionals').update(value).eq('id', form.id)
         : await client.from('home_professionals').insert({ ...value, home_id: homeId || null });
       setWorking(false);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       await load();
     }
     onNotify(tr(form.id ? 'professional.updated' : 'professional.saved'));
@@ -85,7 +85,7 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
     if (!(await askConfirm(tr('professional.deleteConfirm'), { danger: true }))) return;
     if (!demo) {
       const { error } = await client.from('home_professionals').delete().eq('id', person.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setList(items => items.filter(p => p.id !== person.id));
     if (form.id === person.id) setForm(blank());
@@ -99,7 +99,7 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
       const { error } = text
         ? await client.from('home_professional_notes').upsert({ professional_id: person.id, note: text }, { onConflict: 'professional_id,user_id' })
         : await client.from('home_professional_notes').delete().eq('professional_id', person.id).eq('user_id', user.id);
-      if (error) { onNotify(friendlyError(error, tr)); return; }
+      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setNotes(all => ({ ...all, [person.id]: text }));
     setDrafts(all => { const next = { ...all }; delete next[person.id]; return next; });

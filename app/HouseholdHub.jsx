@@ -47,7 +47,7 @@ export default function HouseholdHub({client,demo,user,homes,homeId,role,onChang
   const canWrite=role==='owner'||role==='editor';
   const active=homes.find(h=>h.home_id===homeId);
   // Messaggi sempre con la pagina e la lingua di adesso (app/use-stable.js).
-  const inform = useStableCallback(msg => onNotify(msg)), trNow = useStableCallback(tr);
+  const inform = useStableCallback((msg, options) => onNotify(msg, options)), trNow = useStableCallback(tr);
   const loadSeq=useRef(0);
   const load=useCallback(async()=>{
     const seq=++loadSeq.current;
@@ -73,7 +73,7 @@ export default function HouseholdHub({client,demo,user,homes,homeId,role,onChang
     // Cambiando casa in fretta può arrivare per ultima la risposta della casa precedente: si scarta.
     if(seq!==loadSeq.current)return;
     const err=[m,e,s,b,sh,v,d].find(x=>x.error);
-    if(err)inform(friendlyError(err.error,trNow));
+    if(err)inform(friendlyError(err.error,trNow),{error:true});
     const balanceCents=totals.error?null:Object.fromEntries((totals.data||[]).map(x=>[x.user_id,Number(x.balance_cents)]));
     setRows({members:m.data||[],former:formerResult.error?[]:formerResult.data||[],invites:i.data||[],expenses:e.data||[],shares:s.data||[],budgets:b.data||[],shopping:sh.data||[],vehicles:v.data||[],deadlines:d.data||[],balanceCents});
   },[client,homeId,month,inform,trNow]);
@@ -87,7 +87,7 @@ export default function HouseholdHub({client,demo,user,homes,homeId,role,onChang
     try{const {data,error}=await promise;if(error)throw error;await load();if(refreshHomes)await onHomesReload();
       if(changed&&Array.isArray(data)&&!data.length){inform(tr('v32.flow.changedByOther'));return null;}
       inform(success);return data;}
-    catch(e){inform(friendlyError(e,tr));return null;}
+    catch(e){inform(friendlyError(e,tr),{error:true});return null;}
     finally{setBusy(false);}
   }
   async function createHome(event){event.preventDefault();const id=await action(client.rpc('create_home',{home_name:homeName.trim()}),tr('family.created'),{refreshHomes:true});if(id)onChangeHome(id);}

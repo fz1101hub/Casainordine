@@ -55,7 +55,7 @@ function YearReport({ client, demo, user, homeId, bills = [], utilities = [], sp
     if (!fresh()) return;
     // Una sezione che manca (migrazione non fatta) resta vuota; gli altri errori si dicono.
     const failed = [expenses, plans, people, pets, projects, taxItems, installments, healthExpenses, petLog, projectExpenses, upcoming].find(r => r?.error && !MISSING.has(r.error.code));
-    if (failed) notifyNow(friendlyError(failed.error, trNow));
+    if (failed) notifyNow(friendlyError(failed.error, trNow),{error:true});
     setSources({ expenses: safe(expenses), plans: safe(plans), installments: safe(installments), healthExpenses: safe(healthExpenses), petLog: safe(petLog), projectExpenses: safe(projectExpenses), taxItems: safe(taxItems), upcoming: safe(upcoming) });
     setLoading(false);
   }, [client, demo, homeId, user?.id, year, beginLoad, notifyNow, trNow]);

@@ -68,7 +68,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     setLoading(true);
     const list = await selectAll(count => scope(client.from('health_people').select('*', count ? { count: 'exact' } : undefined)).order('name').order('id'));
     if (!fresh()) return;
-    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow)); return; }
+    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow),{error:true}); return; }
     const ids = (list.data || []).map(p => p.id);
     // Storico dall'inizio dell'anno scorso; tappe dei piani e visite da fare sempre tutte (lib/history-window.mjs).
     const from = historyStart(todayRome());
@@ -83,7 +83,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     ]);
     if (!fresh()) return;
     const failed = plan.error || visits.error;
-    if (failed) { setLoading(false); notifyNow(friendlyError(failed, trNow)); return; }
+    if (failed) { setLoading(false); notifyNow(friendlyError(failed, trNow),{error:true}); return; }
     const therapyIds = (plan.data || []).map(t => t.id);
     const recent = therapyIds.length ? await selectIn((part, count) => client.from('health_doses').select('*', count ? { count: 'exact' } : undefined).in('therapy_id', part).gte('due_at', romeInstant(addDays(todayRome(), -7), '00:00').toISOString()).order('due_at').order('id'), therapyIds) : { data: [] };
     if (!fresh()) return;
@@ -103,7 +103,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       selectIn((part, count) => client.from('health_appointments').select('*', count ? { count: 'exact' } : undefined).in('person_id', part).is('schedule_key', null).not('done_on', 'is', null).lt('on_date', from).order('on_date').order('id'), ids),
       selectIn((part, count) => client.from('health_expenses').select('*', count ? { count: 'exact' } : undefined).in('person_id', part).lt('spent_on', from).order('spent_on', { ascending: false }).order('id'), ids),
     ]);
-    if (visits.error || spent.error) { onNotify(friendlyError(visits.error || spent.error, tr)); return; }
+    if (visits.error || spent.error) { onNotify(friendlyError(visits.error || spent.error, tr),{error:true}); return; }
     setAppointments(list => mergeById(list, visits.data || [], (a, b) => a.on_date.localeCompare(b.on_date) || String(a.id).localeCompare(String(b.id))));
     setExpenses(list => mergeById(list, spent.data || [], (a, b) => b.spent_on.localeCompare(a.spent_on) || String(a.id).localeCompare(String(b.id))));
     setOlderFrom(null);
@@ -140,11 +140,11 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     event.preventDefault();
     const result = normalizePerson(personForm, today);
     if (result.error) { onNotify(tr(result.error)); return; }
-    if (!personForm.id && people.length >= HEALTH_LIMITS.peoplePerSpace) { onNotify(tr('health.error.peopleLimit')); return; }
+    if (!personForm.id && people.length >= HEALTH_LIMITS.peoplePerSpace) { onNotify(tr('health.error.peopleLimit'),{error:true}); return; }
     setWorking(true);
     try {
       if (personForm.id) {
-        if (!demo) { const { error } = await client.from('health_people').update(result.value).eq('id', personForm.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+        if (!demo) { const { error } = await client.from('health_people').update(result.value).eq('id', personForm.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
         setPeople(list => list.map(p => (p.id === personForm.id ? { ...p, ...result.value } : p)));
         onNotify(tr('health.personUpdated'));
       } else {
@@ -152,7 +152,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
         if (demo) made = { ...result.value, id: uid(), home_id: homeId || null };
         else {
           const { data, error } = await client.from('health_people').insert({ ...result.value, user_id: user.id, home_id: homeId || null }).select('*').single();
-          if (error) { onNotify(friendlyError(error, tr)); return; }
+          if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
           made = data;
         }
         setPeople(list => [...list, made]); setSelected(made.id);
@@ -164,7 +164,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 
   async function deletePerson(p) {
     if (!(await askConfirm(tr('health.personDeleteConfirm', { name: p.name }), { danger: true }))) return;
-    if (!demo) { const { error } = await client.from('health_people').delete().eq('id', p.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('health_people').delete().eq('id', p.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     const gone = new Set(therapies.filter(t => t.person_id === p.id).map(t => t.id));
     setPeople(list => list.filter(x => x.id !== p.id)); setTherapies(list => list.filter(t => t.person_id !== p.id));
     setAppointments(list => list.filter(a => a.person_id !== p.id)); setDoses(list => list.filter(d => !gone.has(d.therapy_id)));
@@ -180,11 +180,11 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     const { id, personId, useWeekdays, ...input } = therapyForm;
     const result = normalizeTherapy({ ...input, weekdays: useWeekdays ? input.weekdays : [] });
     if (result.error) { onNotify(tr(result.error)); return; }
-    if (!id && personTherapies.length >= HEALTH_LIMITS.therapiesPerPerson) { onNotify(tr('health.error.therapyLimit')); return; }
+    if (!id && personTherapies.length >= HEALTH_LIMITS.therapiesPerPerson) { onNotify(tr('health.error.therapyLimit'),{error:true}); return; }
     setWorking(true);
     try {
       if (id) {
-        if (!demo) { const { error } = await client.from('health_therapies').update(result.value).eq('id', id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+        if (!demo) { const { error } = await client.from('health_therapies').update(result.value).eq('id', id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
         setTherapies(list => list.map(t => (t.id === id ? { ...t, ...result.value } : t)));
         onNotify(tr('health.therapyUpdated'));
       } else {
@@ -192,7 +192,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
         if (demo) made = { ...result.value, id: uid(), person_id: personId };
         else {
           const { data, error } = await client.from('health_therapies').insert({ ...result.value, person_id: personId }).select('*').single();
-          if (error) { onNotify(friendlyError(error, tr)); return; }
+          if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
           made = data;
         }
         setTherapies(list => [...list, made]);
@@ -204,7 +204,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 
   async function deleteTherapy(t) {
     if (!(await askConfirm(tr('health.therapyDeleteConfirm', { name: t.name }), { danger: true }))) return;
-    if (!demo) { const { error } = await client.from('health_therapies').delete().eq('id', t.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('health_therapies').delete().eq('id', t.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setTherapies(list => list.filter(x => x.id !== t.id)); setDoses(list => list.filter(d => d.therapy_id !== t.id));
     onNotify(tr('health.therapyDeleted'));
   }
@@ -226,7 +226,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     const item = dose.therapy.stock_item_id ? stockById.get(dose.therapy.stock_item_id) : null;
     const result = await saveDose(client, { dose, status, row, stockItem: item, demo, newId: uid });
     if (result.stale) { await load(); return; }
-    if (result.error) { onNotify(friendlyError(result.error, tr)); if (result.reload) await load(); return; }
+    if (result.error) { onNotify(friendlyError(result.error, tr),{error:true}); if (result.reload) await load(); return; }
     const { saved } = result;
     setDoses(list => [...list.filter(d => d.id !== saved.id && !(d.therapy_id === saved.therapy_id && Date.parse(d.due_at) === Date.parse(saved.due_at))), saved]);
     // Confezione delle Scorte: una dose presa la scala, annullare la rimette (lib/health-doses.mjs).
@@ -247,11 +247,11 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (screeningOf(input.schedule_key)) input.schedule_key = screeningKey(screeningOf(input.schedule_key), input.on_date);
     const result = normalizeAppointment(input);
     if (result.error) { onNotify(tr(result.error)); return; }
-    if (!id && personAppointments.length >= HEALTH_LIMITS.appointmentsPerPerson) { onNotify(tr('health.error.appointmentLimit')); return; }
+    if (!id && personAppointments.length >= HEALTH_LIMITS.appointmentsPerPerson) { onNotify(tr('health.error.appointmentLimit'),{error:true}); return; }
     setWorking(true);
     try {
       if (id) {
-        if (!demo) { const { error } = await client.from('health_appointments').update(result.value).eq('id', id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+        if (!demo) { const { error } = await client.from('health_appointments').update(result.value).eq('id', id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
         setAppointments(list => list.map(a => (a.id === id ? { ...a, ...result.value } : a)));
         onNotify(tr('health.appointmentUpdated'));
       } else {
@@ -266,14 +266,14 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   async function insertAppointment(row) {
     if (demo) { const made = { ...row, id: uid() }; setAppointments(list => [...list, made]); return made; }
     const { data, error } = await client.from('health_appointments').insert(row).select('*').single();
-    if (error) { onNotify(error.code === '23505' ? tr('health.error.vaccineAlready') : friendlyError(error, tr)); return null; }
+    if (error) { onNotify(error.code === '23505' ? tr('health.error.vaccineAlready') : friendlyError(error, tr),{error:true}); return null; }
     setAppointments(list => [...list, data]);
     return data;
   }
 
   // «Fatto»: se si ripete, il prossimo appuntamento è già in agenda con gli stessi promemoria.
   async function appointmentDone(a) {
-    if (!demo) { const { error } = await client.from('health_appointments').update({ done_on: today }).eq('id', a.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('health_appointments').update({ done_on: today }).eq('id', a.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setAppointments(list => list.map(x => (x.id === a.id ? { ...x, done_on: today } : x)));
     if (Number(a.repeat_months) > 0) {
       const next = await insertAppointment({ person_id: a.person_id, kind: a.kind, title: a.title, on_date: addMonths(a.on_date, Number(a.repeat_months)), at_time: a.at_time || null,
@@ -285,7 +285,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 
   async function deleteAppointment(a) {
     if (!(await askConfirm(tr('health.appointmentDeleteConfirm', { title: a.title }), { danger: true }))) return;
-    if (!demo) { const { error } = await client.from('health_appointments').delete().eq('id', a.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('health_appointments').delete().eq('id', a.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setAppointments(list => list.filter(x => x.id !== a.id));
     onNotify(tr('health.appointmentDeleted'));
   }
@@ -296,13 +296,13 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   async function saveCheckups(p, on) {
     const put = value => setPeople(list => list.map(x => (x.id === p.id ? { ...x, checkup_plan: value } : x)));
     put(on);
-    if (!demo) { const { error } = await client.from('health_people').update({ checkup_plan: on }).eq('id', p.id); if (error) { put(!on); onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('health_people').update({ checkup_plan: on }).eq('id', p.id); if (error) { put(!on); onNotify(friendlyError(error, tr),{error:true}); return; } }
     onNotify(tr(on ? 'health.checkupsOn' : 'health.checkupsOff', { name: p.name }));
   }
   async function saveScreenings(p, on) {
     const put = value => setPeople(list => list.map(x => (x.id === p.id ? { ...x, screening_plan: value } : x)));
     put(on);
-    if (!demo) { const { error } = await client.from('health_people').update({ screening_plan: on }).eq('id', p.id); if (error) { put(!on); onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('health_people').update({ screening_plan: on }).eq('id', p.id); if (error) { put(!on); onNotify(friendlyError(error, tr),{error:true}); return; } }
     onNotify(tr(on ? 'health.screeningsOn' : 'health.screeningsOff', { name: p.name }));
   }
   function bookScreening(item) {
@@ -311,7 +311,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     setAppointmentForm({ ...blankAppointment(person.id, today), kind: item.kind, title: tr('health.screening.' + item.key), on_date: on, reminders: ['day_before', 'same_morning'], schedule_key: screeningKey(item.key, on) });
   }
   async function savePlan(p, plan) {
-    if (!demo) { const { error } = await client.from('health_people').update({ vaccine_plan: plan }).eq('id', p.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('health_people').update({ vaccine_plan: plan }).eq('id', p.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setPeople(list => list.map(x => (x.id === p.id ? { ...x, vaccine_plan: plan } : x)));
     onNotify(tr(plan === 'off' ? 'health.vaccinePlanOff' : 'health.vaccinePlanOn', { name: p.name }));
   }
@@ -323,7 +323,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     event.preventDefault();
     const { key: stepKey, date: doneDate, screening } = doneForm;
     const key = screening ? screeningKey(stepKey, doneDate) : stepKey;
-    if (!doneDate || doneDate > today) { onNotify(tr('health.error.date')); return; }
+    if (!doneDate || doneDate > today) { onNotify(tr('health.error.date'),{error:true}); return; }
     setWorking(true);
     try {
       const made = await insertAppointment({ person_id: person.id, kind: screening ? screening : isCheckup(key) ? 'visit' : 'vaccine', title: stepTitle(key), on_date: doneDate, at_time: null, place: '', notes: '', reminders: [], repeat_months: 0, done_on: doneDate, schedule_key: key });
@@ -343,7 +343,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     setDetails(on);
     if (demo) return;
     const { error } = await client.from('user_alert_preferences').upsert({ ...(prefsRow || {}), user_id: user.id, health_push_details: on }, { onConflict: 'user_id' });
-    if (error) { setDetails(!on); onNotify(friendlyError(error, tr)); return; }
+    if (error) { setDetails(!on); onNotify(friendlyError(error, tr),{error:true}); return; }
     setPrefsRow(r => ({ ...(r || {}), user_id: user.id, health_push_details: on }));
     onNotify(tr(on ? 'health.detailsOn' : 'health.detailsOff'));
   }
@@ -351,7 +351,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   async function addToShopping(item) {
     if (shopping.some(title => titleKey(title) === titleKey(item.name))) return;
     const { error } = await client.from('home_shopping').insert({ home_id: homeId, title: item.name });
-    if (error) { onNotify(friendlyError(error, tr)); return; }
+    if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     setShopping(list => [...list, item.name]);
     onNotify(tr('health.addedToList', { name: item.name }));
   }

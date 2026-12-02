@@ -46,12 +46,12 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
     setLoading(true);
     const list = await selectAll(count => scope(client.from('payment_plans').select('*', count ? { count: 'exact' } : undefined)).order('title').order('id'));
     if (!fresh()) return;
-    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow)); return; }
+    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow),{error:true}); return; }
     const ids = (list.data || []).map(p => p.id);
     const rows = ids.length ? await selectIn((part, count) => client.from('payment_installments').select('*', count ? { count: 'exact' } : undefined).in('plan_id', part).order('due_on').order('id'), ids) : { data: [] };
     if (!fresh()) return;
     setLoading(false);
-    if (rows.error) { notifyNow(friendlyError(rows.error, trNow)); return; }
+    if (rows.error) { notifyNow(friendlyError(rows.error, trNow),{error:true}); return; }
     setMissing(false); setPlans(list.data || []); setItems(rows.data || []);
   }, [client, demo, scope, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setPlans([]); setItems([]); setPlanForm(null); setGen(null); setItemForm(null); setPayForm(null); load(); }, [load]);
@@ -74,11 +74,11 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
     const { id, ...input } = planForm;
     const result = normalizePlan(input);
     if (result.error) { onNotify(tr(result.error)); return; }
-    if (!id && plans.length >= INST_LIMITS.plansPerSpace) { onNotify(tr('inst.error.plansLimit')); return; }
+    if (!id && plans.length >= INST_LIMITS.plansPerSpace) { onNotify(tr('inst.error.plansLimit'),{error:true}); return; }
     setWorking(true);
     try {
       if (id) {
-        if (!demo) { const { error } = await client.from('payment_plans').update(result.value).eq('id', id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+        if (!demo) { const { error } = await client.from('payment_plans').update(result.value).eq('id', id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
         setPlans(list => list.map(p => (p.id === id ? { ...p, ...result.value } : p)));
         onNotify(tr('inst.planUpdated'));
         setPlanForm(null);
@@ -87,7 +87,7 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
         if (demo) made = { ...result.value, id: uid(), ended_on: null };
         else {
           const { data, error } = await client.from('payment_plans').insert({ ...result.value, user_id: user.id, home_id: homeId || null }).select('*').single();
-          if (error) { onNotify(friendlyError(error, tr)); return; }
+          if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
           made = data;
         }
         setPlans(list => [...list, made]); setOpen(o => ({ ...o, [made.id]: true }));
@@ -98,13 +98,13 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
     } finally { setWorking(false); }
   }
   async function endPlan(plan, ended_on) {
-    if (!demo) { const { error } = await client.from('payment_plans').update({ ended_on }).eq('id', plan.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('payment_plans').update({ ended_on }).eq('id', plan.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setPlans(list => list.map(p => (p.id === plan.id ? { ...p, ended_on } : p)));
     onNotify(tr(ended_on ? 'inst.planEnded' : 'inst.planRestored', { title: plan.title }));
   }
   async function deletePlan(plan) {
     if (!(await askConfirm(tr('inst.planDeleteConfirm', { title: plan.title }), { danger: true }))) return;
-    if (!demo) { const { error } = await client.from('payment_plans').delete().eq('id', plan.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('payment_plans').delete().eq('id', plan.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setPlans(list => list.filter(p => p.id !== plan.id)); setItems(list => list.filter(i => i.plan_id !== plan.id));
     onNotify(tr('inst.planDeleted'));
   }
@@ -123,15 +123,15 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
   async function saveGen(event) {
     event.preventDefault();
     const rows = preview.filter(included).map(r => normalizeInstallment(r)).filter(r => r.value).map(r => ({ ...r.value, plan_id: gen.planId }));
-    if (!rows.length) { onNotify(tr('inst.error.noRows')); return; }
-    if (items.filter(i => i.plan_id === gen.planId).length + rows.length > INST_LIMITS.perPlan) { onNotify(tr('inst.error.itemsLimit')); return; }
+    if (!rows.length) { onNotify(tr('inst.error.noRows'),{error:true}); return; }
+    if (items.filter(i => i.plan_id === gen.planId).length + rows.length > INST_LIMITS.perPlan) { onNotify(tr('inst.error.itemsLimit'),{error:true}); return; }
     setWorking(true);
     try {
       let made;
       if (demo) made = rows.map(r => ({ ...r, id: uid(), paid_on: null, paid_cents: null }));
       else {
         const { data, error } = await client.from('payment_installments').insert(rows).select('*');
-        if (error) { onNotify(friendlyError(error, tr)); return; }
+        if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
         made = data;
       }
       setItems(list => [...list, ...made]);
@@ -149,14 +149,14 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
     setWorking(true);
     try {
       if (id) {
-        if (!demo) { const { error } = await client.from('payment_installments').update(result.value).eq('id', id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+        if (!demo) { const { error } = await client.from('payment_installments').update(result.value).eq('id', id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
         setItems(list => list.map(i => (i.id === id ? { ...i, ...result.value } : i)));
       } else {
         let made;
         if (demo) made = { ...result.value, id: uid(), plan_id: planId, paid_on: null, paid_cents: null };
         else {
           const { data, error } = await client.from('payment_installments').insert({ ...result.value, plan_id: planId }).select('*').single();
-          if (error) { onNotify(friendlyError(error, tr)); return; }
+          if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
           made = data;
         }
         setItems(list => [...list, made]);
@@ -169,11 +169,11 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
     event.preventDefault();
     const inst = items.find(i => i.id === payForm.id);
     const paid_cents = payForm.amount === '' ? inst.amount_cents : Math.round(Number(payForm.amount) * 100);
-    if (!payForm.date || payForm.date > today || !(paid_cents === null || (Number.isInteger(paid_cents) && paid_cents >= 0))) { onNotify(tr('inst.error.pay')); return; }
+    if (!payForm.date || payForm.date > today || !(paid_cents === null || (Number.isInteger(paid_cents) && paid_cents >= 0))) { onNotify(tr('inst.error.pay'),{error:true}); return; }
     const patch = { paid_on: payForm.date, paid_cents };
     setWorking(true);
     try {
-      if (!demo) { const { error } = await client.from('payment_installments').update(patch).eq('id', inst.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+      if (!demo) { const { error } = await client.from('payment_installments').update(patch).eq('id', inst.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
       setItems(list => list.map(i => (i.id === inst.id ? { ...i, ...patch } : i)));
       const plan = plans.find(p => p.id === inst.plan_id);
       onNotify([tr('inst.paidDone', { label: inst.label }), plan?.tax_category ? tr('inst.paid730') : ''].filter(Boolean).join(' '));
@@ -181,13 +181,13 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
     } finally { setWorking(false); }
   }
   async function unpay(inst) {
-    if (!demo) { const { error } = await client.from('payment_installments').update({ paid_on: null, paid_cents: null }).eq('id', inst.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('payment_installments').update({ paid_on: null, paid_cents: null }).eq('id', inst.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setItems(list => list.map(i => (i.id === inst.id ? { ...i, paid_on: null, paid_cents: null } : i)));
     onNotify(tr('inst.unpaid', { label: inst.label }));
   }
   async function deleteItem(inst) {
     if (!(await askConfirm(tr('inst.itemDeleteConfirm', { label: inst.label }), { danger: true }))) return;
-    if (!demo) { const { error } = await client.from('payment_installments').delete().eq('id', inst.id); if (error) { onNotify(friendlyError(error, tr)); return; } }
+    if (!demo) { const { error } = await client.from('payment_installments').delete().eq('id', inst.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setItems(list => list.filter(i => i.id !== inst.id));
     onNotify(tr('inst.itemDeleted'));
   }

@@ -23,7 +23,7 @@ function ConfigStatus({ client, onNotify }) {
       setState({ busy: false, items: body.items || [], checkedAt: body.checked_at });
     } catch (error) {
       setState(s => ({ ...s, busy: false }));
-      onNotify(t('config.failed') + ' ' + friendlyError(error, t));
+      onNotify(t('config.failed') + ' ' + friendlyError(error, t),{error:true});
     }
   }
   const required = state.items?.filter(i => i.level === 'required') || [];

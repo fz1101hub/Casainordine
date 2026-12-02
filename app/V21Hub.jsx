@@ -158,7 +158,7 @@ function V21Hub({client,user,homeId,homeName='',canWrite,demo,bills=[],tasks=[],
  async function uploadInventoryPhoto(picked){
   if(!picked||!client||!canWrite||!user)return;
   // Foto HEIC dell'iPhone o molto pesanti: JPEG leggero prima del controllo.
-  let file;try{file=(await preparePhoto(picked)).file;}catch(e){return onNotify(friendlyError(e,tr));}
+  let file;try{file=(await preparePhoto(picked)).file;}catch(e){return onNotify(friendlyError(e,tr),{error:true});}
   if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size<1||file.size>10485760)return onNotify(briefingCopy.photoTypeLimit);
   const ext=file.type==='image/jpeg'?'jpg':file.type==='image/png'?'png':'webp';
   const path=`${user.id}/${uuid()}.${ext}`;
