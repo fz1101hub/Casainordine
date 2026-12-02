@@ -58,6 +58,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 43. `migrate_v74_prezzo_bloccato.sql`: data di fine del prezzo bloccato nei contratti (`price_locked_until`) e avviso `price_lock` 60 giorni prima.
 44. `migrate_v75_annulla.sql`: anche le bollette nel cestino e ripristino con tutte le colonne (bollette e attività), per «Annulla» dopo un'eliminazione.
 45. `migrate_v76_annulla_altre.sql`: nel cestino anche contratti, letture del contatore e veicoli (con scadenze, utenze che le ripetono e bollette collegate), per «Annulla» anche su queste voci.
+46. `migrate_v77_annulla_spese.sql`: nel cestino anche le spese di casa (con le quote) e gli oggetti delle manutenzioni (con interventi, piano del fondo sostituzioni e collegamento dall'inventario).
 
 Ogni script è in una sola transazione e si può rieseguire. Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 
