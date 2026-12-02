@@ -154,7 +154,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
           <ul>{proposal.map(({ item, status, inList }) => <li key={item.id}>
             <span><b>{item.name}</b> · {amount(item.usual_buy, item.unit)} <span className={`extra-pill stock-${status}`}>{statusLabel(status)}</span></span>
             {homeId && canWrite && !demo && (inList ? <small className="muted">{tr('stock.inList')}</small>
-              : <button className="btn btn-soft" onClick={() => addToShopping([{ item }])}><Plus size={15} /> {tr('stock.addToList')}</button>)}
+              : <button className="btn btn-soft" aria-label={tr('stock.addToListNamed', { name: item.name })} onClick={() => addToShopping([{ item }])}><Plus size={15} /> {tr('stock.addToList')}</button>)}
           </li>)}</ul>
           <div className="extra-buttons">
             {homeId && canWrite && !demo && toBuy.length > 1 && <button className="btn btn-primary" onClick={() => addToShopping(toBuy)}>{tr('stock.addAll', { count: toBuy.length })}</button>}
@@ -172,8 +172,8 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
               <button className="icon-button" aria-label={tr('stock.less', { name: item.name })} title={tr('stock.less', { name: item.name })} disabled={Number(item.quantity) <= 0} onClick={() => change(item, -1)}><Minus size={16} /></button>
               <strong aria-live="polite">{number(item.quantity)}</strong>
               <button className="icon-button" aria-label={tr('stock.more', { name: item.name })} title={tr('stock.more', { name: item.name })} onClick={() => change(item, 1)}><Plus size={16} /></button>
-              <button className="icon-button" aria-label={tr('stock.edit')} title={tr('stock.edit')} onClick={() => edit(item)}><Pencil size={15} /></button>
-              <button className="icon-button danger" aria-label={tr('stock.delete')} title={tr('stock.delete')} onClick={() => remove(item)}><Trash2 size={15} /></button>
+              <button className="icon-button" aria-label={tr('stock.editNamed', { name: item.name })} title={tr('stock.edit')} onClick={() => edit(item)}><Pencil size={15} /></button>
+              <button className="icon-button danger" aria-label={tr('stock.deleteNamed', { name: item.name })} title={tr('stock.delete')} onClick={() => remove(item)}><Trash2 size={15} /></button>
             </div>}
           </div>;
         })}</div>}

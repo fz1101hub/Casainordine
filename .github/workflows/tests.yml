@@ -249,6 +249,12 @@ jobs:
       - name: Affitti tra locatore e inquilino
         timeout-minutes: 4
         run: node scripts/prove-affitti.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Scorte e lista della spesa
+        timeout-minutes: 4
+        run: node scripts/prove-scorte.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Professionisti di fiducia
+        timeout-minutes: 4
+        run: node scripts/prove-professionisti.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
   database:
     # Migrazioni e prove del database su PostgreSQL 17 (la versione di Supabase), con un

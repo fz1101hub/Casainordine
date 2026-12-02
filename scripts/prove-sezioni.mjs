@@ -73,7 +73,7 @@ try {
     await field('Nome o ditta').fill('Idraulica Rossi & figli');
     await button('Salva modifiche').click(); await settle();
     check(await has('Idraulica Rossi & figli'), 'Professionisti: la modifica si salva');
-    await button('Elimina').first().click(); await confirm();
+    await button('Elimina «Idraulica Rossi & figli»').click(); await confirm();
     check(!(await has('Idraulica Rossi')), 'Professionisti: il professionista si elimina');
   });
 
@@ -89,7 +89,7 @@ try {
     const line = main().locator('.stock-item').filter({ hasText: 'Detersivo lavatrice' }).locator('small');
     check(/\b3\b/.test(await line.innerText()) && !/\b1\b/.test(await line.innerText()), 'Scorte: «+» porta la quantità da 1 a 3');
     await main().getByRole('button', { name: 'Uno in meno: Detersivo lavatrice' }).click(); await settle();
-    await button('Elimina').first().click(); await confirm();
+    await button('Elimina «Detersivo lavatrice»').click(); await confirm();
     check(!(await has('Detersivo lavatrice')), 'Scorte: la scorta si elimina');
   });
 

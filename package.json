@@ -73,6 +73,8 @@
     "test:many-sections": "node scripts/prove-molti-dati-sezioni.mjs",
     "test:automations": "node scripts/prove-automazioni.mjs",
     "test:rental": "node scripts/prove-affitti.mjs",
+    "test:stock": "node scripts/prove-scorte.mjs",
+    "test:professionals": "node scripts/prove-professionisti.mjs",
     "test:pets": "node scripts/prove-animali.mjs"
   },
   "dependencies": {
