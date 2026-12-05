@@ -240,6 +240,9 @@ jobs:
       - name: Annulla per spese e manutenzioni
         timeout-minutes: 4
         run: node scripts/prove-annulla-spese.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Annulla per inventario, risparmi e pagoPA
+        timeout-minutes: 4
+        run: node scripts/prove-annulla-inventario.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Cronologia con filtri
         timeout-minutes: 4
         run: node scripts/prove-cronologia-filtri.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
