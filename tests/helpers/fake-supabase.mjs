@@ -10,7 +10,7 @@
 // regole di accesso (ognuno vede il proprio spazio e le case di cui è membro) e le funzioni delle
 // case (create_home, invite_home_member, accept_home_invite). Le regole vere sono provate a parte,
 // sul database (scripts/db-tests.sh): qui servono solo a far comportare l'app come con Supabase.
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -162,6 +162,24 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
       if (isLandlord(lease, user)) { report.landlord_signed_at ||= new Date().toISOString(); return 'landlord'; }
       if (lease.tenant_id === user.id) { report.tenant_signed_at ||= new Date().toISOString(); return 'tenant'; }
       throw Object.assign(new Error('Non sei parte di questo contratto'), { code: '42501' });
+    },
+    // Come migrate_v21/v33: link temporaneo per chi bada alla casa in vacanza. Si conserva solo
+    // l'impronta del codice (sha256); il codice torna una volta sola a chi lo crea.
+    v21_create_vacation_share: ({ plan, text_to_share, hours_valid }, _s, user) => {
+      const p = table('home_vacation_plans').find(x => x.id === plan && visible('home_vacation_plans', x, user));
+      if (!p) throw Object.assign(new Error('Accesso negato'), { code: '42501' });
+      const text = String(text_to_share || '').trim(), hours = Number(hours_valid);
+      if (text.length < 5 || text.length > 1000 || !(hours >= 1 && hours <= 168)) throw Object.assign(new Error('Testo o durata non valida'), { code: '22023' });
+      const token = randomBytes(32).toString('hex');
+      table('home_vacation_shares').push({ id: randomUUID(), plan_id: plan, user_id: p.user_id, home_id: p.home_id || null, token_hash: createHash('sha256').update(token).digest('hex'),
+        shared_text: text, expires_at: new Date(Date.now() + hours * 3600e3).toISOString(), revoked_at: null, created_at: new Date().toISOString() });
+      return token;
+    },
+    v21_revoke_vacation_share: ({ target }, _s, user) => {
+      const share = table('home_vacation_shares').find(x => x.id === target && !x.revoked_at && visible('home_vacation_shares', x, user));
+      if (!share) throw Object.assign(new Error('Condivisione non trovata o accesso negato'), { code: 'P0002' });
+      share.revoked_at = new Date().toISOString();
+      return null;
     },
     // Come migrate_v46: «−1» e «+1» atomici sulla quantità di una scorta che chi chiama può vedere.
     v46_adjust_stock: ({ p_item, p_delta }, _s, user) => {

@@ -273,6 +273,12 @@ jobs:
       - name: Progetti e lavori
         timeout-minutes: 4
         run: node scripts/prove-progetti.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Modalità vacanza e link temporaneo
+        timeout-minutes: 4
+        run: node scripts/prove-vacanze.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Controllo antifrode
+        timeout-minutes: 4
+        run: node scripts/prove-antifrode.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
   database:
     # Migrazioni e prove del database su PostgreSQL 17 (la versione di Supabase), con un
