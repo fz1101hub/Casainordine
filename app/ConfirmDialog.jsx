@@ -58,7 +58,7 @@ export function ConfirmHost() {
       <p id="app-dialog-message">{item.message}</p>
       {item.kind === 'text' && <input ref={input} value={value} onChange={event => setValue(event.target.value)} aria-labelledby="app-dialog-message" autoComplete="off"/>}
       <div className="app-dialog-actions">
-        <button type="button" className="btn btn-soft" data-cancel onClick={cancel}>{t('general.cancel')}</button>
+        <button type="button" className="btn btn-soft" data-cancel onClick={cancel}>{item.options.cancelLabel || t('general.cancel')}</button>
         <button type="submit" className={`btn ${item.options.danger ? 'btn-danger' : 'btn-primary'}`}>{item.options.confirmLabel || t('general.confirm')}</button>
       </div>
     </form>}

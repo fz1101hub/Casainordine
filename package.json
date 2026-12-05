@@ -71,6 +71,7 @@
     "test:undo-more": "node scripts/prove-annulla-altre.mjs",
     "test:undo-expenses": "node scripts/prove-annulla-spese.mjs",
     "test:history-filters": "node scripts/prove-cronologia-filtri.mjs",
+    "test:unsaved": "node scripts/prove-modifiche-non-salvate.mjs",
     "test:meter-forecast": "node scripts/prove-prossima-bolletta.mjs",
     "test:meter-check": "node scripts/prove-controllo-letture.mjs",
     "test:taxcal": "node scripts/prove-scadenze-fiscali.mjs",
