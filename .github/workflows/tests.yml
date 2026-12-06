@@ -225,6 +225,9 @@ jobs:
       - name: Finestre dell'app e aree di tocco
         timeout-minutes: 4
         run: node scripts/prove-finestre-app.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Avviso modifiche non salvate
+        timeout-minutes: 4
+        run: node scripts/prove-modifiche-non-salvate.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Schede SOS cifrate
         timeout-minutes: 4
         run: node scripts/prove-sos-cifrate.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
@@ -240,6 +243,9 @@ jobs:
       - name: Annulla per spese e manutenzioni
         timeout-minutes: 4
         run: node scripts/prove-annulla-spese.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Annulla per inventario, risparmi e pagoPA
+        timeout-minutes: 4
+        run: node scripts/prove-annulla-inventario.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Cronologia con filtri
         timeout-minutes: 4
         run: node scripts/prove-cronologia-filtri.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
@@ -273,6 +279,12 @@ jobs:
       - name: Progetti e lavori
         timeout-minutes: 4
         run: node scripts/prove-progetti.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Modalità vacanza e link temporaneo
+        timeout-minutes: 4
+        run: node scripts/prove-vacanze.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Controllo antifrode
+        timeout-minutes: 4
+        run: node scripts/prove-antifrode.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
   supabase-locale:
     # Supabase vero (Auth, PostgREST, database) in uno stack locale usa-e-getta: tutte le migrazioni

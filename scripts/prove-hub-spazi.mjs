@@ -126,7 +126,8 @@ try {
   check(!(await text()).includes('Televisore del salotto'), 'nello spazio personale il bene della casa non c\'è');
 
   // 5b. Eliminare un bene: conferma; annullando non succede niente; la richiesta porta lo spazio.
-  const removeItem = name => main.locator('.extra-item', { hasText: name }).getByRole('button', { name: tr('briefing.confirmDeletePermanent') }).click();
+  // Il pulsante dice quale bene (dalla v78, con «Annulla»).
+  const removeItem = name => main.locator('.extra-item', { hasText: name }).getByRole('button', { name: tr('v21.inventory.deleteNamed', { name }), exact: true }).click();
   const deletes = () => fake.state.requests.filter(r => r.method === 'DELETE' && r.path === '/rest/v1/home_inventory_items');
   await removeItem('Bici personale');
   await page.locator('dialog.app-dialog').waitFor({ timeout: 5000 });
