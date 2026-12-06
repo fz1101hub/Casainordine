@@ -507,8 +507,9 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
         for (const i of table('home_inventory_items')) if (i.asset_id === a.id) i.asset_id = null;
       }
       state.tables[name] = rows.filter(r => !list.includes(r));
-      // Come il trigger v20_audit e quelli della v76 e v77: queste righe eliminate vanno nel cestino.
-      if (['bills', 'house_tasks', 'home_shopping', 'home_contracts', 'meter_readings', 'home_vehicles', 'home_expenses', 'maintenance_assets'].includes(name)) {
+      // Come il trigger v20_audit e quelli della v76, v77 e v78: queste righe eliminate vanno nel cestino.
+      if (['bills', 'house_tasks', 'home_shopping', 'home_contracts', 'meter_readings', 'home_vehicles', 'home_expenses', 'maintenance_assets',
+        'home_inventory_items', 'home_savings_goals', 'pagopa_notices'].includes(name)) {
         const bin = state.tables.home_recycle_bin ||= [];
         for (const r of list) {
           const old = bin.find(e => e.source_table === name && e.record_id === r.id);
