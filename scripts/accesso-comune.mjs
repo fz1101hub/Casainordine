@@ -35,7 +35,8 @@ export async function startScenario(options = {}) {
 // fixedTime: giorno e ora del browser (le prove con date fisse nei dati non smettono di funzionare da sole).
 export async function openPage(browser, { locale = 'it-IT', language = 'it', viewport = { width: 1360, height: 900 }, device = {}, fixedTime = null } = {}) {
   const context = await browser.newContext({ locale, viewport, acceptDownloads: true, ...device });
-  await context.addInitScript(lang => { try { localStorage.setItem('casainordine-language-v32', lang); } catch {} }, language);
+  // null: contesto pulito, senza sovrascrivere la preferenza a ogni navigazione.
+  if (language !== null) await context.addInitScript(lang => { try { localStorage.setItem('casainordine-language-v32', lang); } catch {} }, language);
   const page = await context.newPage();
   if (fixedTime) await page.clock.setFixedTime(new Date(fixedTime));
   const errors = [];

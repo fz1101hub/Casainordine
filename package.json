@@ -85,7 +85,9 @@
     "test:projects": "node scripts/prove-progetti.mjs",
     "test:vacation": "node scripts/prove-vacanze.mjs",
     "test:fraud": "node scripts/prove-antifrode.mjs",
-    "test:pets": "node scripts/prove-animali.mjs"
+    "test:pets": "node scripts/prove-animali.mjs",
+    "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",
+    "test:supabase-local": "bash scripts/supabase-locale.sh"
   },
   "dependencies": {
     "@fontsource/dm-sans": "5.3.0",
