@@ -286,6 +286,25 @@ jobs:
         timeout-minutes: 4
         run: node scripts/prove-antifrode.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
+  supabase-locale:
+    # Supabase vero (Auth, PostgREST, database) in uno stack locale usa-e-getta: tutte le migrazioni
+    # e la prova delle lingue con due account veri (scripts/supabase-locale.sh). Mai il progetto online.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Node.js 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Installa dipendenze (versioni bloccate da package-lock.json)
+        run: npm ci --no-audit --no-fund
+      - name: Stack locale, migrazioni e prova delle lingue con account veri
+        run: bash scripts/supabase-locale.sh
+      - name: Spegni lo stack locale
+        if: always()
+        run: npx --yes supabase@3.5.0 stop --no-backup || true
   database:
     # Migrazioni e prove del database su PostgreSQL 17 (la versione di Supabase), con un
     # sostituto minimo di Supabase: regole di accesso, trigger, vincoli e funzioni privilegiate.
