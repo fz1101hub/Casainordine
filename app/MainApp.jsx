@@ -31,6 +31,7 @@ import { memberName } from '../lib/member-names.mjs';
 import dynamic from 'next/dynamic';
 import { askConfirm } from './ConfirmDialog';
 import { UNDOABLE_TABLES, findBinEntry, restoreFromBin } from '../lib/undo.mjs';
+import { installUnsavedTracking, dirtyForms, clearDirty, focusFirstDirty } from '../lib/unsaved.mjs';
 import DecimalInput from './DecimalInput';
 import { inertOutside } from './inert-outside';
 import ThemeSelector from './ThemeSelector';
@@ -371,11 +372,13 @@ export default function MainApp({initialRecovery=false}) {
     if(dialogRef.current&&!dialogRef.current.contains(document.activeElement))dialogRef.current.focus();
     // Il resto della pagina non si raggiunge finché la finestra è aperta (app/inert-outside.js).
     const restore=inertOutside(dialogRef.current?.closest('.modal-overlay'));
-    const onKey=e=>{if(e.key!=='Escape')return;if(dialogState.current.capture)setCapture(null);else if(dialogState.current.ratePlan)setRatePlan(null);else if(!dialogState.current.documentBill)setModal(null);};
+    // Esc: preventDefault, altrimenti il browser chiude subito anche la domanda «non salvato» appena aperta.
+    const onKey=e=>{if(e.key!=='Escape')return;if(document.querySelector('dialog.app-dialog[open]'))return;if(dialogState.current.capture)setCapture(null);else if(dialogState.current.ratePlan)setRatePlan(null);else if(!dialogState.current.documentBill){e.preventDefault();closeModalRef.current?.();}};
     document.addEventListener('keydown',onKey);
     return ()=>{document.removeEventListener('keydown',onKey);restore();if(previous?.isConnected&&typeof previous.focus==='function')previous.focus();};
   },[dialogOpen]);
   async function signOut(){
+    if(!(await confirmLeave()))return;
     // Questo dispositivo smette di ricevere le notifiche dell'account che esce.
     try{
       const registration='serviceWorker' in navigator?await Promise.race([navigator.serviceWorker.ready,new Promise(done=>setTimeout(()=>done(null),1500))]):null;
@@ -898,7 +901,24 @@ export default function MainApp({initialRecovery=false}) {
   // («mario.rossi82» → «Mario»; «info», «x7» o «casa.rossi» no). Prima «Buongiorno, mario.rossi82!».
   const displayName=(data.profile?.full_name||'').trim().split(/\s+/)[0]||nameFromEmail(user?.email);
   function openModal(type){if(!canWrite){notify(tr('v32.feedback.30'));return;}setForm({...({bill:billDefault,utility:utilityDefault,task:taskDefault}[type])});setModal(type);}
-  function changePage(id){setTab(id);setMobile(false);setBellOpen(false);}
+  // Avviso modifiche non salvate (lib/unsaved.mjs): prima di cambiare pagina o casa, o di uscire.
+  useEffect(()=>installUnsavedTracking(),[]);
+  // Finestra della bolletta, dell'utenza o dell'attività chiusa per sbaglio (fuori, ×, Esc) con dati scritti:
+  // si chiede prima. «Annulla» in fondo alla finestra resta una scelta esplicita e chiude subito.
+  async function closeModal(){
+    const node=dialogRef.current;
+    if(node&&dirtyForms(node).length&&!(await askConfirm(tr('unsaved.modalConfirm'),{danger:true,confirmLabel:tr('unsaved.discard'),cancelLabel:tr('unsaved.stay')}))){focusFirstDirty(node);return;}
+    if(node)clearDirty(node);
+    setModal(null);
+  }
+  const closeModalRef=useRef(closeModal);closeModalRef.current=closeModal;
+  async function confirmLeave(){
+    if(!dirtyForms().length)return true;
+    const ok=await askConfirm(tr('unsaved.leaveConfirm'),{danger:true,confirmLabel:tr('unsaved.leave'),cancelLabel:tr('unsaved.stay')});
+    if(ok)clearDirty();else focusFirstDirty();
+    return ok;
+  }
+  async function changePage(id){if(id!==tab&&!(await confirmLeave()))return;setTab(id);setMobile(false);setBellOpen(false);}
   // Menu in gruppi: quelli aperti si ricordano su questo dispositivo; il gruppo della pagina aperta
   // si apre da solo, anche quando ci si arriva da un pulsante della pagina.
   const [openGroups,setOpenGroups]=useState([]);
@@ -907,7 +927,7 @@ export default function MainApp({initialRecovery=false}) {
   function navButton(id){const Icon=menuIcons[id]||House;return <button key={id} className={`nav-item ${tab===id?'active':''}`} aria-current={tab===id?'page':undefined} onClick={()=>changePage(id)}><Icon size={19}/><span>{tr('nav.'+id)}</span>{tab===id&&<span className="nav-active-indicator"/>}</button>;}
   // Fino ai dati del nuovo spazio la Home non è «caricata»: prima per mezzo secondo compariva il pannello
   // «Per cominciare» di uno spazio vuoto (audit, 1° dicembre 2026).
-  function switchHome(id){setActiveHomeId(id||null);setTab(id?'dashboard':'household');setDataLoaded(false);setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
+  async function switchHome(id){if(!(await confirmLeave()))return;setActiveHomeId(id||null);setTab(id?'dashboard':'household');setDataLoaded(false);setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
   // QR codes contain only the asset UUID. Resolve its home via RLS after login.
   // Never bypass the user's membership permissions or infer an inaccessible home.
   const assetHandled=useRef(false);
@@ -1055,7 +1075,7 @@ export default function MainApp({initialRecovery=false}) {
       <div className="rate-modal-body"><p>{tr('rates.source',{source:ratePlan.source})}</p>{ratePlan.warnings.map((w,i)=><p className="rate-warning" key={i}><AlertCircle size={15}/> {w}</p>)}
       <div className="table-scroll"><table className="bills-table"><thead><tr><th>{tr('rates.use')}</th><th>{tr('rates.description')}</th><th>{tr('rates.due')}</th><th>{tr('rates.amount')}</th></tr></thead><tbody>{ratePlan.rows.map((r,i)=><tr key={i}><td><input type="checkbox" checked={r.selected} onChange={e=>setRatePlan({...ratePlan,rows:ratePlan.rows.map((x,j)=>j===i?{...x,selected:e.target.checked}:x)})}/></td><td><input aria-label={tr('rates.itemDescription',{number:i+1})} value={r.title} onChange={e=>setRatePlan({...ratePlan,rows:ratePlan.rows.map((x,j)=>j===i?{...x,title:e.target.value}:x)})}/></td><td><input type="date" aria-label={tr('rates.itemDate',{number:i+1})} value={r.due_date} onChange={e=>setRatePlan({...ratePlan,rows:ratePlan.rows.map((x,j)=>j===i?{...x,due_date:e.target.value}:x)})}/></td><td><DecimalInput min="0.01" aria-label={tr('rates.itemAmount',{number:i+1})} value={r.amount} onChange={e=>setRatePlan({...ratePlan,rows:ratePlan.rows.map((x,j)=>j===i?{...x,amount:e.target.value}:x)})}/></td></tr>)}</tbody></table></div>
       <div className="modal-actions"><button className="btn btn-soft" onClick={()=>setRatePlan(null)}>{tr('general.cancel')}</button><button className="btn btn-primary" disabled={busy} onClick={saveRatePlan}>{busy?tr('form.saving'):tr('rates.saveSelected')} <Check size={16}/></button></div></div></div></div>}
-    {modal&&<div className="modal-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&form.source!=='document')setModal(null);}}><div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabIndex={-1} ref={dialogRef}><div className="modal-head"><div><div className="eyebrow">{tr(modal==='bill'?(form.source==='document'?'form.eyebrowDocument':'form.eyebrowBill'):modal==='utility'?'form.eyebrowUtility':'form.eyebrowTask')}</div><h2 id="modal-title">{tr(modal==='bill'?(form.source==='document'?'form.reviewBill':'form.addBill'):modal==='utility'?'form.connectUtility':'form.addTask')}</h2></div><button className="icon-button" onClick={()=>setModal(null)} aria-label={tr('ui.close')}><X size={21}/></button></div>
+    {modal&&<div className="modal-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&form.source!=='document')closeModal();}}><div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabIndex={-1} ref={dialogRef}><div className="modal-head"><div><div className="eyebrow">{tr(modal==='bill'?(form.source==='document'?'form.eyebrowDocument':'form.eyebrowBill'):modal==='utility'?'form.eyebrowUtility':'form.eyebrowTask')}</div><h2 id="modal-title">{tr(modal==='bill'?(form.source==='document'?'form.reviewBill':'form.addBill'):modal==='utility'?'form.connectUtility':'form.addTask')}</h2></div><button className="icon-button" onClick={closeModal} aria-label={tr('ui.close')}><X size={21}/></button></div>
       <form onSubmit={modal==='bill'?saveBill:modal==='utility'?saveUtility:saveTask} className="modal-form">
         {modal==='bill'&&<>{form.source==='document'&&<div className="document-review"><div className="document-review-head"><FileText size={19}/><div><b>{tr('form.documentRead',{name:form.import_file})}</b><small>{tr('form.ocrHelp')}</small></div></div>{form.import_warnings?.length>0&&<ul>{form.import_warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul>}</div>}<label>{tr('form.description')} <input required maxLength={180} autoFocus value={form.title||''} onChange={e=>setForm({...form,title:e.target.value})} placeholder={tr('form.billPlaceholder')}/></label><label>{tr('form.supplier')} <input maxLength={120} value={form.supplier||''} onChange={e=>setForm({...form,supplier:e.target.value})} placeholder={tr('form.supplierPlaceholder')}/></label><div className="form-row"><label>{tr('form.category')} <select value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{categories.map(c=><option key={c} value={c}>{tr('billCategory.'+c)}</option>)}</select></label><label>{tr('form.amount')} <DecimalInput required min="0" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})} placeholder={new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2}).format(0)}/></label></div><label>{tr('form.dueDate')} <input type="date" required value={form.due_date} onChange={e=>setForm({...form,due_date:e.target.value})}/></label>{form.source==='document'&&<><div className="form-row"><label>{tr('extra.insights.periodFrom')} <input type="date" value={form.period_start||''} onChange={e=>setForm({...form,period_start:e.target.value})}/></label><label>{tr('extra.insights.periodTo')} <input type="date" value={form.period_end||''} onChange={e=>setForm({...form,period_end:e.target.value})}/></label></div><div className="form-row"><label>{tr('extra.backup.csv.consumption')} <DecimalInput decimals={3} min="0" value={form.consumption_value??''} onChange={e=>setForm({...form,consumption_value:e.target.value,consumption_unit:form.consumption_unit||(form.category==='Gas'?'Smc':form.category==='Acqua'?'m³':'kWh')})}/></label><label>{tr('form.consumptionUnit')} <select value={form.consumption_unit||''} onChange={e=>setForm({...form,consumption_unit:e.target.value})}><option value="">—</option>{['kWh','Smc','m³'].map(u=><option key={u} value={u}>{u}</option>)}</select></label></div>{(form.import_pod||form.import_pdr)&&<p className="muted"><small>{tr('form.supplyCode',{code:form.import_pod||form.import_pdr})}</small></p>}{!demo&&documentFile?.external_id===form.external_id&&<label className="checkbox-label"><input type="checkbox" checked={form.keep_file!==false} onChange={e=>setForm({...form,keep_file:e.target.checked})}/> {tr('bill.keepFile')}</label>}</>}<label className="checkbox-label"><input type="checkbox" checked={!!form.paid} onChange={e=>setForm({...form,paid:e.target.checked})}/> {tr('form.paid')}</label></>}
         {modal==='utility'&&<><label>{tr('form.supplierName')} <input autoFocus required maxLength={120} value={form.supplier||''} onChange={e=>setForm({...form,supplier:e.target.value})} placeholder={tr('form.internetPlaceholder')}/></label><div className="form-row"><label>{tr('form.category')}<select value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{categories.map(c=><option key={c} value={c}>{tr('billCategory.'+c)}</option>)}</select></label><label>{tr('form.estimatedAmount')}<DecimalInput required min="0" value={form.estimated_amount} onChange={e=>setForm({...form,estimated_amount:e.target.value})} placeholder={new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2}).format(0)}/></label></div><label>{tr('form.accountReference')}<input maxLength={120} value={form.account_reference||''} onChange={e=>setForm({...form,account_reference:e.target.value})} placeholder={tr('form.passwordWarning')}/></label><div className="form-row"><label>{tr('form.frequency')}<select value={form.frequency} onChange={e=>setForm({...form,frequency:e.target.value})}>{frequencies.map(f=><option key={f.value} value={f.value}>{tr('billFrequency.'+f.value)}</option>)}</select></label><label>{tr('form.firstDue')}<input type="date" required value={form.next_due_date} onChange={e=>setForm({...form,next_due_date:e.target.value})}/></label></div><p className="helper-text"><Info size={15}/> {tr('form.estimateHelp')}</p></>}

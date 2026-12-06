@@ -225,6 +225,9 @@ jobs:
       - name: Finestre dell'app e aree di tocco
         timeout-minutes: 4
         run: node scripts/prove-finestre-app.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Avviso modifiche non salvate
+        timeout-minutes: 4
+        run: node scripts/prove-modifiche-non-salvate.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Schede SOS cifrate
         timeout-minutes: 4
         run: node scripts/prove-sos-cifrate.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
