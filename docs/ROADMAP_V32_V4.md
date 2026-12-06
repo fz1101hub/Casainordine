@@ -46,6 +46,8 @@ Aggiornamento 24 novembre 2026: recuperati cinque documenti sul branch di integr
 
 Aggiornamento 2 dicembre 2026: copertura automatica riga per riga del registro (CI con Supabase finto, PostgreSQL 17 e, con la PR #107, Supabase vero in locale) e stato del database di produzione (migrazioni fino alla v77) in [docs/FASE2_EVIDENZA_AUTOMATICA_20261202.md](FASE2_EVIDENZA_AUTOMATICA_20261202.md). Tutte le righe del collaudo reale restano BLOCKED finché l'app online non funziona (manca `SUPABASE_SECRET_KEY` su Vercel) e non si prova con due account veri.
 
+Aggiornamento 6 dicembre 2026: unita la PR #107. Il lavoro CI `supabase-locale` (Supabase vero in locale, tutte le 52 migrazioni fino alla v78, lingue con due account veri) gira ora su `main` a ogni modifica. Database di produzione: 61 voci di migrazione, l'ultima `v78_annulla_inventario`. Le righe del collaudo reale restano BLOCKED per lo stesso motivo; la Fase 3 non è avviata.
+
 ## Fase 3 — Solo dopo le due fasi precedenti: audit indipendente e correzioni
 
 - [ ] Revisione separata e critica dell'intero repository; inventario API, flussi, autorizzazioni, dipendenze e dati.

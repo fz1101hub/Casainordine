@@ -11,7 +11,7 @@ Questo registro integra [FASE2_COLLAUDO_REALE.md](FASE2_COLLAUDO_REALE.md); la c
 | CI: URL run, SHA, test/build/test:languages | BLOCKED — non verificati per questa sessione |
 | Deployment: URL e risposta HTTP/login | BLOCKED — non verificati per questa sessione |
 | Supabase: progetto/ambiente (senza ID sensibili) | DA RILEVARE |
-| Migrazioni v43–v77 (versioni effettivamente applicate) | BLOCKED — da confrontare con storico DB (al 2 dicembre 2026 l'ultima è `v77_annulla_spese`) |
+| Migrazioni v43–v78 (versioni effettivamente applicate) | BLOCKED — da confrontare con storico DB (al 6 dicembre 2026 l'ultima è `v78_annulla_inventario`) |
 | Browser/dispositivi | DA RILEVARE |
 | Account sintetici A/B, case H1/H2 e ruoli | DA PREPARARE |
 | Responsabile accettazione | DA INDICARE |

@@ -1,5 +1,7 @@
 # Fase 2 — Delta di collaudo per modifiche concorrenti (23 novembre 2026)
 
+> **Nota del 6 dicembre 2026.** Scheda storica: lo stato delle PR è quello del 23 novembre. La PR #88 è stata chiusa senza unione il 2 dicembre, su richiesta della responsabile; i suoi documenti sono entrati in `main` con la PR #106. Lo stato aggiornato è in [FASE2_EVIDENZA_AUTOMATICA_20261202.md](FASE2_EVIDENZA_AUTOMATICA_20261202.md).
+
 **Stato: da verificare, non PASS.** Questa scheda integra `FASE2_COLLAUDO_REALE.md` e `FASE2_SBLOCCO_DEPLOY_CHECKLIST.md`. Non avvia l'audit di Fase 3. Le verifiche sono riferite ai commit/PR indicati e non dimostrano applicazione delle migrazioni in produzione.
 
 ## Evidenza di repository letta
