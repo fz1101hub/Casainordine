@@ -59,6 +59,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 44. `migrate_v75_annulla.sql`: anche le bollette nel cestino e ripristino con tutte le colonne (bollette e attività), per «Annulla» dopo un'eliminazione.
 45. `migrate_v76_annulla_altre.sql`: nel cestino anche contratti, letture del contatore e veicoli (con scadenze, utenze che le ripetono e bollette collegate), per «Annulla» anche su queste voci.
 46. `migrate_v77_annulla_spese.sql`: nel cestino anche le spese di casa (con le quote) e gli oggetti delle manutenzioni (con interventi, piano del fondo sostituzioni e collegamento dall'inventario).
+47. `migrate_v78_annulla_inventario.sql`: nel cestino anche le voci dell'inventario, gli obiettivi di risparmio e gli avvisi pagoPA.
 
 Ogni script è in una sola transazione e si può rieseguire. Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 
