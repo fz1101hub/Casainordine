@@ -116,7 +116,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.15.0",
     "ical.js": "2.2.1",
-    "playwright": "1.65.1"
+    "playwright": "1.65.2"
   },
   "overrides": {
     "postcss": "^8.5.32"
