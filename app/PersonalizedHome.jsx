@@ -11,6 +11,7 @@ import {buildFiveMinuteBriefing} from '../lib/v21-core.mjs';
 import {textGroup} from '../lib/i18n-core.mjs';
 import { friendlyError, shownError } from '../lib/friendly-error.mjs';
 import WhatsNew from './WhatsNew';
+import HomeToday from './HomeToday';
 import { useStableCallback } from './use-stable';
 import HighBillTag from './HighBillTag';
 import {
@@ -41,6 +42,8 @@ export default function PersonalizedHome({
  const shortDate=iso=>date(iso,{day:'numeric',month:'short'});
  const [prefs,setPrefs]=useState(()=>normalizeHomePreferences(DEFAULT_HOME_PREFERENCES));
  const [savedPrefs,setSavedPrefs]=useState(()=>normalizeHomePreferences(DEFAULT_HOME_PREFERENCES));
+ // «Oggi in casa» in cima (migrate_v87): acceso finché non lo si spegne.
+ const [showToday,setShowToday]=useState(true),[savedToday,setSavedToday]=useState(true);
  const [prefsLoading,setPrefsLoading]=useState(true);
  const [editing,setEditing]=useState(false);
  const [saving,setSaving]=useState(false);
@@ -53,7 +56,7 @@ export default function PersonalizedHome({
  const [shoppingBusy,setShoppingBusy]=useState(false);
  const selected=prefs.widgets;
  const expanded=prefs.layout==='expanded';
- const dirty=JSON.stringify(prefs)!==JSON.stringify(savedPrefs);
+ const dirty=JSON.stringify(prefs)!==JSON.stringify(savedPrefs)||showToday!==savedToday;
  // Le preferenze arrivano come oggetto nuovo a ogni modifica: conta solo l'ordine dei riquadri.
  const selectedKey=selected.join('|');
  const available=useMemo(()=>{
@@ -65,16 +68,17 @@ export default function PersonalizedHome({
   let active=true;
   const load=async()=>{
    setPrefsLoading(true);setEditing(false);setError('');setStatus('');
-   let next=normalizeHomePreferences(null);
+   let next=normalizeHomePreferences(null),today=true;
    if(demo){
-    try{const stored=localStorage.getItem(DEMO_KEY);if(stored)next=normalizeHomePreferences(JSON.parse(stored));}catch{}
+    try{const stored=JSON.parse(localStorage.getItem(DEMO_KEY)||'null');if(stored){next=normalizeHomePreferences(stored);today=stored.show_today!==false;}}catch{}
    } else if(client&&user?.id){
+    // Tutte le colonne: show_today c'è dalla v87, prima resta acceso.
     const {data,error:loadError}=await client.from('user_home_preferences')
-      .select('widget_order,layout').eq('user_id',user.id).maybeSingle();
+      .select('*').eq('user_id',user.id).maybeSingle();
     if(loadError && active)setError(trNow('home.loadError')+': '+friendlyError(loadError,trNow));
-    else if(data)next=normalizeHomePreferences(data);
+    else if(data){next=normalizeHomePreferences(data);today=data.show_today!==false;}
    }
-   if(active){setPrefs(next);setSavedPrefs(next);setPrefsLoading(false);}
+   if(active){setPrefs(next);setSavedPrefs(next);setShowToday(today);setSavedToday(today);setPrefsLoading(false);}
   };
   load();
   return()=>{active=false;};
@@ -111,22 +115,24 @@ export default function PersonalizedHome({
  const limit=expanded?5:3;
  const dueAmount=openBills.reduce((sum,b)=>sum+(Number(b.amount)||0),0);
  const urgent=openBills.filter(b=>b.due_date&&b.due_date<=todayRome()).length;
- const reset=()=>{setPrefs(normalizeHomePreferences(null));setStatus('');};
- const cancel=()=>{setPrefs(normalizeHomePreferences(savedPrefs));setEditing(false);setError('');};
+ const reset=()=>{setPrefs(normalizeHomePreferences(null));setShowToday(true);setStatus('');};
+ const cancel=()=>{setPrefs(normalizeHomePreferences(savedPrefs));setShowToday(savedToday);setEditing(false);setError('');};
  const save=async()=>{
   if(saving)return;
   const next=normalizeHomePreferences(prefs);
   setSaving(true);setError('');setStatus('');
   try{
-   if(demo)localStorage.setItem(DEMO_KEY,JSON.stringify(next));
+   if(demo)localStorage.setItem(DEMO_KEY,JSON.stringify({...next,show_today:showToday}));
    else {
     if(!client||!user?.id)throw shownError(tr('home.signInToSave'));
     const {error:saveError}=await client.from('user_home_preferences').upsert({
-     user_id:user.id,widget_order:next.widgets,layout:next.layout,updated_at:new Date().toISOString()
+     user_id:user.id,widget_order:next.widgets,layout:next.layout,updated_at:new Date().toISOString(),
+     // Solo se cambia: così il resto si salva anche prima della migrazione v87.
+     ...(showToday!==savedToday?{show_today:showToday}:{})
     },{onConflict:'user_id'});
     if(saveError)throw saveError;
    }
-   setSavedPrefs(next);setPrefs(next);setEditing(false);setStatus(tr('home.editor.saved'));
+   setSavedPrefs(next);setPrefs(next);setSavedToday(showToday);setEditing(false);setStatus(tr('home.editor.saved'));
    onNotify(tr('home.editor.saved'));
   }catch(e){setError(tr('home.saveError')+': '+friendlyError(e,tr));}
   finally{setSaving(false);}
@@ -211,6 +217,7 @@ export default function PersonalizedHome({
   {editing&&<section className="panel home3-editor" id="home3-editor" aria-label={tr('home.editor.title')}>
    <h2>{tr('home.editor.title')}</h2>
    <p>{tr('home.editor.help')}</p>
+   <label className="home3-editor-today"><input type="checkbox" checked={showToday} onChange={e=>{setShowToday(e.target.checked);setStatus('');}}/><span><b>{tr('home.today.title')}</b> <small>{tr('home.today.editor')}</small></span></label>
    <div className="home3-editor-list">
     {available.map(id=>{
      const name=tr('home.widget.'+(id==='five_minutes'?'briefing':id)),index=selected.indexOf(id),enabled=index>=0;
@@ -235,6 +242,7 @@ export default function PersonalizedHome({
    </div>
    <small>{tr('home.editor.privacy')}</small>
   </section>}
+  {showToday&&!prefsLoading&&!demo&&<HomeToday client={client} user={user} homeId={homeId} canWrite={canWrite} refreshKey={refreshKey} onNavigate={onNavigate} onNotify={onNotify}/>}
   <WhatsNew onNavigate={onNavigate}/>
   {extraError&&<p className="home3-warning" role="status">{extraError}</p>}
   {prefsLoading?<div className="panel home3-loading"><Clock size={18}/> {tr('home.loading')}</div>:

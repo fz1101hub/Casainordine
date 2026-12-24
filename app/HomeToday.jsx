@@ -1,0 +1,90 @@
+'use client';
+// «Oggi in casa» (scelta dell'utente del 24 dicembre 2026, giro 12): in cima alla Home, quando c'è qualcosa
+// da ricordare per oggi, domani o i prossimi giorni dalle sezioni nuove. Si spegne da «Personalizza»
+// (user_home_preferences.show_today, migrate_v87). Una faccenda si segna fatta da qui, con «Annulla».
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Recycle, Repeat, UtensilsCrossed, CalendarClock, Cake, Building, HandCoins, Check, ChevronRight, Sun } from 'lucide-react';
+import { useLanguage, useSection } from './LanguageProvider';
+import { friendlyError } from '../lib/friendly-error.mjs';
+import { todayRome, addDaysISO } from '../lib/dates.mjs';
+import { selectAll, selectIn } from '../lib/select-all.mjs';
+import { loadHousehold } from '../lib/household-sources.mjs';
+import { homeToday, HOME_TODAY_DAYS, HOME_TODAY_GROUPS } from '../lib/home-today.mjs';
+import { markChoreDone, undoChoreDone } from '../lib/chore-actions.mjs';
+import { useLatestRequest } from './use-stable';
+import { agendaTitle, agendaExtra } from './agenda-text';
+
+const ICONS = { waste: Recycle, chore: Repeat, meal: UtensilsCrossed, food: CalendarClock, occasion: Cake, condo: Building, staff: HandCoins };
+const SHOWN = 6;
+
+export default function HomeToday({ client, demo, user, homeId, canWrite, refreshKey = 0, onNavigate, onNotify = () => {} }) {
+  const { t: tr, date } = useLanguage();
+  const today = todayRome(), beginLoad = useLatestRequest();
+  const [sources, setSources] = useState(null), [busy, setBusy] = useState(false), [all, setAll] = useState(false);
+
+  const load = useCallback(async () => {
+    const fresh = beginLoad();
+    if (demo || !client || !user?.id) { setSources(null); return; }
+    const scope = q => (homeId ? q.eq('home_id', homeId) : q.eq('user_id', user.id).is('home_id', null));
+    // È un riquadro in più: se una lettura non riesce, quella parte manca e la Home resta com'era.
+    const safe = async promise => { try { const r = await promise; return r?.error ? [] : r?.data || []; } catch { return []; } };
+    const readers = {
+      all: (table, columns, refine) => safe(selectAll(count => refine(scope(client.from(table).select(columns, count ? { count: 'exact' } : undefined))).order('id'))),
+      children: (table, columns, column, ids, refine) => (ids.length ? safe(selectIn((part, count) => refine(client.from(table).select(columns, count ? { count: 'exact' } : undefined).in(column, part)).order('id'), ids)) : []),
+    };
+    const next = await loadHousehold(readers, { from: today, to: addDaysISO(today, HOME_TODAY_DAYS), today });
+    if (fresh()) setSources(next);
+  }, [client, demo, homeId, user?.id, today, beginLoad]);
+  // Nello spazio nuovo si riparte vuoti, poi si legge.
+  useEffect(() => { setSources(null); setAll(false); }, [homeId, user?.id]);
+  useEffect(() => { load(); }, [load, refreshKey]);
+
+  const items = useMemo(() => (sources ? homeToday(sources, today) : []), [sources, today]);
+  // Titoli delle voci («Compleanno di…»): il dizionario dell'Agenda, scaricato solo se c'è qualcosa.
+  const agendaReady = useSection(items.length ? 'agenda' : null);
+  // Nomi dei rifiuti: il dizionario della loro sezione, scaricato solo se c'è un ritiro.
+  const hasWaste = items.some(i => i.kind === 'waste'), wasteReady = useSection(hasWaste ? 'waste' : null);
+  if (!items.length || !agendaReady) return null;
+
+  const day = iso => date(iso, { weekday: 'short', day: 'numeric', month: 'short' });
+  const detail = item => {
+    if (item.when) return tr('home.today.' + item.when, { date: day(item.date) });
+    const mine = item.kind === 'chore' && item.chore.people?.[item.chore.turn]?.user_id === user?.id;
+    return [mine ? tr('home.today.yourTurn') : agendaExtra(item, tr), item.time, item.place, item.group === 'soon' || item.group === 'late' ? day(item.date) : ''].filter(Boolean).join(' · ');
+  };
+
+  async function done(item) {
+    if (busy || !canWrite) return;
+    setBusy(true);
+    try {
+      const { data, error } = await markChoreDone(client, item.chore.id, today);
+      if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
+      const patch = value => setSources(s => (s ? { ...s, chores: s.chores.map(c => (c.id === item.chore.id ? { ...c, ...value } : c)) } : s));
+      patch({ turn: data.turn, next_on: data.next_on });
+      onNotify(tr('home.today.choreDone', { title: item.title, date: day(data.next_on) }), { action: { text: tr('undo.action'), label: tr('undo.actionNamed', { title: item.title }), run: async () => {
+        const back = await undoChoreDone(client, item.chore.id, data);
+        if (back.error) { onNotify(friendlyError(back.error, tr), { error: true }); return; }
+        if (back.late) { onNotify(tr('v32.flow.changedByOther')); load(); return; }
+        patch({ turn: data.previous_turn, next_on: data.previous_next_on });
+        onNotify(tr('undo.done'));
+      } } });
+    } finally { setBusy(false); }
+  }
+
+  const shown = all ? items : items.slice(0, SHOWN), hidden = items.length - shown.length;
+  return <section className="panel home3-card home-today" aria-labelledby="home-today-title">
+    <div className="home3-card-head"><div className="home3-card-name"><span className="home3-card-icon"><Sun size={19} /></span><div><h2 id="home-today-title">{tr('home.today.title')}</h2></div></div>
+      <button type="button" className="home3-card-link" onClick={() => onNavigate('agenda')}>{tr('home.today.open')}<ChevronRight size={15} /></button></div>
+    <div className="home3-card-body"><div className="home-today-groups">{HOME_TODAY_GROUPS.map(group => {
+      const list = shown.filter(i => i.group === group);
+      return list.length > 0 && <div key={group}><h3>{tr('home.today.group.' + group)}</h3><ul>{list.map(item => {
+        const Icon = ICONS[item.kind], title = agendaTitle(item, tr, { waste: wasteReady && hasWaste });
+        return <li key={item.id} className={item.group === 'late' ? 'home-today-late' : ''}>
+          <button type="button" className="home-today-item" onClick={() => onNavigate(item.tab)}><Icon size={17} aria-hidden="true" /><span><b>{title}</b> <small>{detail(item)}</small></span></button>
+          {item.kind === 'chore' && canWrite && <button type="button" className="home3-check" disabled={busy} aria-label={tr('home.today.doneNamed', { title: item.title })} title={tr('home.today.done')} onClick={() => done(item)}><Check size={17} /></button>}
+        </li>;
+      })}</ul></div>;
+    })}</div>
+    {(hidden > 0 || all) && items.length > SHOWN && <button type="button" className="home3-small-link" aria-expanded={all} onClick={() => setAll(v => !v)}>{all ? tr('home.today.less') : tr('home.today.more', { count: hidden })}</button>}</div>
+  </section>;
+}

@@ -314,6 +314,10 @@ jobs:
       - name: Condominio
         timeout-minutes: 4
         run: node scripts/prove-condominio.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      # «Oggi in casa» in cima alla Home: ritiri, turni con «Fatto», alimenti, pasti, ricorrenze, assemblee.
+      - name: Oggi in casa
+        timeout-minutes: 4
+        run: node scripts/prove-home-oggi.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
   supabase-locale:
     # Supabase vero (Auth, PostgREST, database) in uno stack locale usa-e-getta: tutte le migrazioni
