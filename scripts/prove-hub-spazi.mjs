@@ -1,4 +1,4 @@
-// Sezioni «Obiettivi risparmio» (V20Hub) e «Inventario assicurativo» (V21Hub) con due spazi, nel
+// Sezioni «Risparmi e paghetta» (V20Hub) e «Inventario, prestiti e chiavi» (V21Hub) con due spazi, nel
 // browser con accesso e il Supabase finto. Prende il posto di circa 30 prove che cercavano solo pezzi
 // di codice in app/V20Hub.jsx e app/V21Hub.jsx (scelta dell'utente del 1° dicembre 2026, «Prove più
 // solide»): qui si guarda quello che succede davvero.
