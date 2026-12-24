@@ -87,6 +87,7 @@
     "test:fraud": "node scripts/prove-antifrode.mjs",
     "test:waste": "node scripts/prove-differenziata.mjs",
     "test:chores": "node scripts/prove-turni-faccende.mjs",
+    "test:staff": "node scripts/prove-colf-badanti.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",
     "test:supabase-local": "bash scripts/supabase-locale.sh"
