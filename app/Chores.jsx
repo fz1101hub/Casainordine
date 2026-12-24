@@ -12,6 +12,7 @@ import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
+import { notifyDeleted } from './use-undo-delete';
 import { CHORE_EVERY, CHORE_LIMITS, turnOf, upcomingOrder, choreState, swapWith, doneCounts, nextAfterDone, normalizeChore } from '../lib/chores.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
@@ -100,9 +101,11 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
       const { error } = await client.from('home_chores').delete().eq('id', chore.id);
       if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
     }
+    const done = log.filter(l => l.chore_id === chore.id);
     setChores(list => list.filter(c => c.id !== chore.id));
     setLog(list => list.filter(l => l.chore_id !== chore.id));
-    onNotify(tr('chores.deleted', { title: chore.title }));
+    await notifyDeleted({ client, demo, table: 'home_chores', id: chore.id, title: chore.title, message: tr('chores.deleted', { title: chore.title }), tr, onNotify, reload: load,
+      restore: () => { setChores(list => [...list, chore]); setLog(list => [...done, ...list]); } });
   }
 
   // «Fatto»: registro, turno al prossimo e nuova data in un passo; poi «Annulla» per qualche secondo.

@@ -298,6 +298,10 @@ jobs:
       - name: Menu della settimana
         timeout-minutes: 4
         run: node scripts/prove-menu-settimana.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      # Differenziata, turni, colf e menu in Agenda, nella ricerca e nel calendario del telefono; «Annulla».
+      - name: Novità del 24 dicembre collegate
+        timeout-minutes: 4
+        run: node scripts/prove-collega-novita.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
   supabase-locale:
     # Supabase vero (Auth, PostgREST, database) in uno stack locale usa-e-getta: tutte le migrazioni

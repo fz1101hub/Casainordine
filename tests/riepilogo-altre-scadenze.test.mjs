@@ -94,7 +94,8 @@ test('altre scadenze: personali e della casa, a ciascuno le sue', async () => {
   assert.equal(anna.details, true);
   assert.equal(bruno.details, false);
   assert.equal(summaryExtraCount(extras.get('carla')), 0);
-  assert.ok(admin.reads.length <= 15, `una lettura per tipo di dato (${admin.reads.length})`);
+  // Con i ritiri, i turni, le colf e il menu del 24 dicembre: cinque tabelle in più, personali e della casa.
+  assert.ok(admin.reads.length <= 25, `una lettura per tipo di dato (${admin.reads.length})`);
 });
 
 test('senza le tabelle nuove: nessuna altra scadenza, nessun errore', async () => {
@@ -143,8 +144,8 @@ test('email e notifica: anche senza bollette, con le sezioni', async () => {
   assert.match(withBills.subject, /Riepilogo bollette del mese/);
   assert.match(withBills.html, /Luce &lt;b&gt;/);
   assert.match(withBills.html, /Documenti da rinnovare/);
-  assert.deepEqual(billSummaryPushCopy({ language: 'it', count: 0, total: 0, extras: 3 }).body, '3 scadenze da guardare: rate, documenti, salute o animali.');
-  assert.match(billSummaryPushCopy({ language: 'it', count: 2, total: 120, extras: 1 }).body, /E 1 altra scadenza: rate, documenti, salute o animali\.$/);
+  assert.deepEqual(billSummaryPushCopy({ language: 'it', count: 0, total: 0, extras: 3 }).body, '3 scadenze da guardare: rate, documenti, salute, animali o casa.');
+  assert.match(billSummaryPushCopy({ language: 'it', count: 2, total: 120, extras: 1 }).body, /E 1 altra scadenza: rate, documenti, salute, animali o casa\.$/);
   assert.throws(() => billSummaryPushCopy({ language: 'it', count: 0, total: 0 }), /Invalid bill count/);
 });
 

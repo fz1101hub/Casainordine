@@ -10,6 +10,7 @@ import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
+import { notifyDeleted } from './use-undo-delete';
 import { titleKey } from '../lib/stock.mjs';
 import { MEAL_SLOTS, MEAL_LIMITS, weekStart, weekDays, mealsOfDay, shoppingNeeds, quantityText, copyWeek, recentDishes, normalizeMeal } from '../lib/meals.mjs';
 
@@ -102,7 +103,8 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
       if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
     }
     setMeals(list => list.filter(m => m.id !== meal.id));
-    onNotify(tr('meals.deleted', { title: meal.title }));
+    await notifyDeleted({ client, demo, table: 'home_meals', id: meal.id, title: meal.title, message: tr('meals.deleted', { title: meal.title }), tr, onNotify, reload: load,
+      restore: () => setMeals(list => [...list, meal]) });
   }
 
   async function copyPrevious() {

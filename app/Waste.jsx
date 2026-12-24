@@ -10,6 +10,7 @@ import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
+import { notifyDeleted } from './use-undo-delete';
 import {
   WASTE_KINDS, WASTE_DAY_TYPES, WASTE_LIMITS, WASTE_HOURS, WEEKDAYS, collectionsBetween, nextCollection, ruleName,
   normalizeRule, normalizeDay, wasteHour,
@@ -111,10 +112,12 @@ function WasteSection({ client, demo, user, homeId, canWrite, onNotify = () => {
       const { error } = await client.from('home_waste_rules').delete().eq('id', rule.id);
       if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
     }
+    const special = days.filter(d => d.rule_id === rule.id);
     setRules(list => list.filter(r => r.id !== rule.id));
     setDays(list => list.filter(d => d.rule_id !== rule.id));
     if (form.id === rule.id) setForm(blankRule());
-    onNotify(tr('waste.ruleDeleted', { name: name(rule) }));
+    await notifyDeleted({ client, demo, table: 'home_waste_rules', id: rule.id, title: name(rule), message: tr('waste.ruleDeleted', { name: name(rule) }), tr, onNotify, reload: load,
+      restore: () => { setRules(list => [...list, rule]); setDays(list => [...list, ...special]); } });
   }
 
   async function saveDay(event) {
@@ -145,7 +148,8 @@ function WasteSection({ client, demo, user, homeId, canWrite, onNotify = () => {
       if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
     }
     setDays(list => list.filter(d => d.id !== entry.id));
-    onNotify(tr('waste.dayDeleted'));
+    await notifyDeleted({ client, demo, table: 'home_waste_days', id: entry.id, title: dayTitle(entry), message: tr('waste.dayDeleted'), tr, onNotify, reload: load,
+      restore: () => setDays(list => [...list, entry]) });
   }
 
   async function bulkyDone(entry) {

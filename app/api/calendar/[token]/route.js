@@ -6,6 +6,7 @@ import {gardenCalendarEvents} from '../../../../lib/garden.mjs';
 import {petCalendarEvents} from '../../../../lib/pets.mjs';
 import {healthCalendarEvents} from '../../../../lib/health.mjs';
 import {taxAgenda} from '../../../../lib/tax-calendar.mjs';
+import {wasteEvents,choreEvents,staffEvents,mealEvents,bySpace} from '../../../../lib/household-events.mjs';
 
 // Interventi del giardino e dell'orto dello spazio personale e delle case: se le tabelle non ci sono
 // ancora (migrazione v57 non eseguita) il calendario resta quello delle bollette.
@@ -74,6 +75,36 @@ async function deadlineEvents(admin,userId,homes,today){
  }catch(error){if(!['42P01','PGRST205'].includes(error?.code))throw error;}
  return out.sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3000);
 }
+// Sezioni del 24 dicembre 2026 (dalla v79 alla v82): ritiri dei prossimi 60 giorni, turni dei prossimi 30
+// (a chi toccano), contributi e tredicesima non ancora segnati, pasti già scritti. Senza le tabelle nessun
+// evento; una sezione che manca non ferma le altre.
+async function householdEvents(admin,userId,homes,today){
+ const scoped=async(table,columns,refine=q=>q)=>{
+  try{
+   const rows=[...await readAll(admin,table,columns,q=>refine(q.eq('user_id',userId).is('home_id',null)).order('id'))];
+   if(homes.length)rows.push(...await readIn(admin,table,columns,'home_id',homes,q=>refine(q).order('id')));
+   return rows;
+  }catch(error){if(['42P01','PGRST205'].includes(error?.code))return [];throw error;}
+ };
+ const out=[];
+ const [rules,days,chores,workers,meals]=await Promise.all([
+  scoped('home_waste_rules','id,user_id,home_id,kind,label,weekdays,every_weeks,start_on'),
+  scoped('home_waste_days','id,user_id,home_id,type,rule_id,on_date,to_date,notes,done',q=>q.or(`on_date.gte.${today},to_date.gte.${today}`)),
+  scoped('home_chores','id,user_id,home_id,title,every_days,next_on,people,turn',q=>q.gte('next_on',addDaysISO(today,-7)).lte('next_on',addDaysISO(today,30))),
+  scoped('home_workers','id,user_id,home_id,name,started_on,ended_on'),
+  scoped('home_meals','id,user_id,home_id,on_date,slot,title',q=>q.gte('on_date',today).lte('on_date',addDaysISO(today,60)))]);
+ const rulesBy=bySpace(rules),daysBy=bySpace(days);
+ for(const space of new Set([...rulesBy.keys(),...daysBy.keys()]))for(const e of wasteEvents(rulesBy.get(space)||[],daysBy.get(space)||[],today,addDaysISO(today,60)))
+  out.push({uid:`waste-${space.replace(':','-')}-${e.id}`,date:e.date,...(e.sub==='bulky'?{key:e.notes?'bulkyNotes':'bulky',params:{notes:e.notes}}:{key:'waste',params:{wasteRules:e.rules}})});
+ for(const chore of chores)for(const e of choreEvents(chore,addDaysISO(today,30),today))out.push({uid:`chore-${e.id}`,date:e.date,key:'chore',params:{title:e.title,person:e.person.name}});
+ if(workers.length){
+  const entries=await readIn(admin,'home_worker_entries','id,worker_id,kind,on_date,period','worker_id',workers.map(w=>w.id),q=>q.in('kind',['pay','inps']).gte('on_date',`${Number(today.slice(0,4))-1}-01-01`).order('id'));
+  for(const w of workers)for(const e of staffEvents(w,entries,addDaysISO(today,-7),addDaysISO(today,365),today))
+   out.push({uid:`staff-${e.id}`,date:e.date,key:e.sub==='inps'?'staffInps':'staffThirteenth',params:{name:e.name,quarter:e.quarter,year:e.year}});
+ }
+ for(const e of mealEvents(meals,today,addDaysISO(today,60)))out.push({uid:`meal-${e.id}`,date:e.date,key:'meal',params:{title:e.title,mealSlot:e.slot}});
+ return out.sort((a,b)=>a.date.localeCompare(b.date)||a.uid.localeCompare(b.uid)).slice(0,3000);
+}
 export const runtime='nodejs';
 export async function GET(_request,{params}){
  try{
@@ -98,7 +129,7 @@ export async function GET(_request,{params}){
    const [plants,animals]=await Promise.all([gardenEvents(admin,feed.user_id,homes,today),petEvents(admin,feed.user_id,homes,today)]);
    garden=[...plants,...animals].sort((a,b)=>a.date.localeCompare(b.date)||a.uid.localeCompare(b.uid)).slice(0,3000);
    health=await healthEvents(admin,feed.user_id,homes,today);
-   extra=await deadlineEvents(admin,feed.user_id,homes,today);
+   extra=[...await deadlineEvents(admin,feed.user_id,homes,today),...await householdEvents(admin,feed.user_id,homes,today)];
   }catch{throw new Error('calendar unavailable');}
   // Testi del calendario nella lingua scelta da chi lo ha creato (italiano se non l'ha mai scelta).
   const {data:preference}=await admin.from('user_language_preferences').select('language').eq('user_id',feed.user_id).maybeSingle();
