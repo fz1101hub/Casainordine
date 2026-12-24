@@ -1013,3 +1013,24 @@ label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--gr
 .waste-hour{margin-top:1.2rem;display:flex;flex-direction:column;gap:.5rem}
 .waste-hour h3{display:flex;align-items:center;gap:.4rem;margin:0;font-size:.95rem}
 @media(max-width:550px){.waste-calendar li{flex-direction:column;gap:.3rem}.waste-date{flex:none}}
+/* Turni delle faccende (app/Chores.jsx) */
+.chores{margin-top:1.1rem}
+.chore-list{list-style:none;margin:0 0 1rem;padding:0;display:flex;flex-direction:column}
+.chore{padding:.85rem 0;border-bottom:1px solid var(--t-bd-e8e9e8)}
+.chore-head{display:flex;justify-content:space-between;gap:.8rem;align-items:flex-start}
+.chore-head>div:first-child{display:flex;flex-direction:column;gap:.25rem;min-width:0;overflow-wrap:anywhere}
+.chore-head small{display:block;font-size:.75rem}
+.chore-turn{font-size:1rem;font-weight:700}
+.chore-pill-late{background:var(--t-bg-fbe3e0);color:var(--t-fg-8a2a1c)}
+.chore-pill-today{background:var(--t-bg-fff8e8);color:var(--t-fg-825d24)}
+.chore-swap{display:flex;flex-direction:column;gap:.6rem;margin-top:.7rem;padding:.8rem;border:1px solid var(--t-bd-e8e9e8);border-radius:9px}
+.chore-people{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:.5rem;min-width:0}
+.chore-people legend{font-weight:600;font-size:.83rem;margin-bottom:.4rem;padding:0}
+.chore-guest{display:flex;gap:.6rem;align-items:flex-end;flex-wrap:wrap}
+.chore-guest .extra-field{flex:1 1 12rem}
+.chore-order-title{margin:0 0 .4rem;font-size:.85rem}
+.chore-order{margin:0;padding-left:1.3rem;display:flex;flex-direction:column;gap:.3rem}
+.chore-order li span:first-child{margin-right:.5rem}
+.chore-order li{display:list-item}
+.chore-order li .extra-buttons{display:inline-flex;vertical-align:middle}
+@media(max-width:760px){.chore-head{flex-direction:column}}

@@ -147,6 +147,22 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
   const fail = (code, message) => Object.assign(new Error(message), { code });
   // Funzioni delle case, con gli stessi controlli essenziali di quelle vere.
   const homeRpc = {
+    // Turni delle faccende (migrate_v80): «Fatto» per proprietario ed editor; registro, turno al prossimo
+    // e nuova data (dalla data prevista o da oggi se è passata).
+    v80_chore_done: ({ target, day }, _s, user) => {
+      const chore = table('home_chores').find(c => c.id === target);
+      const role = chore && (chore.home_id ? table('home_members').find(m => m.home_id === chore.home_id && m.user_id === user.id)?.role : (chore.user_id === user.id ? 'owner' : null));
+      if (!chore || !['owner', 'editor'].includes(role)) throw fail('P0002', 'Faccenda non trovata');
+      if (!day) throw fail('22023', 'Manca il giorno');
+      const who = chore.people[chore.turn];
+      const log = { id: randomUUID(), chore_id: chore.id, created_by: user.id, done_on: day, done_by_name: who.name, done_by_user: who.user_id || null, created_at: new Date().toISOString() };
+      table('home_chore_log').push(log);
+      const previous = { turn: chore.turn, next_on: chore.next_on };
+      const next = new Date(`${chore.next_on > day ? chore.next_on : day}T12:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + Number(chore.every_days));
+      Object.assign(chore, { turn: (Number(chore.turn) + 1) % chore.people.length, next_on: next.toISOString().slice(0, 10), updated_at: new Date().toISOString() });
+      return { log_id: log.id, turn: chore.turn, next_on: chore.next_on, previous_turn: previous.turn, previous_next_on: previous.next_on };
+    },
     // Affitti (migrate_v49): l'inquilino accetta l'invito alla sua email; ciascuna parte firma per sé.
     v49_accept_lease: ({ target }, _s, user) => {
       const lease = table('home_leases').find(l => l.id === target && !l.tenant_id && l.status === 'invited' && l.tenant_email === String(user.email || '').toLowerCase() && l.user_id !== user.id);
