@@ -839,7 +839,7 @@ label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--gr
 .agenda-bill{--agenda-color:var(--t-bd-c2410c)}.agenda-installment{--agenda-color:var(--t-bd-b45309)}.agenda-tax{--agenda-color:var(--t-bd-7c3aed)}.agenda-health{--agenda-color:var(--t-bd-be123c)}
 .agenda-document{--agenda-color:var(--t-bd-0369a1)}.agenda-pet{--agenda-color:var(--t-bd-a16207)}.agenda-garden{--agenda-color:var(--t-bd-15803d)}.agenda-contract{--agenda-color:var(--t-bd-4338ca)}
 .agenda-maintenance{--agenda-color:var(--t-bd-475569)}.agenda-meter{--agenda-color:var(--t-bd-0e7490)}.agenda-task{--agenda-color:var(--t-bd-16776b)}
-.agenda-waste{--agenda-color:var(--t-bg-5a9e3a)}.agenda-chore{--agenda-color:var(--t-bg-2f6db5)}.agenda-staff{--agenda-color:var(--t-bg-b06fb0)}.agenda-meal{--agenda-color:var(--t-bg-e0b324)}.agenda-food{--agenda-color:var(--t-bg-5a9e3a)}
+.agenda-waste{--agenda-color:var(--t-bg-5a9e3a)}.agenda-chore{--agenda-color:var(--t-bg-2f6db5)}.agenda-staff{--agenda-color:var(--t-bg-b06fb0)}.agenda-meal{--agenda-color:var(--t-bg-e0b324)}.agenda-food{--agenda-color:var(--t-bg-5a9e3a)}.agenda-occasion{--agenda-color:var(--t-bg-b06fb0)}
 .agenda-week{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.8rem}
 .agenda-day{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.8rem 1rem;min-width:0}
 .agenda-day h3{margin:0 0 .5rem;font-size:15px}.agenda-day h3 span{color:var(--muted);font-weight:600}
@@ -1048,6 +1048,23 @@ label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--gr
 @media(max-width:760px){.chore-head{flex-direction:column}}
 /* Colf, babysitter e badanti (app/Staff.jsx) */
 .staff .extra-layout>.staff-summary{grid-column:1/-1}
+.occasion-list,.occasion-gifts ul,.occasion-suggestions ul{list-style:none;margin:.3rem 0 .8rem;padding:0;display:flex;flex-direction:column;gap:.5rem}
+.occasion-card{padding-bottom:.8rem;border-bottom:1px solid var(--t-bd-e8e9e8);overflow-wrap:anywhere}
+.occasion-card .extra-item{border-bottom:0;padding-bottom:.3rem}
+.occasion-card .extra-item b{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.occasion-card small svg{vertical-align:-2px}
+.occasion-today{background:var(--t-bg-fbf7ee);border-radius:9px;padding:.4rem .6rem .8rem}
+.occasion-gifts{margin-top:.7rem;padding:.8rem .9rem;border:1px solid var(--t-bd-e8e9e8);border-radius:9px}
+.occasion-gifts h4{margin:.6rem 0 .3rem;font-size:.9rem}
+.occasion-gifts p{margin:0 0 .4rem}
+.occasion-gifts li,.occasion-suggestions li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.4rem 1rem}
+.occasion-gifts summary{cursor:pointer;font-size:12px}
+.occasion-gifts a{color:var(--green);text-decoration:underline}
+.occasion-over{color:var(--t-fg-9b2c1f);font-weight:600}
+.occasion-budget{flex-direction:row;flex-wrap:wrap;align-items:flex-end;gap:.6rem;margin-top:.8rem}
+.occasion-saints small,.occasions .extra-form small{font-size:12px}
+.occasion-suggestions{margin-top:1.1rem;border-top:1px solid var(--t-bd-e8e9e8);padding-top:.9rem}
+.occasion-suggestions h3{margin:0 0 .2rem;font-size:.95rem}
 .staff-card{padding-bottom:.9rem;border-bottom:1px solid var(--t-bd-e8e9e8);margin-bottom:.4rem}
 .staff-card .extra-item{border-bottom:0}
 .staff-actions{margin:.2rem 0 .6rem}

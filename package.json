@@ -91,6 +91,7 @@
     "test:meals": "node scripts/prove-menu-settimana.mjs",
     "test:connections": "node scripts/prove-collega-novita.mjs",
     "test:food": "node scripts/prove-scadenze-alimenti.mjs",
+    "test:occasions": "node scripts/prove-compleanni.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",
     "test:supabase-local": "bash scripts/supabase-locale.sh"

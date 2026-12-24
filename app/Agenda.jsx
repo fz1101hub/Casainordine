@@ -46,7 +46,7 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
     const safe = async promise => { try { const r = await promise; if (r?.error) { if (MISSING.has(r.error.code)) return []; throw r.error; } return r?.data || []; } catch (e) { if (MISSING.has(e?.code)) return []; throw e; } };
     const all = (table, columns, refine) => safe(selectAll(count => refine(scope(client.from(table).select(columns, count ? { count: 'exact' } : undefined))).order('id')));
     try {
-      const [bills, plans, taxSettings, people, documents, pets, plants, contracts, assets, meters, tasks, priceLocks, wasteRules, wasteDays, chores, workers, meals, food] = await Promise.all([
+      const [bills, plans, taxSettings, people, documents, pets, plants, contracts, assets, meters, tasks, priceLocks, wasteRules, wasteDays, chores, workers, meals, food, occasions] = await Promise.all([
         all('bills', 'id,title,supplier,amount,due_date,paid_at,is_estimate', q => q.is('paid_at', null).gte('due_date', from).lte('due_date', to)),
         all('payment_plans', 'id,title,ended_on', q => q),
         all('tax_calendar_settings', 'id,groups,remind_days,done', q => q),
@@ -68,6 +68,8 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
         all('home_meals', 'id,on_date,slot,title', q => q.gte('on_date', range.from).lte('on_date', to)),
         // Alimenti con una scadenza (dalla v84).
         all('home_stock_items', 'id,name,unit,expiries', q => q.not('next_expiry', 'is', null).lte('next_expiry', to)),
+        // Compleanni e ricorrenze (dalla v85): tornano ogni anno da soli.
+        all('home_occasions', 'id,kind,name,month,day,since_year', q => q),
       ]);
       const children = (table, columns, column, ids, refine) => (ids.length ? safe(selectIn((part, count) => refine(client.from(table).select(columns, count ? { count: 'exact' } : undefined).in(column, part)).order('id'), ids)) : []);
       const activePlants = plants.filter(p => !p.ended_on);
@@ -82,7 +84,7 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
         children('home_worker_entries', 'id,worker_id,kind,on_date,period', 'worker_id', workers.map(w => w.id), q => q.in('kind', ['pay', 'inps']).gte('on_date', `${Number(from.slice(0, 4)) - 1}-01-01`)),
       ]);
       if (ticket !== seq.current) return;
-      setSources({ bills, plans, installments, taxSettings, people, appointments, documents, pets, petTasks, plants: activePlants, gardenTasks, contracts, priceLocks, assets, meters, tasks, wasteRules, wasteDays, chores, workers, workerEntries, meals, food,
+      setSources({ bills, plans, installments, taxSettings, people, appointments, documents, pets, petTasks, plants: activePlants, gardenTasks, contracts, priceLocks, assets, meters, tasks, wasteRules, wasteDays, chores, workers, workerEntries, meals, food, occasions,
         therapies: therapies.filter(t => !t.end_on || t.end_on >= from) });
     } catch (error) {
       if (ticket === seq.current) onNotify(friendlyError(error, tr),{error:true});
@@ -112,10 +114,12 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
     if (item.kind === 'contract') return `${tr(item.sub === 'priceLock' ? 'agenda.priceLock' : 'agenda.renewal')}: ${item.title}`;
     if (item.kind === 'waste') return item.sub === 'bulky' ? tr('agenda.bulky') : wasteTexts ? item.rules.map(r => ruleName(r, tr)).join(', ') : tr('agenda.kind.waste');
     if (item.kind === 'staff') return item.sub === 'thirteenth' ? tr('agenda.thirteenth', { name: item.title }) : tr('agenda.inps', { name: item.title });
+    if (item.kind === 'occasion') return tr('agenda.occasion.' + item.sub, { name: item.title });
     return item.title || tr('agenda.kind.' + item.kind);
   };
   const extraDetail = item => (item.kind === 'chore' ? tr('agenda.turnOf', { name: item.detail }) : item.kind === 'meal' ? tr('agenda.meal.' + item.slot)
-    : item.kind === 'staff' && item.sub === 'inps' ? tr('agenda.quarter', { quarter: item.quarter, year: item.year }) : item.detail);
+    : item.kind === 'staff' && item.sub === 'inps' ? tr('agenda.quarter', { quarter: item.quarter, year: item.year })
+    : item.kind === 'occasion' && item.years ? tr('agenda.years', { count: item.years }) : item.detail);
   const detailOf = item => [item.time, extraDetail(item), item.place, ['document', 'food'].includes(item.kind) ? tr('agenda.expires') : '', item.estimate ? tr('agenda.estimate') : '',
     Number.isInteger(item.cents) && item.cents > 0 ? money(item.cents) : ''].filter(Boolean).join(' · ');
   const Item = ({ item, showDate = false }) => <li>
