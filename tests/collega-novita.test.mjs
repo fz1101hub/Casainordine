@@ -60,7 +60,7 @@ test('Agenda: le voci nuove, accese anche per chi aveva già scelto i tipi', () 
   assert.deepEqual(by('meal').map(i => i.slot), ['lunch', 'dinner']);
   assert.equal(new Set(items.map(i => i.id)).size, items.length, 'ogni voce ha il suo id');
   // La scelta salvata prima elencava i tipi accesi: quelli nuovi partono accesi.
-  assert.deepEqual(agendaKinds(['bill', 'health']), ['bill', 'health', 'waste', 'chore', 'staff', 'meal', 'food', 'occasion', 'condo']);
+  assert.deepEqual(agendaKinds(['bill', 'health']), ['bill', 'health', 'waste', 'chore', 'staff', 'meal', 'food', 'occasion', 'condo', 'allowance']);
   assert.deepEqual(agendaKinds(savedAgendaKinds(['bill', 'waste'])), ['bill', 'waste']);
   assert.deepEqual(agendaKinds(null), AGENDA_KINDS);
 });

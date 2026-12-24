@@ -13,6 +13,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readdirSync, readFileSync } from 'node:fs';
+import { childOf, nextAllowanceDay } from '../../lib/allowance.mjs';
 
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 // Token in forma di JWT (la firma non si controlla: il server finto riconosce i token che ha dato).
@@ -211,11 +212,30 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
       const who = chore.people[chore.turn];
       const log = { id: randomUUID(), chore_id: chore.id, created_by: user.id, done_on: day, done_by_name: who.name, done_by_user: who.user_id || null, created_at: new Date().toISOString() };
       table('home_chore_log').push(log);
+      // Dalla v89: il compenso nel salvadanaio di chi l'ha fatta, riconosciuto dall'account o dal nome.
+      const kid = chore.reward_cents ? childOf(who, table('home_allowances').filter(a => (chore.home_id ? a.home_id === chore.home_id : !a.home_id && a.user_id === chore.user_id))) : null;
+      if (kid) table('home_allowance_entries').push({ id: randomUUID(), allowance_id: kid.id, goal_id: null, chore_log_id: log.id, created_by: user.id, kind: 'chore', amount_cents: chore.reward_cents, on_date: day, note: chore.title, created_at: new Date().toISOString() });
       const previous = { turn: chore.turn, next_on: chore.next_on };
       const next = new Date(`${chore.next_on > day ? chore.next_on : day}T12:00:00Z`);
       next.setUTCDate(next.getUTCDate() + Number(chore.every_days));
       Object.assign(chore, { turn: (Number(chore.turn) + 1) % chore.people.length, next_on: next.toISOString().slice(0, 10), updated_at: new Date().toISOString() });
-      return { log_id: log.id, turn: chore.turn, next_on: chore.next_on, previous_turn: previous.turn, previous_next_on: previous.next_on };
+      return { log_id: log.id, turn: chore.turn, next_on: chore.next_on, previous_turn: previous.turn, previous_next_on: previous.next_on, reward: kid ? { name: kid.name, cents: chore.reward_cents } : null };
+    },
+    // Paghetta (migrate_v89): segna quelle arrivate al loro giorno; chi legge soltanto non ne segna nessuna.
+    v89_allowance_credit: ({ p_home = null, p_day = null, p_everywhere = false }, _s, user) => {
+      const upto = p_day || state.today || new Date().toISOString().slice(0, 10);
+      let made = 0;
+      for (const a of table('home_allowances')) {
+        const role = a.home_id ? table('home_members').find(m => m.home_id === a.home_id && m.user_id === user?.id)?.role : (a.user_id === user?.id ? 'owner' : null);
+        if (!a.next_on || (!p_everywhere && ((a.home_id || null) !== p_home || !['owner', 'editor'].includes(role)))) continue;
+        while (a.next_on <= upto) {
+          if (!table('home_allowance_entries').some(e => e.allowance_id === a.id && e.kind === 'allowance' && e.on_date === a.next_on)) {
+            table('home_allowance_entries').push({ id: randomUUID(), allowance_id: a.id, goal_id: null, chore_log_id: null, created_by: user?.id || null, kind: 'allowance', amount_cents: a.amount_cents, on_date: a.next_on, note: '', created_at: new Date().toISOString() }); made++;
+          }
+          a.next_on = nextAllowanceDay(a.every, Number(a.day), a.next_on);
+        }
+      }
+      return made;
     },
     // Affitti (migrate_v49): l'inquilino accetta l'invito alla sua email; ciascuna parte firma per sé.
     v49_accept_lease: ({ target }, _s, user) => {
@@ -609,6 +629,8 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
         if (name === 'home_professionals') { (state.binNotes ||= new Map()).set(r.id, table('home_professional_notes').filter(n => n.professional_id === r.id)); state.tables.home_professional_notes = table('home_professional_notes').filter(n => n.professional_id !== r.id); }
         packages.set(r.id, pack);
       }
+      // «Annulla» su «Fatto» toglie anche il compenso (private.v89_undo_reward).
+      if (name === 'home_chore_log') state.tables.home_allowance_entries = table('home_allowance_entries').filter(e => !(e.kind === 'chore' && list.some(l => l.id === e.chore_log_id)));
       state.tables[name] = rows.filter(r => !list.includes(r));
       // Come il trigger v20_audit e quelli della v76, v77 e v78: queste righe eliminate vanno nel cestino.
       if (['bills', 'house_tasks', 'home_shopping', 'home_contracts', 'meter_readings', 'home_vehicles', 'home_expenses', 'maintenance_assets',

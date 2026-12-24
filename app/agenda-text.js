@@ -12,6 +12,7 @@ export function agendaTitle(item, tr, { tax = false, doc = false, waste = false 
   if (item.kind === 'staff') return item.sub === 'thirteenth' ? tr('agenda.thirteenth', { name: item.title }) : tr('agenda.inps', { name: item.title });
   if (item.kind === 'condo') return tr('agenda.condo.' + item.sub, { name: item.title });
   if (item.kind === 'occasion') return tr('agenda.occasion.' + item.sub, { name: item.title });
+  if (item.kind === 'allowance') return tr('agenda.allowance', { name: item.title });
   return item.title || tr('agenda.kind.' + item.kind);
 }
 export function agendaExtra(item, tr) {

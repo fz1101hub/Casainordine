@@ -3,7 +3,7 @@
 // da ricordare per oggi, domani o i prossimi giorni dalle sezioni nuove. Si spegne da «Personalizza»
 // (user_home_preferences.show_today, migrate_v87). Una faccenda si segna fatta da qui, con «Annulla».
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Recycle, Repeat, UtensilsCrossed, CalendarClock, Cake, Building, HandCoins, Check, ChevronRight, Sun } from 'lucide-react';
+import { Recycle, Repeat, UtensilsCrossed, CalendarClock, Cake, Building, HandCoins, PiggyBank, Check, ChevronRight, Sun } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
@@ -14,11 +14,11 @@ import { markChoreDone, undoChoreDone } from '../lib/chore-actions.mjs';
 import { useLatestRequest } from './use-stable';
 import { agendaTitle, agendaExtra } from './agenda-text';
 
-const ICONS = { waste: Recycle, chore: Repeat, meal: UtensilsCrossed, food: CalendarClock, occasion: Cake, condo: Building, staff: HandCoins };
+const ICONS = { waste: Recycle, chore: Repeat, meal: UtensilsCrossed, food: CalendarClock, occasion: Cake, condo: Building, staff: HandCoins, allowance: PiggyBank };
 const SHOWN = 6;
 
 export default function HomeToday({ client, demo, user, homeId, canWrite, refreshKey = 0, onNavigate, onNotify = () => {} }) {
-  const { t: tr, date } = useLanguage();
+  const { t: tr, date, money } = useLanguage();
   const today = todayRome(), beginLoad = useLatestRequest();
   const [sources, setSources] = useState(null), [busy, setBusy] = useState(false), [all, setAll] = useState(false);
 
@@ -50,7 +50,7 @@ export default function HomeToday({ client, demo, user, homeId, canWrite, refres
   const detail = item => {
     if (item.when) return tr('home.today.' + item.when, { date: day(item.date) });
     const mine = item.kind === 'chore' && item.chore.people?.[item.chore.turn]?.user_id === user?.id;
-    return [mine ? tr('home.today.yourTurn') : agendaExtra(item, tr), item.time, item.place, item.group === 'soon' || item.group === 'late' ? day(item.date) : ''].filter(Boolean).join(' · ');
+    return [mine ? tr('home.today.yourTurn') : agendaExtra(item, tr), item.kind === 'allowance' ? money(item.cents / 100) : '', item.time, item.place, item.group === 'soon' || item.group === 'late' ? day(item.date) : ''].filter(Boolean).join(' · ');
   };
 
   async function done(item) {
@@ -61,7 +61,7 @@ export default function HomeToday({ client, demo, user, homeId, canWrite, refres
       if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
       const patch = value => setSources(s => (s ? { ...s, chores: s.chores.map(c => (c.id === item.chore.id ? { ...c, ...value } : c)) } : s));
       patch({ turn: data.turn, next_on: data.next_on });
-      onNotify(tr('home.today.choreDone', { title: item.title, date: day(data.next_on) }), { action: { text: tr('undo.action'), label: tr('undo.actionNamed', { title: item.title }), run: async () => {
+      onNotify([tr('home.today.choreDone', { title: item.title, date: day(data.next_on) }), data.reward ? tr('home.today.reward', { name: data.reward.name, amount: money(data.reward.cents / 100) }) : ''].filter(Boolean).join(' '), { action: { text: tr('undo.action'), label: tr('undo.actionNamed', { title: item.title }), run: async () => {
         const back = await undoChoreDone(client, item.chore.id, data);
         if (back.error) { onNotify(friendlyError(back.error, tr), { error: true }); return; }
         if (back.late) { onNotify(tr('v32.flow.changedByOther')); load(); return; }
