@@ -13,6 +13,7 @@ import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
+import { markChoreDone, undoChoreDone } from '../lib/chore-actions.mjs';
 import { CHORE_EVERY, CHORE_LIMITS, turnOf, upcomingOrder, choreState, swapWith, doneCounts, nextAfterDone, normalizeChore } from '../lib/chores.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
@@ -117,7 +118,7 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
       let result;
       if (demo) result = { log_id: uid(), turn: (Number(chore.turn) + 1) % chore.people.length, next_on: nextAfterDone(chore, today), previous_turn: chore.turn, previous_next_on: chore.next_on };
       else {
-        const { data, error } = await client.rpc('v80_chore_done', { target: chore.id, day: today });
+        const { data, error } = await markChoreDone(client, chore.id, today);
         if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
         result = data;
       }
@@ -131,12 +132,9 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
 
   async function undo(chore, result) {
     if (!demo) {
-      const back = await client.from('home_chores').update({ turn: result.previous_turn, next_on: result.previous_next_on })
-        .eq('id', chore.id).eq('turn', result.turn).eq('next_on', result.next_on).select('id');
+      const back = await undoChoreDone(client, chore.id, result);
       if (back.error) { onNotify(friendlyError(back.error, tr), { error: true }); return; }
-      if (!(back.data || []).length) { onNotify(tr('chores.undoLate'), { error: true }); return; }
-      const gone = await client.from('home_chore_log').delete().eq('id', result.log_id);
-      if (gone.error) { onNotify(friendlyError(gone.error, tr), { error: true }); return; }
+      if (back.late) { onNotify(tr('chores.undoLate'), { error: true }); return; }
     }
     setChores(list => list.map(c => (c.id === chore.id ? { ...c, turn: result.previous_turn, next_on: result.previous_next_on } : c)));
     setLog(list => list.filter(l => l.id !== result.log_id));

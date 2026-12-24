@@ -1,0 +1,23 @@
+// Titolo e dettaglio di una voce dell'Agenda (lib/agenda.mjs) nella lingua scelta: li usano l'Agenda e
+// «Oggi in casa» nella Home. texts dice quali dizionari di sezione sono già arrivati.
+import { ruleName } from '../lib/waste.mjs';
+
+export function agendaTitle(item, tr, { tax = false, doc = false, waste = false } = {}) {
+  if (item.kind === 'tax') return tax ? tr('taxes.cal.deadline.' + item.taxKey, { year: item.year }) : tr('agenda.kind.tax');
+  if (item.kind === 'document') return item.title || (doc ? tr('iddocs.kind.' + item.docKind) : tr('agenda.kind.document'));
+  if (item.kind === 'maintenance') return `${tr(item.sub === 'warranty' ? 'agenda.warranty' : 'agenda.service')}: ${item.title}`;
+  if (item.kind === 'meter') return `${tr('agenda.meterReading')}: ${item.title}`;
+  if (item.kind === 'contract') return `${tr(item.sub === 'priceLock' ? 'agenda.priceLock' : 'agenda.renewal')}: ${item.title}`;
+  if (item.kind === 'waste') return item.sub === 'bulky' ? tr('agenda.bulky') : waste ? item.rules.map(r => ruleName(r, tr)).join(', ') : tr('agenda.kind.waste');
+  if (item.kind === 'staff') return item.sub === 'thirteenth' ? tr('agenda.thirteenth', { name: item.title }) : tr('agenda.inps', { name: item.title });
+  if (item.kind === 'condo') return tr('agenda.condo.' + item.sub, { name: item.title });
+  if (item.kind === 'occasion') return tr('agenda.occasion.' + item.sub, { name: item.title });
+  return item.title || tr('agenda.kind.' + item.kind);
+}
+export function agendaExtra(item, tr) {
+  if (item.kind === 'chore') return tr('agenda.turnOf', { name: item.detail });
+  if (item.kind === 'meal') return tr('agenda.meal.' + item.slot);
+  if (item.kind === 'staff' && item.sub === 'inps') return tr('agenda.quarter', { quarter: item.quarter, year: item.year });
+  if (item.kind === 'occasion' && item.years) return tr('agenda.years', { count: item.years });
+  return item.detail;
+}

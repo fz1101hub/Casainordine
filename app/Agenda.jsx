@@ -9,7 +9,8 @@ import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
 import { AGENDA_KINDS, AGENDA_LATE_DAYS, agendaKinds, savedAgendaKinds, agendaRange, agendaDays, agendaItems, agendaByDay, agendaTotal, shiftAnchor, weeklySheet, weekStart } from '../lib/agenda.mjs';
-import { ruleName } from '../lib/waste.mjs';
+import { loadHousehold } from '../lib/household-sources.mjs';
+import { agendaTitle, agendaExtra } from './agenda-text';
 import WeeklySheet from './WeeklySheet';
 
 const MISSING = new Set(['42P01', 'PGRST205', '42703']);
@@ -46,7 +47,7 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
     const safe = async promise => { try { const r = await promise; if (r?.error) { if (MISSING.has(r.error.code)) return []; throw r.error; } return r?.data || []; } catch (e) { if (MISSING.has(e?.code)) return []; throw e; } };
     const all = (table, columns, refine) => safe(selectAll(count => refine(scope(client.from(table).select(columns, count ? { count: 'exact' } : undefined))).order('id')));
     try {
-      const [bills, plans, taxSettings, people, documents, pets, plants, contracts, assets, meters, tasks, priceLocks, wasteRules, wasteDays, chores, workers, meals, food, occasions, condos, condoMeetings, condoDecisions] = await Promise.all([
+      const [bills, plans, taxSettings, people, documents, pets, plants, contracts, assets, meters, tasks, priceLocks] = await Promise.all([
         all('bills', 'id,title,supplier,amount,due_date,paid_at,is_estimate', q => q.is('paid_at', null).gte('due_date', from).lte('due_date', to)),
         all('payment_plans', 'id,title,ended_on', q => q),
         all('tax_calendar_settings', 'id,groups,remind_days,done', q => q),
@@ -60,35 +61,21 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
         all('house_tasks', 'id,title,due_date,done_at', q => q.is('done_at', null).gte('due_date', from).lte('due_date', to)),
         // Fine del prezzo bloccato (dalla v74; senza la colonna resta vuoto).
         all('home_contracts', 'id,supplier,service,price_locked_until', q => q.gte('price_locked_until', from).lte('price_locked_until', to)),
-        // Differenziata, turni, colf e badanti, menu (dalla v79 alla v82).
-        all('home_waste_rules', 'id,kind,label,weekdays,every_weeks,start_on', q => q),
-        all('home_waste_days', 'id,type,rule_id,on_date,to_date,notes,done', q => q.or(`on_date.gte.${today},to_date.gte.${today}`)),
-        all('home_chores', 'id,title,every_days,next_on,people,turn', q => q.lte('next_on', to)),
-        all('home_workers', 'id,name,started_on,ended_on', q => q),
-        all('home_meals', 'id,on_date,slot,title', q => q.gte('on_date', range.from).lte('on_date', to)),
-        // Alimenti con una scadenza (dalla v84).
-        all('home_stock_items', 'id,name,unit,expiries', q => q.not('next_expiry', 'is', null).lte('next_expiry', to)),
-        // Compleanni e ricorrenze (dalla v85): tornano ogni anno da soli.
-        all('home_occasions', 'id,kind,name,month,day,since_year', q => q),
-        // Condominio (dalla v86): assemblee, lavori e termini per impugnare.
-        all('home_condos', 'id,name', q => q),
-        all('home_condo_meetings', 'id,condo_id,first_on,first_time,second_on,second_time,place,minutes_on', q => q.gte('first_on', addDaysISO(from, -366)).lte('first_on', to)),
-        all('home_condo_decisions', 'id,condo_id,meeting_id,kind,title,decided_on,vote,status,starts_on,ends_on', q => q.neq('status', 'cancelled')),
       ]);
       const children = (table, columns, column, ids, refine) => (ids.length ? safe(selectIn((part, count) => refine(client.from(table).select(columns, count ? { count: 'exact' } : undefined).in(column, part)).order('id'), ids)) : []);
       const activePlants = plants.filter(p => !p.ended_on);
-      const [installments, appointments, petTasks, gardenTasks, therapies, workerEntries] = await Promise.all([
+      const [installments, appointments, petTasks, gardenTasks, therapies, household] = await Promise.all([
         children('payment_installments', 'id,plan_id,label,due_on,amount_cents,paid_on', 'plan_id', plans.map(p => p.id), q => q.is('paid_on', null).gte('due_on', from).lte('due_on', to)),
         children('health_appointments', 'id,person_id,kind,title,on_date,at_time,place,done_on', 'person_id', people.map(p => p.id), q => q.is('done_on', null).gte('on_date', from).lte('on_date', to)),
         children('home_pet_tasks', 'id,pet_id,title,product,every_days,next_on', 'pet_id', pets.map(p => p.id), q => q.not('next_on', 'is', null).lte('next_on', to)),
         children('home_garden_tasks', 'id,plant_id,title,product,months,every_days,next_on,last_done_on', 'plant_id', activePlants.map(p => p.id), q => q.not('next_on', 'is', null)),
         // Terapie per il foglio della settimana (orari di ogni giorno).
         children('health_therapies', 'id,person_id,name,dose,times,every_days,weekdays,start_on,end_on', 'person_id', people.map(p => p.id), q => q.lte('start_on', to)),
-        // Stipendi e contributi già segnati (non le ore): bastano quelli dall'inizio dell'anno prima.
-        children('home_worker_entries', 'id,worker_id,kind,on_date,period', 'worker_id', workers.map(w => w.id), q => q.in('kind', ['pay', 'inps']).gte('on_date', `${Number(from.slice(0, 4)) - 1}-01-01`)),
+        // Differenziata, turni, colf, menu, alimenti, ricorrenze e condominio (lib/household-sources.mjs).
+        loadHousehold({ all, children }, { from, to, today, mealsFrom: range.from }),
       ]);
       if (ticket !== seq.current) return;
-      setSources({ bills, plans, installments, taxSettings, people, appointments, documents, pets, petTasks, plants: activePlants, gardenTasks, contracts, priceLocks, assets, meters, tasks, wasteRules, wasteDays, chores, workers, workerEntries, meals, food, occasions, condos, condoMeetings, condoDecisions,
+      setSources({ bills, plans, installments, taxSettings, people, appointments, documents, pets, petTasks, plants: activePlants, gardenTasks, contracts, priceLocks, assets, meters, tasks, ...household,
         therapies: therapies.filter(t => !t.end_on || t.end_on >= from) });
     } catch (error) {
       if (ticket === seq.current) onNotify(friendlyError(error, tr),{error:true});
@@ -110,22 +97,8 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
   const cap = text => text.charAt(0).toUpperCase() + text.slice(1);
   const weekday = iso => cap(new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`)));
 
-  const titleOf = item => {
-    if (item.kind === 'tax') return taxTexts ? tr('taxes.cal.deadline.' + item.taxKey, { year: item.year }) : tr('agenda.kind.tax');
-    if (item.kind === 'document') return item.title || (docTexts ? tr('iddocs.kind.' + item.docKind) : tr('agenda.kind.document'));
-    if (item.kind === 'maintenance') return `${tr(item.sub === 'warranty' ? 'agenda.warranty' : 'agenda.service')}: ${item.title}`;
-    if (item.kind === 'meter') return `${tr('agenda.meterReading')}: ${item.title}`;
-    if (item.kind === 'contract') return `${tr(item.sub === 'priceLock' ? 'agenda.priceLock' : 'agenda.renewal')}: ${item.title}`;
-    if (item.kind === 'waste') return item.sub === 'bulky' ? tr('agenda.bulky') : wasteTexts ? item.rules.map(r => ruleName(r, tr)).join(', ') : tr('agenda.kind.waste');
-    if (item.kind === 'staff') return item.sub === 'thirteenth' ? tr('agenda.thirteenth', { name: item.title }) : tr('agenda.inps', { name: item.title });
-    if (item.kind === 'condo') return tr('agenda.condo.' + item.sub, { name: item.title });
-    if (item.kind === 'occasion') return tr('agenda.occasion.' + item.sub, { name: item.title });
-    return item.title || tr('agenda.kind.' + item.kind);
-  };
-  const extraDetail = item => (item.kind === 'chore' ? tr('agenda.turnOf', { name: item.detail }) : item.kind === 'meal' ? tr('agenda.meal.' + item.slot)
-    : item.kind === 'staff' && item.sub === 'inps' ? tr('agenda.quarter', { quarter: item.quarter, year: item.year })
-    : item.kind === 'occasion' && item.years ? tr('agenda.years', { count: item.years }) : item.detail);
-  const detailOf = item => [item.time, extraDetail(item), item.place, ['document', 'food'].includes(item.kind) ? tr('agenda.expires') : '', item.estimate ? tr('agenda.estimate') : '',
+  const titleOf = item => agendaTitle(item, tr, { tax: taxTexts, doc: docTexts, waste: wasteTexts });
+  const detailOf = item => [item.time, agendaExtra(item, tr), item.place, ['document', 'food'].includes(item.kind) ? tr('agenda.expires') : '', item.estimate ? tr('agenda.estimate') : '',
     Number.isInteger(item.cents) && item.cents > 0 ? money(item.cents) : ''].filter(Boolean).join(' · ');
   const Item = ({ item, showDate = false }) => <li>
     <button type="button" className={`agenda-item agenda-${item.kind}${item.late ? ' agenda-late' : ''}`} onClick={() => onOpen(item.tab)}>
