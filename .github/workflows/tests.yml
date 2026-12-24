@@ -73,7 +73,7 @@ jobs:
     # La prova del lavoro «test» gira invece in demo.
     runs-on: ubuntu-latest
     # 24 prove nel browser: con 30 minuti si arrivava vicino al limite.
-    timeout-minutes: 55
+    timeout-minutes: 65
     env:
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
       NEXT_PUBLIC_SUPABASE_ANON_KEY: chiave-pubblica-finta
@@ -310,6 +310,10 @@ jobs:
       - name: Compleanni e ricorrenze
         timeout-minutes: 4
         run: node scripts/prove-compleanni.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      # Condominio: amministratore, millesimi, assemblee con il verbale, lavori approvati con le rate, «Annulla».
+      - name: Condominio
+        timeout-minutes: 4
+        run: node scripts/prove-condominio.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
   supabase-locale:
     # Supabase vero (Auth, PostgREST, database) in uno stack locale usa-e-getta: tutte le migrazioni

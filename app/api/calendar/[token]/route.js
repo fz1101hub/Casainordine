@@ -9,6 +9,7 @@ import {taxAgenda} from '../../../../lib/tax-calendar.mjs';
 import {wasteEvents,choreEvents,staffEvents,mealEvents,bySpace} from '../../../../lib/household-events.mjs';
 import {foodEvents} from '../../../../lib/food.mjs';
 import {occasionEvents} from '../../../../lib/occasions.mjs';
+import {condoEvents} from '../../../../lib/condo.mjs';
 
 // Interventi del giardino e dell'orto dello spazio personale e delle case: se le tabelle non ci sono
 // ancora (migrazione v57 non eseguita) il calendario resta quello delle bollette.
@@ -89,7 +90,7 @@ async function householdEvents(admin,userId,homes,today){
   }catch(error){if(['42P01','PGRST205','42703','PGRST204'].includes(error?.code))return [];throw error;}
  };
  const out=[];
- const [rules,days,chores,workers,meals,food,occasions]=await Promise.all([
+ const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions]=await Promise.all([
   scoped('home_waste_rules','id,user_id,home_id,kind,label,weekdays,every_weeks,start_on'),
   scoped('home_waste_days','id,user_id,home_id,type,rule_id,on_date,to_date,notes,done',q=>q.or(`on_date.gte.${today},to_date.gte.${today}`)),
   scoped('home_chores','id,user_id,home_id,title,every_days,next_on,people,turn',q=>q.gte('next_on',addDaysISO(today,-7)).lte('next_on',addDaysISO(today,30))),
@@ -98,7 +99,11 @@ async function householdEvents(admin,userId,homes,today){
   // Alimenti in scadenza (dalla v84).
   scoped('home_stock_items','id,user_id,home_id,name,unit,expiries',q=>q.not('next_expiry','is',null).lte('next_expiry',addDaysISO(today,365))),
   // Compleanni e ricorrenze (dalla v85): le prossime volte di un anno.
-  scoped('home_occasions','id,user_id,home_id,kind,name,month,day,since_year')]);
+  scoped('home_occasions','id,user_id,home_id,kind,name,month,day,since_year'),
+  // Condominio (dalla v86): assemblee, lavori e termini per impugnare.
+  scoped('home_condos','id,user_id,home_id,name'),
+  scoped('home_condo_meetings','id,user_id,home_id,condo_id,first_on,first_time,second_on,second_time,place,minutes_on',q=>q.gte('first_on',addDaysISO(today,-366))),
+  scoped('home_condo_decisions','id,user_id,home_id,condo_id,meeting_id,kind,title,decided_on,vote,status,starts_on,ends_on',q=>q.neq('status','cancelled'))]);
  const rulesBy=bySpace(rules),daysBy=bySpace(days);
  for(const space of new Set([...rulesBy.keys(),...daysBy.keys()]))for(const e of wasteEvents(rulesBy.get(space)||[],daysBy.get(space)||[],today,addDaysISO(today,60)))
   out.push({uid:`waste-${space.replace(':','-')}-${e.id}`,date:e.date,...(e.sub==='bulky'?{key:e.notes?'bulkyNotes':'bulky',params:{notes:e.notes}}:{key:'waste',params:{wasteRules:e.rules}})});
@@ -111,6 +116,8 @@ async function householdEvents(admin,userId,homes,today){
  for(const e of mealEvents(meals,today,addDaysISO(today,60)))out.push({uid:`meal-${e.id}`,date:e.date,key:'meal',params:{title:e.title,mealSlot:e.slot}});
  for(const e of foodEvents(food,today,addDaysISO(today,365)))out.push({uid:`food-${e.id}`,date:e.date,key:'food',params:{name:e.name}});
  for(const e of occasionEvents(occasions,today,addDaysISO(today,365)))out.push({uid:`occasion-${e.id}`,date:e.date,key:e.years?'occasionYears':'occasion',params:{occasionKind:e.kind,name:e.name,count:e.years||0}});
+ for(const e of condoEvents({condos,meetings:condoMeetings,decisions:condoDecisions},today,addDaysISO(today,365)))
+  out.push({uid:`condo-${e.id}`,date:e.date,key:'condo',params:{condoSub:e.sub,name:e.title||e.condo,where:[e.time,e.place].filter(Boolean).join(', ')}});
  return out.sort((a,b)=>a.date.localeCompare(b.date)||a.uid.localeCompare(b.uid)).slice(0,3000);
 }
 export const runtime='nodejs';

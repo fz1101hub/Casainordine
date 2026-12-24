@@ -26,6 +26,7 @@ const V83_CHILDREN = {
   home_chores: [{ table: 'home_chore_log', key: 'chore_id', as: 'log' }],
   home_workers: [{ table: 'home_worker_entries', key: 'worker_id', as: 'entries' }], home_meals: [],
   home_occasions: [{ table: 'home_gifts', key: 'occasion_id', as: 'gifts' }, { table: 'home_gift_budgets', key: 'occasion_id', as: 'budgets' }],
+  home_condos: [{ table: 'home_condo_meetings', key: 'condo_id', as: 'meetings' }, { table: 'home_condo_decisions', key: 'condo_id', as: 'decisions' }], home_condo_meetings: [], home_condo_decisions: [],
 };
 
 const parseValue = v => (v === 'null' ? null : v === 'true' ? true : v === 'false' ? false : v);
@@ -268,7 +269,9 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
         const row = { ...entry.snapshot };
         if (entry.source_table === 'home_waste_days' && row.rule_id && !table('home_waste_rules').some(r => r.id === row.rule_id)) throw Object.assign(new Error('Il ritiro di questo giorno non c’è più: ripristina prima il ritiro'), { code: 'P0001' });
         const lists = V83_CHILDREN[entry.source_table].map(c => { const items = row[c.as] || []; delete row[c.as]; return [c, items]; });
+        const links = row.decision_links || []; delete row.decision_links;
         table(entry.source_table).push({ ...row, id: entry.record_id });
+        for (const d of table('home_condo_decisions')) if (links.includes(d.id) && !d.meeting_id) d.meeting_id = entry.record_id;
         for (const [c, items] of lists) for (const x of items) if (!table(c.table).some(y => y.id === x.id)) table(c.table).push({ ...x, [c.key]: entry.record_id });
       } else table(entry.source_table).push({ ...entry.snapshot, id: entry.record_id });
       entry.restored_at = new Date().toISOString();
@@ -570,6 +573,8 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
           pack[c.as] = table(c.table).filter(x => x[c.key] === r.id).map(x => ({ ...x }));
           state.tables[c.table] = table(c.table).filter(x => x[c.key] !== r.id);
         }
+        // Un'assemblea tolta lascia le decisioni senza collegamento, che torna con lei.
+        if (name === 'home_condo_meetings') { pack.decision_links = []; for (const d of table('home_condo_decisions')) if (d.meeting_id === r.id) { pack.decision_links.push(d.id); d.meeting_id = null; } }
         packages.set(r.id, pack);
       }
       state.tables[name] = rows.filter(r => !list.includes(r));

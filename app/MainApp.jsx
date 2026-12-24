@@ -5,7 +5,7 @@ import {
   Plus, Search, CheckCircle2, CalendarDays, LogOut, ArrowUpRight, TrendingDown,
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
-  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, HandCoins, Cake, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
+  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, HandCoins, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
   Sparkles, Moon, Files, Clock3,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
@@ -56,6 +56,7 @@ const Garden=lazy(()=>import('./Garden'));
 const Pets=lazy(()=>import('./Pets'));
 const Waste=lazy(()=>import('./Waste'));
 const Occasions=lazy(()=>import('./Occasions'));
+const Condo=lazy(()=>import('./Condo'));
 const Chores=lazy(()=>import('./Chores'));
 const Staff=lazy(()=>import('./Staff'));
 const FamilyDocuments=lazy(()=>import('./FamilyDocuments'));
@@ -90,6 +91,7 @@ const menu = [
   {id:'waste',icon:Recycle},
   {id:'staff',icon:HandCoins},
   {id:'occasions',icon:Cake},
+  {id:'condo',icon:Building},
   {id:'health',icon:HeartPulse},
   {id:'iddocs',icon:IdCard},
   {id:'installments',icon:CalendarRange},
@@ -985,6 +987,7 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='stock'&&<Stock client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='garden'&&<Garden client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='pets'&&<Pets client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='condo'&&<Condo client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onOpen={changePage} onNotify={notify}/>}
         {tab==='occasions'&&<Occasions client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/>}
         {tab==='waste'&&<Waste client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='staff'&&<Staff client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}

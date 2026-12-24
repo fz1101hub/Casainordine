@@ -839,7 +839,7 @@ label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--gr
 .agenda-bill{--agenda-color:var(--t-bd-c2410c)}.agenda-installment{--agenda-color:var(--t-bd-b45309)}.agenda-tax{--agenda-color:var(--t-bd-7c3aed)}.agenda-health{--agenda-color:var(--t-bd-be123c)}
 .agenda-document{--agenda-color:var(--t-bd-0369a1)}.agenda-pet{--agenda-color:var(--t-bd-a16207)}.agenda-garden{--agenda-color:var(--t-bd-15803d)}.agenda-contract{--agenda-color:var(--t-bd-4338ca)}
 .agenda-maintenance{--agenda-color:var(--t-bd-475569)}.agenda-meter{--agenda-color:var(--t-bd-0e7490)}.agenda-task{--agenda-color:var(--t-bd-16776b)}
-.agenda-waste{--agenda-color:var(--t-bg-5a9e3a)}.agenda-chore{--agenda-color:var(--t-bg-2f6db5)}.agenda-staff{--agenda-color:var(--t-bg-b06fb0)}.agenda-meal{--agenda-color:var(--t-bg-e0b324)}.agenda-food{--agenda-color:var(--t-bg-5a9e3a)}.agenda-occasion{--agenda-color:var(--t-bg-b06fb0)}
+.agenda-waste{--agenda-color:var(--t-bg-5a9e3a)}.agenda-chore{--agenda-color:var(--t-bg-2f6db5)}.agenda-staff{--agenda-color:var(--t-bg-b06fb0)}.agenda-meal{--agenda-color:var(--t-bg-e0b324)}.agenda-food{--agenda-color:var(--t-bg-5a9e3a)}.agenda-occasion{--agenda-color:var(--t-bg-b06fb0)}.agenda-condo{--agenda-color:var(--t-bg-7c5c3b)}
 .agenda-week{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.8rem}
 .agenda-day{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.8rem 1rem;min-width:0}
 .agenda-day h3{margin:0 0 .5rem;font-size:15px}.agenda-day h3 span{color:var(--muted);font-weight:600}
@@ -1048,6 +1048,27 @@ label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--gr
 @media(max-width:760px){.chore-head{flex-direction:column}}
 /* Colf, babysitter e badanti (app/Staff.jsx) */
 .staff .extra-layout>.staff-summary{grid-column:1/-1}
+.condo-list,.condo-contacts{list-style:none;margin:.5rem 0 .9rem;padding:0;display:flex;flex-direction:column;gap:.5rem}
+.condo-item{padding-bottom:.8rem;border-bottom:1px solid var(--t-bd-e8e9e8);overflow-wrap:anywhere}
+.condo-item .extra-item{border-bottom:0;padding-bottom:.3rem}
+.condo-item .extra-item b{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.condo-item summary{cursor:pointer;font-size:12px}
+.condo-item small svg,.condo-card p svg,.condo-contacts svg{vertical-align:-2px}
+.condo-cancelled b{text-decoration:line-through}
+.condo-text{white-space:pre-wrap;margin:.3rem 0;line-height:1.5}
+.condo-contest{color:var(--t-fg-8a5a10);font-weight:600}
+.condo-card p{margin:0 0 .4rem}.condo-card h3{margin:.8rem 0 .2rem;font-size:.95rem}
+.condo-card a{color:var(--green);text-decoration:underline}
+.condo-calc{border:1px solid var(--t-bd-e8e9e8);border-radius:9px;padding:.7rem .9rem;margin-bottom:.9rem}
+.condo-calc h4{margin:0 0 .5rem;font-size:.9rem;display:flex;gap:.35rem;align-items:center}
+.condo-calc p{margin:.4rem 0 0}
+.condo-inline{margin:.7rem 0;padding:.9rem;border:1px solid var(--t-bd-e8e9e8);border-radius:9px}
+.condo-inline h3{margin:0}
+.condo-group{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:.5rem;min-width:0}
+.condo-group legend{font-weight:600;font-size:12px;margin-bottom:.4rem;padding:0}
+.condo .extra-form small,.condo-item small{font-size:12px;line-height:1.5}
+.condo-share{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) auto;gap:.5rem;align-items:end}
+@media(max-width:560px){.condo-share{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.condo-share .extra-field:first-child{grid-column:1/-1}}
 .occasion-list,.occasion-gifts ul,.occasion-suggestions ul{list-style:none;margin:.3rem 0 .8rem;padding:0;display:flex;flex-direction:column;gap:.5rem}
 .occasion-card{padding-bottom:.8rem;border-bottom:1px solid var(--t-bd-e8e9e8);overflow-wrap:anywhere}
 .occasion-card .extra-item{border-bottom:0;padding-bottom:.3rem}
