@@ -63,6 +63,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 48. `migrate_v79_differenziata.sql`: raccolta differenziata (ritiri per tipo di rifiuto, giorni speciali e ingombranti), notifiche e ora dell'avviso della sera prima, avviso `waste`.
 49. `migrate_v79_cron_differenziata.sql`: giro della differenziata ogni ora (`/api/cron/waste`); solo su Supabase, come gli altri lavori programmati.
 50. `migrate_v80_turni_faccende.sql`: turni delle faccende in «Attività casa» (persone a turno, anche senza account; registro; `v80_chore_done`), notifiche e avviso `chore` la mattina.
+51. `migrate_v81_colf_badanti.sql`: colf, babysitter e badanti (collaboratori, ore, stipendi e contributi INPS versati), notifiche e avviso `staff` (contributi del trimestre e tredicesima).
 
 Ogni script è in una sola transazione e si può rieseguire. Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 

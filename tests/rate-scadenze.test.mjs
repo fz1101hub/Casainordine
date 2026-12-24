@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PLAN_KINDS, TAX_CHOICES, TEMPLATES, easter, isHoliday, nextWorkingDay, normalizePlan, normalizeInstallment, generateInstallments, installmentState,
-  installmentAgenda, monthTotal, planSummary, installmentNotices } from '../lib/installments.mjs';
+  installmentAgenda, monthTotal, planSummary, installmentNotices, domesticInpsDue, nextNonHoliday } from '../lib/installments.mjs';
 import { installmentAlertCopy, processInstallmentAlerts } from '../lib/installment-alerts.mjs';
 import { taxCandidates, taxRuleKey, TAX_CATEGORIES, PAYMENT_NEEDED } from '../lib/taxes.mjs';
 import { BACKUP_TABLES } from '../lib/backup-tables.mjs';
@@ -29,11 +29,16 @@ test('giorni lavorativi: Pasqua, festivi nazionali, fine settimana', () => {
   assert.equal(nextWorkingDay('2026-04-06'), '2026-04-07', 'lunedì dell’Angelo → martedì');
 });
 
-test('contributi del lavoro domestico: entro il 10 del mese dopo ogni trimestre, slittati al giorno lavorativo', () => {
+// INPS: se il 10 è domenica o festivo si paga il giorno dopo; il sabato resta l'ultimo giorno (10 ottobre
+// 2026, sabato: scadenza confermata dall'INPS). Correzione del 24 dicembre 2026: prima slittava al lunedì.
+test('contributi del lavoro domestico: entro il 10 del mese dopo ogni trimestre, slittati solo di domenica o nei festivi', () => {
   assert.deepEqual(gen('domestic_inps').map(r => [r.label, r.due_on, r.amount_cents]), [
-    ['Contributi INPS 4° trimestre 2026', '2027-01-11', null], ['Contributi INPS 1° trimestre 2027', '2027-04-12', null],
-    ['Contributi INPS 2° trimestre 2027', '2027-07-12', null], ['Contributi INPS 3° trimestre 2027', '2027-10-11', null]]);
-  assert.deepEqual(generateInstallments('domestic_inps', { today: '2026-07-01' }, t, month).map(r => r.due_on), ['2026-07-10', '2026-10-12', '2027-01-11', '2027-04-12']);
+    ['Contributi INPS 4° trimestre 2026', '2027-01-11', null], ['Contributi INPS 1° trimestre 2027', '2027-04-10', null],
+    ['Contributi INPS 2° trimestre 2027', '2027-07-10', null], ['Contributi INPS 3° trimestre 2027', '2027-10-11', null]]);
+  assert.deepEqual(generateInstallments('domestic_inps', { today: '2026-07-01' }, t, month).map(r => r.due_on), ['2026-07-10', '2026-10-10', '2027-01-11', '2027-04-10']);
+  assert.equal(domesticInpsDue(2022, 4), '2023-01-10', 'martedì: nessuno slittamento');
+  assert.equal(domesticInpsDue(2023, 1), '2023-04-11', 'lunedì dell\'Angelo (10 aprile 2023) → martedì');
+  assert.equal(nextNonHoliday('2026-12-25'), '2026-12-28', 'Natale venerdì, Santo Stefano sabato (festivo), domenica → lunedì');
 });
 
 test('libero professionista: INPS fissi, saldo e acconti, IVA trimestrale', () => {

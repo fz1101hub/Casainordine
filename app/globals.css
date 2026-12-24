@@ -1034,3 +1034,22 @@ label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--gr
 .chore-order li{display:list-item}
 .chore-order li .extra-buttons{display:inline-flex;vertical-align:middle}
 @media(max-width:760px){.chore-head{flex-direction:column}}
+/* Colf, babysitter e badanti (app/Staff.jsx) */
+.staff .extra-layout>.staff-summary{grid-column:1/-1}
+.staff-card{padding-bottom:.9rem;border-bottom:1px solid var(--t-bd-e8e9e8);margin-bottom:.4rem}
+.staff-card .extra-item{border-bottom:0}
+.staff-actions{margin:.2rem 0 .6rem}
+.staff-entry{margin:.4rem 0 .8rem;padding:.9rem;border:1px solid var(--t-bd-e8e9e8);border-radius:9px}
+.staff-due.staff-late{color:var(--t-fg-8a2a1c)}
+.staff-due.staff-due{color:var(--t-fg-825d24)}
+.staff-recent summary{cursor:pointer;font-size:12px}
+.staff-recent ul{list-style:none;margin:.4rem 0 0;padding:0;display:flex;flex-direction:column;gap:.2rem}
+.staff-recent li{display:flex;justify-content:space-between;gap:.6rem;align-items:center;font-size:12px;overflow-wrap:anywhere}
+.staff-summary-head{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;flex-wrap:wrap}
+.staff-summary-head .extra-field{min-width:8rem}
+.staff-year{margin-top:1rem;overflow-x:auto}
+.staff-year h3{margin:0 0 .4rem;font-size:.95rem}
+.staff-table{width:100%;border-collapse:collapse;font-size:12px}
+.staff-table th,.staff-table td{text-align:left;padding:.45rem .5rem;border-bottom:1px solid var(--t-bd-e8e9e8);vertical-align:top}
+.staff-table thead th{font-weight:600}
+.staff-table tfoot th,.staff-table tfoot td{font-weight:700}

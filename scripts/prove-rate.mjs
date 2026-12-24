@@ -66,7 +66,8 @@ try {
   await addPlan('domestic_worker', 'Contributi INPS Maria');
   await combo(tr('inst.template')).selectOption('domestic_inps');
   const inps = main.locator('.inst-preview');
-  check(/Contributi INPS 4° trimestre 2026 · lun 11 gen 2027[\s\S]*Contributi INPS 1° trimestre 2027 · lun 12 apr 2027/.test(await inps.innerText()), 'trimestri: 11 gennaio e 12 aprile (il 10 cade di domenica e di sabato)');
+  // INPS: di domenica si paga il giorno dopo, il sabato resta l'ultimo giorno (correzione del 24 dicembre 2026).
+  check(/Contributi INPS 4° trimestre 2026 · lun 11 gen 2027[\s\S]*Contributi INPS 1° trimestre 2027 · sab 10 apr 2027/.test(await inps.innerText()), 'trimestri: lunedì 11 gennaio (il 10 è domenica) e sabato 10 aprile (il sabato non slitta)');
   check(!(await main.getByLabel(tr('inst.amountEach')).count()), 'niente importo: lo calcola l’INPS');
   await main.getByRole('button', { name: tr('inst.addSelected') }).click();
   await page.waitForTimeout(800);

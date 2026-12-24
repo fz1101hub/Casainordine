@@ -292,6 +292,9 @@ jobs:
       - name: Turni delle faccende
         timeout-minutes: 4
         run: node scripts/prove-turni-faccende.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Colf, babysitter e badanti
+        timeout-minutes: 4
+        run: node scripts/prove-colf-badanti.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
   supabase-locale:
     # Supabase vero (Auth, PostgREST, database) in uno stack locale usa-e-getta: tutte le migrazioni
