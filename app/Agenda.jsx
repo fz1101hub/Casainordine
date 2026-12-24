@@ -8,7 +8,8 @@ import { useLanguage, useSection, withSection } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
-import { AGENDA_KINDS, AGENDA_LATE_DAYS, agendaRange, agendaDays, agendaItems, agendaByDay, agendaTotal, shiftAnchor, weeklySheet, weekStart } from '../lib/agenda.mjs';
+import { AGENDA_KINDS, AGENDA_LATE_DAYS, agendaKinds, savedAgendaKinds, agendaRange, agendaDays, agendaItems, agendaByDay, agendaTotal, shiftAnchor, weeklySheet, weekStart } from '../lib/agenda.mjs';
+import { ruleName } from '../lib/waste.mjs';
 import WeeklySheet from './WeeklySheet';
 
 const MISSING = new Set(['42P01', 'PGRST205', '42703']);
@@ -17,8 +18,8 @@ const KINDS_KEY = 'casainordine-agenda-kinds';
 
 function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', onOpen = () => {}, onNotify = () => {} }) {
   const { t: tr, date, locale } = useLanguage();
-  // Nomi delle scadenze fiscali e dei tipi di documento: dizionari delle loro sezioni.
-  const taxTexts = useSection('taxes'), docTexts = useSection('iddocs');
+  // Nomi delle scadenze fiscali, dei tipi di documento e dei rifiuti: dizionari delle loro sezioni.
+  const taxTexts = useSection('taxes'), docTexts = useSection('iddocs'), wasteTexts = useSection('waste');
   const today = todayRome();
   const [view, setView] = useState('week'), [anchor, setAnchor] = useState(today), [selected, setSelected] = useState(today);
   const [kinds, setKinds] = useState(AGENDA_KINDS);
@@ -27,10 +28,10 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
   const seq = useRef(0);
 
   // I tipi scelti si ricordano su questo dispositivo.
-  useEffect(() => { try { const saved = JSON.parse(localStorage.getItem(KINDS_KEY) || 'null'); if (Array.isArray(saved)) setKinds(AGENDA_KINDS.filter(k => saved.includes(k))); } catch {} }, []);
+  useEffect(() => { try { setKinds(agendaKinds(JSON.parse(localStorage.getItem(KINDS_KEY) || 'null'))); } catch {} }, []);
   const toggleKind = kind => setKinds(list => {
     const next = list.includes(kind) ? list.filter(k => k !== kind) : AGENDA_KINDS.filter(k => k === kind || list.includes(k));
-    try { localStorage.setItem(KINDS_KEY, JSON.stringify(next)); } catch {}
+    try { localStorage.setItem(KINDS_KEY, JSON.stringify(savedAgendaKinds(next))); } catch {}
     return next;
   });
 
@@ -45,7 +46,7 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
     const safe = async promise => { try { const r = await promise; if (r?.error) { if (MISSING.has(r.error.code)) return []; throw r.error; } return r?.data || []; } catch (e) { if (MISSING.has(e?.code)) return []; throw e; } };
     const all = (table, columns, refine) => safe(selectAll(count => refine(scope(client.from(table).select(columns, count ? { count: 'exact' } : undefined))).order('id')));
     try {
-      const [bills, plans, taxSettings, people, documents, pets, plants, contracts, assets, meters, tasks, priceLocks] = await Promise.all([
+      const [bills, plans, taxSettings, people, documents, pets, plants, contracts, assets, meters, tasks, priceLocks, wasteRules, wasteDays, chores, workers, meals] = await Promise.all([
         all('bills', 'id,title,supplier,amount,due_date,paid_at,is_estimate', q => q.is('paid_at', null).gte('due_date', from).lte('due_date', to)),
         all('payment_plans', 'id,title,ended_on', q => q),
         all('tax_calendar_settings', 'id,groups,remind_days,done', q => q),
@@ -59,19 +60,27 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
         all('house_tasks', 'id,title,due_date,done_at', q => q.is('done_at', null).gte('due_date', from).lte('due_date', to)),
         // Fine del prezzo bloccato (dalla v74; senza la colonna resta vuoto).
         all('home_contracts', 'id,supplier,service,price_locked_until', q => q.gte('price_locked_until', from).lte('price_locked_until', to)),
+        // Differenziata, turni, colf e badanti, menu (dalla v79 alla v82).
+        all('home_waste_rules', 'id,kind,label,weekdays,every_weeks,start_on', q => q),
+        all('home_waste_days', 'id,type,rule_id,on_date,to_date,notes,done', q => q.or(`on_date.gte.${today},to_date.gte.${today}`)),
+        all('home_chores', 'id,title,every_days,next_on,people,turn', q => q.lte('next_on', to)),
+        all('home_workers', 'id,name,started_on,ended_on', q => q),
+        all('home_meals', 'id,on_date,slot,title', q => q.gte('on_date', range.from).lte('on_date', to)),
       ]);
       const children = (table, columns, column, ids, refine) => (ids.length ? safe(selectIn((part, count) => refine(client.from(table).select(columns, count ? { count: 'exact' } : undefined).in(column, part)).order('id'), ids)) : []);
       const activePlants = plants.filter(p => !p.ended_on);
-      const [installments, appointments, petTasks, gardenTasks, therapies] = await Promise.all([
+      const [installments, appointments, petTasks, gardenTasks, therapies, workerEntries] = await Promise.all([
         children('payment_installments', 'id,plan_id,label,due_on,amount_cents,paid_on', 'plan_id', plans.map(p => p.id), q => q.is('paid_on', null).gte('due_on', from).lte('due_on', to)),
         children('health_appointments', 'id,person_id,kind,title,on_date,at_time,place,done_on', 'person_id', people.map(p => p.id), q => q.is('done_on', null).gte('on_date', from).lte('on_date', to)),
         children('home_pet_tasks', 'id,pet_id,title,product,every_days,next_on', 'pet_id', pets.map(p => p.id), q => q.not('next_on', 'is', null).lte('next_on', to)),
         children('home_garden_tasks', 'id,plant_id,title,product,months,every_days,next_on,last_done_on', 'plant_id', activePlants.map(p => p.id), q => q.not('next_on', 'is', null)),
         // Terapie per il foglio della settimana (orari di ogni giorno).
         children('health_therapies', 'id,person_id,name,dose,times,every_days,weekdays,start_on,end_on', 'person_id', people.map(p => p.id), q => q.lte('start_on', to)),
+        // Stipendi e contributi già segnati (non le ore): bastano quelli dall'inizio dell'anno prima.
+        children('home_worker_entries', 'id,worker_id,kind,on_date,period', 'worker_id', workers.map(w => w.id), q => q.in('kind', ['pay', 'inps']).gte('on_date', `${Number(from.slice(0, 4)) - 1}-01-01`)),
       ]);
       if (ticket !== seq.current) return;
-      setSources({ bills, plans, installments, taxSettings, people, appointments, documents, pets, petTasks, plants: activePlants, gardenTasks, contracts, priceLocks, assets, meters, tasks,
+      setSources({ bills, plans, installments, taxSettings, people, appointments, documents, pets, petTasks, plants: activePlants, gardenTasks, contracts, priceLocks, assets, meters, tasks, wasteRules, wasteDays, chores, workers, workerEntries, meals,
         therapies: therapies.filter(t => !t.end_on || t.end_on >= from) });
     } catch (error) {
       if (ticket === seq.current) onNotify(friendlyError(error, tr),{error:true});
@@ -99,9 +108,13 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
     if (item.kind === 'maintenance') return `${tr(item.sub === 'warranty' ? 'agenda.warranty' : 'agenda.service')}: ${item.title}`;
     if (item.kind === 'meter') return `${tr('agenda.meterReading')}: ${item.title}`;
     if (item.kind === 'contract') return `${tr(item.sub === 'priceLock' ? 'agenda.priceLock' : 'agenda.renewal')}: ${item.title}`;
+    if (item.kind === 'waste') return item.sub === 'bulky' ? tr('agenda.bulky') : wasteTexts ? item.rules.map(r => ruleName(r, tr)).join(', ') : tr('agenda.kind.waste');
+    if (item.kind === 'staff') return item.sub === 'thirteenth' ? tr('agenda.thirteenth', { name: item.title }) : tr('agenda.inps', { name: item.title });
     return item.title || tr('agenda.kind.' + item.kind);
   };
-  const detailOf = item => [item.time, item.detail, item.place, item.kind === 'document' ? tr('agenda.expires') : '', item.estimate ? tr('agenda.estimate') : '',
+  const extraDetail = item => (item.kind === 'chore' ? tr('agenda.turnOf', { name: item.detail }) : item.kind === 'meal' ? tr('agenda.meal.' + item.slot)
+    : item.kind === 'staff' && item.sub === 'inps' ? tr('agenda.quarter', { quarter: item.quarter, year: item.year }) : item.detail);
+  const detailOf = item => [item.time, extraDetail(item), item.place, item.kind === 'document' ? tr('agenda.expires') : '', item.estimate ? tr('agenda.estimate') : '',
     Number.isInteger(item.cents) && item.cents > 0 ? money(item.cents) : ''].filter(Boolean).join(' · ');
   const Item = ({ item, showDate = false }) => <li>
     <button type="button" className={`agenda-item agenda-${item.kind}${item.late ? ' agenda-late' : ''}`} onClick={() => onOpen(item.tab)}>

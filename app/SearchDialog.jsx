@@ -1,20 +1,25 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Search,X} from 'lucide-react';
-import {useLanguage} from './LanguageProvider';
+import {useLanguage,useSection} from './LanguageProvider';
 import {searchEverything,searchLocal,searchFuzzy,searchWords} from '../lib/search.mjs';
 import {BILL_CATEGORIES} from '../lib/bill-categories.mjs';
 import {DOC_KINDS} from '../lib/family-documents.mjs';
+import {WASTE_KINDS} from '../lib/waste.mjs';
 import {inertOutside} from './inert-outside';
 
 // Finestra della ricerca universale (Fase 2). Cerca solo nello spazio attivo; scegliere un
 // risultato apre la sezione che lo contiene.
 export default function SearchDialog({client,userId,homeId,spaceName,demoData,localData,onOpen,onClose}){
  const {t,date}=useLanguage();
+ // Nomi dei rifiuti: il dizionario della loro sezione, scaricato con la finestra.
+ const wasteTexts=useSection('waste');
  // Categorie scritte nella lingua dell'app («Electricity», «Strom») → codice salvato («Luce»).
- // Tipi di documento («Passaporto» → passport) per la ricerca nei Documenti di famiglia.
+ // Tipi di documento («Passaporto» → passport) per la ricerca nei Documenti di famiglia, tipi di rifiuto
+ // («Vetro» → glass) per la Raccolta differenziata.
  const categories=useMemo(()=>({...Object.fromEntries(BILL_CATEGORIES.flatMap(code=>[[t('billCategory.'+code),code],[code,code]])),
-  iddocs:Object.fromEntries(DOC_KINDS.map(code=>[t('home.docKind.'+code),code]))}),[t]);
+  iddocs:Object.fromEntries(DOC_KINDS.map(code=>[t('home.docKind.'+code),code])),
+  waste:wasteTexts?Object.fromEntries(WASTE_KINDS.map(code=>[t('waste.kind.'+code),code])):{}}),[t,wasteTexts]);
  // Bollette, attività e utenze già caricate: per i suggerimenti con un errore di battitura.
  const localRef=useRef(localData);localRef.current=localData;
  const [text,setText]=useState(''),[state,setState]=useState({results:[],failed:0,busy:false});
@@ -59,7 +64,7 @@ export default function SearchDialog({client,userId,homeId,spaceName,demoData,lo
      {hasWords&&!state.busy&&!state.results.length&&<p className="muted">{t('search.empty')}</p>}
      {hasWords&&!state.busy&&state.fuzzy&&state.results.length>0&&<p className="muted">{t('search.fuzzy')}</p>}
      {groups.map(([tab,items])=><section key={tab}><h3>{t('nav.'+tab)}</h3>{items.map(item=><button type="button" key={item.type+item.id} className="search-result" onClick={()=>choose(item)}>
-      <b>{item.title||'—'}</b><small>{[item.detail,item.date&&date(item.date)].filter(Boolean).join(' · ')}</small></button>)}</section>)}
+      <b>{item.title||(item.titleKey&&wasteTexts?t(item.titleKey):'—')}</b><small>{[item.detail,item.date&&date(item.date)].filter(Boolean).join(' · ')}</small></button>)}</section>)}
      {state.failed>0&&!state.busy&&<p className="muted">{t('search.partial')}</p>}
     </div>
    </div>

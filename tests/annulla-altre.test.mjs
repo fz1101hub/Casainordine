@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { UNDOABLE_TABLES, binEntryTitle, findBinEntry } from '../lib/undo.mjs';
+import { translate } from '../lib/i18n.mjs';
 
 test('le tabelle con «Annulla» sono esattamente quelle che il cestino accetta (ultima migrazione)', () => {
   // L'ultima migrazione che ridefinisce il vincolo del cestino.
@@ -21,6 +22,12 @@ test('nome della voce del cestino per ogni tipo', () => {
   assert.equal(binEntryTitle({ source_table: 'home_vehicles', snapshot: { name: 'Panda', deadlines: [] } }), 'Panda');
   assert.equal(binEntryTitle({ source_table: 'home_expenses', snapshot: { title: 'Spesa Esselunga', shares: [] } }), 'Spesa Esselunga');
   assert.equal(binEntryTitle({ source_table: 'maintenance_assets', snapshot: { name: 'Caldaia', events: [] } }), 'Caldaia');
+  // Dalla v83: un ritiro senza nome mostra il tipo di rifiuto, un giorno speciale la sua data.
+  const tr = (key, params) => translate('it', key, params);
+  assert.equal(binEntryTitle({ source_table: 'home_waste_rules', snapshot: { kind: 'paper', label: '', days: [] } }, tr), 'Carta e cartone');
+  assert.equal(binEntryTitle({ source_table: 'home_waste_rules', snapshot: { kind: 'other', label: 'Sfalci', days: [] } }, tr), 'Sfalci');
+  assert.equal(binEntryTitle({ source_table: 'home_waste_days', snapshot: { type: 'bulky', on_date: '2026-12-30' } }, tr, d => d), 'Ingombranti il 2026-12-30');
+  assert.equal(binEntryTitle({ source_table: 'home_workers', snapshot: { name: 'Maria', entries: [] } }), 'Maria');
   assert.equal(binEntryTitle({ source_table: 'home_shopping', snapshot: {} }), '');
   assert.equal(binEntryTitle(null), '');
 });

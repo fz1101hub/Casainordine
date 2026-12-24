@@ -12,6 +12,7 @@ import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
+import { notifyDeleted } from './use-undo-delete';
 import { STAFF_ROLES, PAY_TYPES, STAFF_LIMITS, quarterOf, quarterKey, quarterSummary, yearSummary, nextInps, normalizeWorker, normalizeEntry } from '../lib/staff.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
@@ -98,10 +99,12 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
       const { error } = await client.from('home_workers').delete().eq('id', worker.id);
       if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
     }
+    const mine = entries.filter(e => e.worker_id === worker.id);
     setWorkers(list => list.filter(w => w.id !== worker.id));
     setEntries(list => list.filter(e => e.worker_id !== worker.id));
     if (form.id === worker.id) setForm(blankWorker());
-    onNotify(tr('staff.deleted', { name: worker.name }));
+    await notifyDeleted({ client, demo, table: 'home_workers', id: worker.id, title: worker.name, message: tr('staff.deleted', { name: worker.name }), tr, onNotify, reload: load,
+      restore: () => { setWorkers(list => [...list, worker].sort((a, b) => a.name.localeCompare(b.name, locale))); setEntries(list => [...mine, ...list]); } });
   }
 
   function openEntry(worker, kind) {
