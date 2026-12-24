@@ -1,0 +1,215 @@
+'use client';
+// Menu della settimana (scelta dell'utente del 24 dicembre 2026), sotto la lista della spesa: pasti per
+// giorno e momento con gli ingredienti; i piatti già fatti si riusano con i loro ingredienti; la
+// settimana prima si copia. Gli ingredienti dei pasti da oggi in poi si confrontano con la lista e con
+// le Scorte: quelli da comprare si aggiungono alla lista solo dopo la conferma (lib/meals.mjs).
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { UtensilsCrossed, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Copy, ShoppingBasket, X, Info } from 'lucide-react';
+import { useLanguage, useSection } from './LanguageProvider';
+import { askConfirm } from './ConfirmDialog';
+import { friendlyError } from '../lib/friendly-error.mjs';
+import { todayRome, addDaysISO } from '../lib/dates.mjs';
+import { useLatestRequest, useStableCallback } from './use-stable';
+import { titleKey } from '../lib/stock.mjs';
+import { MEAL_SLOTS, MEAL_LIMITS, weekStart, weekDays, mealsOfDay, shoppingNeeds, quantityText, copyWeek, recentDishes, normalizeMeal } from '../lib/meals.mjs';
+
+const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
+const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+const blank = (day, slot = 'dinner') => ({ id: null, on_date: day, slot, title: '', ingredients: [{ name: '', qty: '' }], notes: '' });
+
+function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
+
+function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], onShoppingChanged = () => {}, onNotify = () => {} }) {
+  const { t: tr, date } = useLanguage();
+  const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
+  const today = todayRome();
+  const [monday, setMonday] = useState(() => weekStart(todayRome()));
+  const [meals, setMeals] = useState([]), [stock, setStock] = useState([]);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [form, setForm] = useState(null), [skip, setSkip] = useState({});
+  const writable = demo || canWrite;
+  const days = useMemo(() => weekDays(monday), [monday]);
+  const day = iso => date(iso, { weekday: 'short', day: 'numeric', month: 'short' });
+  const range = `${date(days[0], { day: 'numeric', month: 'short' })} – ${date(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}`;
+
+  // Pasti da 9 settimane prima a quella dopo: bastano per i piatti già fatti e per copiare la settimana prima.
+  const load = useCallback(async () => {
+    const fresh = beginLoad();
+    if (demo || !client || !user?.id || !homeId) { setLoading(false); return; }
+    setLoading(true);
+    const [m, s] = await Promise.all([
+      client.from('home_meals').select('*').eq('home_id', homeId).gte('on_date', addDaysISO(monday, -63)).lte('on_date', addDaysISO(monday, 13)).order('on_date').order('id').limit(1000),
+      client.from('home_stock_items').select('id,name,unit,quantity,threshold').eq('home_id', homeId).order('name').limit(500),
+    ]);
+    if (!fresh()) return;
+    setLoading(false);
+    if (m.error) { if (MISSING_TABLE.has(m.error.code)) setMissing(true); else notifyNow(friendlyError(m.error, trNow), { error: true }); return; }
+    setMissing(false); setMeals(m.data || []); setStock(s.error ? [] : s.data || []);
+  }, [client, demo, homeId, user?.id, monday, beginLoad, notifyNow, trNow]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { setForm(null); setSkip({}); }, [homeId]);
+
+  const weekMeals = useMemo(() => meals.filter(m => days.includes(m.on_date)), [meals, days]);
+  const previousWeek = useMemo(() => meals.filter(m => weekDays(addDaysISO(monday, -7)).includes(m.on_date)), [meals, monday]);
+  const dishes = useMemo(() => recentDishes(meals), [meals]);
+  const openTitles = useMemo(() => shopping.filter(s => !s.checked).map(s => s.title), [shopping]);
+  const needs = useMemo(() => shoppingNeeds(weekMeals.filter(m => m.on_date >= today), openTitles, stock), [weekMeals, today, openTitles, stock]);
+  const toBuy = needs.filter(n => n.status === 'buy' && !skip[n.key]);
+  const ingredientsText = meal => (meal.ingredients || []).map(i => (i.qty ? `${i.name} (${i.qty})` : i.name)).join(', ');
+
+  function setTitle(title) {
+    setForm(f => {
+      const empty = !f.ingredients.some(i => i.name.trim());
+      const known = empty && dishes.find(d => titleKey(d.title) === titleKey(title));
+      return { ...f, title, ...(known && known.ingredients?.length ? { ingredients: known.ingredients.map(i => ({ name: i.name, qty: i.qty || '' })) } : {}) };
+    });
+  }
+  const setIngredient = (i, patch) => setForm(f => ({ ...f, ingredients: f.ingredients.map((x, n) => (n === i ? { ...x, ...patch } : x)) }));
+
+  async function save(event) {
+    event.preventDefault();
+    if (!writable || !form) return;
+    const result = normalizeMeal(form);
+    if (result.error) { onNotify(tr(result.error), { error: true }); return; }
+    setWorking(true);
+    try {
+      if (form.id) {
+        if (!demo) {
+          const { error } = await client.from('home_meals').update(result.value).eq('id', form.id);
+          if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
+        }
+        setMeals(list => list.map(m => (m.id === form.id ? { ...m, ...result.value } : m)));
+        onNotify(tr('meals.updated', { title: result.value.title }));
+      } else {
+        let row;
+        if (demo) row = { ...result.value, id: uid(), home_id: homeId, created_at: new Date().toISOString() };
+        else {
+          const { data, error } = await client.from('home_meals').insert({ ...result.value, user_id: user.id, home_id: homeId }).select('*').single();
+          if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
+          row = data;
+        }
+        setMeals(list => [...list, row]);
+        onNotify(tr('meals.saved', { title: row.title, day: day(row.on_date) }));
+      }
+      setForm(null);
+    } finally { setWorking(false); }
+  }
+
+  async function remove(meal) {
+    if (!writable || !(await askConfirm(tr('meals.deleteConfirm', { title: meal.title, day: day(meal.on_date) }), { danger: true, confirmLabel: tr('meals.delete') }))) return;
+    if (!demo) {
+      const { error } = await client.from('home_meals').delete().eq('id', meal.id);
+      if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
+    }
+    setMeals(list => list.filter(m => m.id !== meal.id));
+    onNotify(tr('meals.deleted', { title: meal.title }));
+  }
+
+  async function copyPrevious() {
+    const rows = copyWeek(previousWeek, addDaysISO(monday, -7), monday);
+    if (!writable || !rows.length || !(await askConfirm(tr('meals.copyConfirm', { count: rows.length }), { confirmLabel: tr('meals.copy') }))) return;
+    setWorking(true);
+    try {
+      let made;
+      if (demo) made = rows.map(r => ({ ...r, id: uid(), home_id: homeId }));
+      else {
+        const { data, error } = await client.from('home_meals').insert(rows.map(r => ({ ...r, user_id: user.id, home_id: homeId }))).select('*');
+        if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
+        made = data || [];
+      }
+      setMeals(list => [...list, ...made]);
+      onNotify(tr('meals.copied', { count: made.length }));
+    } finally { setWorking(false); }
+  }
+
+  // Ingredienti da comprare → lista della spesa, dopo la conferma (mai in automatico).
+  async function addToList() {
+    if (!writable || !toBuy.length) return;
+    const names = toBuy.map(n => n.name).join(', ');
+    if (!(await askConfirm(tr('meals.addConfirm', { count: toBuy.length, names }), { confirmLabel: tr('meals.addConfirmButton') }))) return;
+    if (demo) { onNotify(tr('meals.added', { count: toBuy.length })); return; }
+    setWorking(true);
+    try {
+      const { error } = await client.from('home_shopping').insert(toBuy.map(n => ({ home_id: homeId, title: n.name, quantity: quantityText(n.qtys) })));
+      if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
+      onNotify(tr('meals.added', { count: toBuy.length }));
+      onShoppingChanged();
+    } finally { setWorking(false); }
+  }
+
+  const statusText = n => (n.status === 'list' ? tr('meals.status.list') : n.status === 'stock' ? tr('meals.status.stock') : n.low ? tr('meals.status.low') : tr('meals.status.buy'));
+
+  return <section className="panel hub-panel meal-plan">
+    <h2><UtensilsCrossed size={19} /> {tr('meals.title')}</h2>
+    <p className="muted">{tr('meals.help')}</p>
+    {missing && <div className="informative"><Info size={17} /><p>{tr('meals.migration')}</p></div>}
+    {!missing && <>
+      <div className="meal-week">
+        <button type="button" className="icon-button" aria-label={tr('meals.previousWeek')} title={tr('meals.previousWeek')} onClick={() => setMonday(m => addDaysISO(m, -7))}><ChevronLeft size={18} /></button>
+        <b aria-live="polite">{tr('meals.week', { range })}</b>
+        <button type="button" className="icon-button" aria-label={tr('meals.nextWeek')} title={tr('meals.nextWeek')} onClick={() => setMonday(m => addDaysISO(m, 7))}><ChevronRight size={18} /></button>
+        {monday !== weekStart(today) && <button type="button" className="btn btn-soft" onClick={() => setMonday(weekStart(today))}>{tr('meals.thisWeek')}</button>}
+      </div>
+      {loading ? <p className="muted">{tr('general.loading')}</p> : <>
+        {writable && !weekMeals.length && previousWeek.length > 0 && <button type="button" className="btn btn-soft" disabled={working} onClick={copyPrevious}><Copy size={15} /> {tr('meals.copyPrevious', { count: previousWeek.length })}</button>}
+        <ol className="meal-days">{days.map(iso => {
+          const list = mealsOfDay(weekMeals, iso);
+          return <li key={iso} className={iso === today ? 'meal-today' : ''}>
+            <div className="meal-day-head"><b>{day(iso)}{iso === today ? ` · ${tr('meals.today')}` : ''}</b>
+              {writable && <button type="button" className="btn btn-soft" aria-label={tr('meals.addAria', { day: day(iso) })} onClick={() => setForm(blank(iso, list.some(m => m.slot === 'dinner') ? 'lunch' : 'dinner'))}><Plus size={14} /> {tr('meals.add')}</button>}</div>
+            {!list.length ? <small className="muted">{tr('meals.dayEmpty')}</small> : <ul>{list.map(meal => <li key={meal.id}>
+              <div><span className="meal-slot">{tr('meals.slot.' + meal.slot)}</span> <b>{meal.title}</b>
+                {meal.ingredients?.length > 0 && <small>{ingredientsText(meal)}</small>}
+                {meal.notes && <small>{meal.notes}</small>}</div>
+              {writable && <span className="extra-buttons">
+                <button type="button" className="icon-button" aria-label={tr('meals.editAria', { title: meal.title, day: day(meal.on_date) })} title={tr('meals.edit')} onClick={() => setForm({ ...meal, ingredients: [...(meal.ingredients || []).map(i => ({ name: i.name, qty: i.qty || '' })), { name: '', qty: '' }] })}><Pencil size={15} /></button>
+                <button type="button" className="icon-button danger" aria-label={tr('meals.deleteAria', { title: meal.title, day: day(meal.on_date) })} title={tr('meals.delete')} onClick={() => remove(meal)}><Trash2 size={15} /></button>
+              </span>}
+            </li>)}</ul>}
+            {form && form.on_date === iso && <form className="extra-form meal-form" onSubmit={save}>
+              <h3>{tr(form.id ? 'meals.editTitle' : 'meals.newTitle', { day: day(iso) })}</h3>
+              <div className="extra-row">
+                <Field label={tr('meals.slotLabel')}><select value={form.slot} onChange={e => setForm(f => ({ ...f, slot: e.target.value }))}>{MEAL_SLOTS.map(s => <option key={s} value={s}>{tr('meals.slot.' + s)}</option>)}</select></Field>
+                <Field label={tr('meals.day')}><input type="date" required value={form.on_date} onChange={e => setForm(f => ({ ...f, on_date: e.target.value }))} /></Field>
+              </div>
+              <Field label={tr('meals.dish')}><input required minLength={2} maxLength={MEAL_LIMITS.title} list="meal-dishes" value={form.title} placeholder={tr('meals.dishPlaceholder')} onChange={e => setTitle(e.target.value)} /></Field>
+              <datalist id="meal-dishes">{dishes.map(d => <option key={d.id} value={d.title} />)}</datalist>
+              <fieldset className="meal-ingredients"><legend>{tr('meals.ingredients')}</legend>
+                {form.ingredients.map((item, i) => <div key={i} className="meal-ingredient">
+                  <Field label={tr('meals.ingredientName', { number: i + 1 })}><input maxLength={MEAL_LIMITS.name} value={item.name} onChange={e => setIngredient(i, { name: e.target.value })} /></Field>
+                  <Field label={tr('meals.ingredientQty', { number: i + 1 })}><input maxLength={MEAL_LIMITS.qty} value={item.qty} placeholder={tr('meals.qtyPlaceholder')} onChange={e => setIngredient(i, { qty: e.target.value })} /></Field>
+                  {form.ingredients.length > 1 && <button type="button" className="icon-button danger" aria-label={tr('meals.removeIngredient', { number: i + 1 })} title={tr('meals.removeIngredient', { number: i + 1 })} onClick={() => setForm(f => ({ ...f, ingredients: f.ingredients.filter((_, n) => n !== i) }))}><X size={15} /></button>}
+                </div>)}
+                {form.ingredients.length < MEAL_LIMITS.ingredients && <button type="button" className="btn btn-soft" onClick={() => setForm(f => ({ ...f, ingredients: [...f.ingredients, { name: '', qty: '' }] }))}><Plus size={14} /> {tr('meals.addIngredient')}</button>}
+                <small className="muted">{tr('meals.ingredientsHelp')}</small>
+              </fieldset>
+              <Field label={tr('meals.notes')}><input maxLength={MEAL_LIMITS.notes} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></Field>
+              <div className="extra-buttons"><button className="btn btn-primary" disabled={working}>{tr(form.id ? 'meals.saveChanges' : 'meals.save')}</button>
+                <button type="button" className="btn btn-soft" onClick={() => setForm(null)}>{tr('meals.cancel')}</button></div>
+            </form>}
+          </li>;
+        })}</ol>
+        {form && !days.includes(form.on_date) && <p className="muted">{tr('meals.formOtherWeek')}</p>}
+        <div className="meal-shopping">
+          <h3><ShoppingBasket size={16} /> {tr('meals.shoppingTitle')}</h3>
+          {!needs.length ? <p className="muted">{tr('meals.shoppingEmpty')}</p> : <>
+            <ul>{needs.map(n => <li key={n.key} className={`meal-need meal-need-${n.status}`}>
+              {n.status === 'buy' && writable ? <label className="extra-toggle"><input type="checkbox" checked={!skip[n.key]} onChange={e => setSkip(s => ({ ...s, [n.key]: !e.target.checked }))} />
+                <span><b>{n.name}</b>{n.qtys.length ? ` · ${quantityText(n.qtys)}` : ''} <small>{statusText(n)} · {n.dishes.join(', ')}</small></span></label>
+                : <span><b>{n.name}</b>{n.qtys.length ? ` · ${quantityText(n.qtys)}` : ''} <small>{statusText(n)} · {n.dishes.join(', ')}</small></span>}
+            </li>)}</ul>
+            {writable && <button type="button" className="btn btn-primary" disabled={working || !toBuy.length} onClick={addToList}><ShoppingBasket size={15} /> {tr('meals.addToList', { count: toBuy.length })}</button>}
+            <small className="muted">{tr('meals.shoppingHelp')}</small>
+          </>}
+        </div>
+      </>}
+    </>}
+  </section>;
+}
+
+// I testi arrivano quando si apre la lista della spesa (lib/i18n-dicts/<lingua>.meals.json).
+export default function MealPlan(props) {
+  const { t } = useLanguage();
+  const ready = useSection('meals');
+  return ready ? <MealPlanSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
+}
