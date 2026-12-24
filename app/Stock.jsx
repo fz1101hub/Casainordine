@@ -8,6 +8,7 @@ import { Package, Minus, Plus, Pencil, Trash2, ShoppingBasket, Copy, Info, Calen
 import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
+import { notifyDeleted } from './use-undo-delete';
 import { STOCK_UNITS, STOCK_LIMITS, normalizeStockItem, stockStatus, stepFor, adjustQuantity, shoppingProposal, sortStock, titleKey } from '../lib/stock.mjs';
 import { FOOD_PLACES, FOOD_LIMITS, REMIND_CHOICES, normalizeExpiries, lotRows, lotsOf, consumeLots, useSoon as foodToUse } from '../lib/food.mjs';
 import { todayRome } from '../lib/dates.mjs';
@@ -142,7 +143,8 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     }
     setItems(list => list.filter(i => i.id !== item.id));
     if (form.id === item.id) setForm(blank());
-    onNotify(tr('stock.deleted'));
+    await notifyDeleted({ client, demo, table: 'home_stock_items', id: item.id, title: item.name, message: tr('stock.deleted'), tr, onNotify, reload: load,
+      restore: () => { setItems(list => [...list, item]); } });
   }
 
   // Nella lista della spesa della casa: solo le scorte scelte, una volta sola.

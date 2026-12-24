@@ -35,7 +35,7 @@ test('nome della voce del cestino per ogni tipo', () => {
 test('nessuna richiesta al cestino per tabelle senza «Annulla» o senza client', async () => {
   let asked = 0;
   const client = { from: () => { asked++; throw new Error('non doveva chiedere'); } };
-  assert.equal(await findBinEntry(client, 'utilities', 'x'), null);
+  assert.equal(await findBinEntry(client, 'home_documents', 'x'), null);
   assert.equal(await findBinEntry(null, 'bills', 'x'), null);
   assert.equal(await findBinEntry(client, 'bills', ''), null);
   assert.equal(asked, 0);

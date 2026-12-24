@@ -8,6 +8,7 @@ import { IdCard, Plus, Pencil, Trash2, Info, RefreshCw, School } from 'lucide-re
 import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
+import { notifyDeleted } from './use-undo-delete';
 import { todayRome } from '../lib/dates.mjs';
 import { selectAll } from '../lib/select-all.mjs';
 import { DOC_KINDS, DOC_NOTICE, NOTICE_CHOICES, DOC_LIMITS, normalizeDocument, documentAgenda, holderSuggestions, suggestedRenewal, schoolEnrollments } from '../lib/family-documents.mjs';
@@ -102,7 +103,8 @@ function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () 
     if (!(await askConfirm(tr('iddocs.deleteConfirm', { what: what(doc), holder: doc.holder }), { danger: true }))) return;
     if (!demo) { const { error } = await client.from('family_documents').delete().eq('id', doc.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setDocs(list => keepDemo(list.filter(d => d.id !== doc.id)));
-    onNotify(tr('iddocs.deleted'));
+    await notifyDeleted({ client, demo, table: 'family_documents', id: doc.id, title: `${what(doc)} · ${doc.holder}`, message: tr('iddocs.deleted'), tr, onNotify, reload: load,
+      restore: () => { setDocs(list => keepDemo([...list, doc])); } });
   }
 
   const set = patch => setForm(f => ({ ...f, ...patch }));

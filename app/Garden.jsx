@@ -11,6 +11,7 @@ import OlderHistory from './OlderHistory';
 import { historyStart, mergeById } from '../lib/history-window.mjs';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError, apiErrorText } from '../lib/friendly-error.mjs';
+import { notifyDeleted } from './use-undo-delete';
 import { todayRome } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
 import { stockStatus, titleKey } from '../lib/stock.mjs';
@@ -351,11 +352,13 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       const { error } = await client.from('home_garden_plants').delete().eq('id', plant.id);
       if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
+    const gone = { tasks: tasks.filter(t => t.plant_id === plant.id), log: log.filter(l => l.plant_id === plant.id) };
     setPlants(list => list.filter(p => p.id !== plant.id));
     setTasks(list => list.filter(t => t.plant_id !== plant.id));
     setLog(list => list.filter(l => l.plant_id !== plant.id));
     if (form.id === plant.id) setForm(blankPlant());
-    onNotify(tr('garden.deleted'));
+    await notifyDeleted({ client, demo, table: 'home_garden_plants', id: plant.id, title: plant.name, message: tr('garden.deleted'), tr, onNotify, reload: load,
+      restore: () => { setPlants(list => [...list, plant]); setTasks(list => [...list, ...gone.tasks]); setLog(list => [...gone.log, ...list]); } });
   }
 
   async function setEnded(plant, ended) {
@@ -399,9 +402,11 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       const { error } = await client.from('home_garden_tasks').delete().eq('id', task.id);
       if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
+    const linked = new Set(log.filter(l => l.task_id === task.id).map(l => l.id));
     setTasks(list => list.filter(t => t.id !== task.id));
     setLog(list => list.map(l => (l.task_id === task.id ? { ...l, task_id: null } : l)));
-    onNotify(tr('garden.taskDeleted'));
+    await notifyDeleted({ client, demo, table: 'home_garden_tasks', id: task.id, title: task.title, message: tr('garden.taskDeleted'), tr, onNotify, reload: load,
+      restore: () => { setTasks(list => [...list, task]); setLog(list => list.map(l => (linked.has(l.id) ? { ...l, task_id: task.id } : l))); } });
   }
 
   // Aggiorna l'intervento solo se nessun altro l'ha cambiato nel frattempo.
@@ -542,7 +547,8 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setLog(list => list.filter(l => l.id !== entry.id));
-    onNotify(tr('garden.logDeleted'));
+    await notifyDeleted({ client, demo, table: 'home_garden_log', id: entry.id, title: entry.title, message: tr('garden.logDeleted'), tr, onNotify, reload: load,
+      restore: () => { setLog(list => [entry, ...list]); } });
   }
 
   const setPlantField = patch => setForm(f => ({ ...f, ...patch }));

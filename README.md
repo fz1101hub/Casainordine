@@ -70,6 +70,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 55. `migrate_v85_compleanni.sql`: compleanni, onomastici, anniversari e altre ricorrenze con idee regalo e budget (nascosti alla persona festeggiata, anche nel cestino), notifiche e avviso `occasion`.
 56. `migrate_v86_condominio.sql`: condominio (amministratore e millesimi, assemblee con promemoria e verbale, decisioni e lavori approvati con la propria parte e le rate), notifiche e avviso `condo`.
 57. `migrate_v87_oggi_in_casa.sql`: preferenza per il riquadro «Oggi in casa» in cima alla Home.
+58. `migrate_v88_annulla_dappertutto.sql`: nel cestino anche salute, animali, piante, rate, documenti di famiglia, progetti, professionisti (con le note private a parte), scorte, automazioni, 730, vacanze, traslochi, utenze, idee regalo e voci dei collaboratori, con le righe collegate su più livelli e i collegamenti che si ritrovano (`private.v88_bin_config`); corregge la cancellazione di una casa o di un account con progetti e animali che hanno documenti, scorte o professionisti collegati.
 
 Ogni script è in una sola transazione e si può rieseguire. Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 

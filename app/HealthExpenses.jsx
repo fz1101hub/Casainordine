@@ -8,6 +8,7 @@ import { Receipt, Plus, Pencil, Trash2, Landmark } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
+import { notifyDeleted } from './use-undo-delete';
 import DecimalInput from './DecimalInput';
 import ShowMore from './ShowMore';
 import OlderHistory from './OlderHistory';
@@ -17,7 +18,7 @@ const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 export const blankExpense = (today, patch = {}) => ({ id: null, spent_on: today, kind: 'pharmacy', description: '', amount: '', payment_method: 'traceable', appointment_id: '', in730: true, ...patch });
 
-export default function HealthExpenses({ client, demo, user, homeId, person, appointments, expenses, setExpenses, taxLinks, setTaxLinks, writable, today, form, setForm, onNotify, olderFrom = null, onLoadOlder = () => {} }) {
+export default function HealthExpenses({ client, demo, user, homeId, person, appointments, expenses, setExpenses, taxLinks, setTaxLinks, writable, today, form, setForm, onNotify, olderFrom = null, onLoadOlder = () => {}, reload = () => {} }) {
   const { t: tr, locale, date } = useLanguage();
   const [working, setWorking] = useState(false);
   const thisYear = Number(today.slice(0, 4));
@@ -90,7 +91,8 @@ export default function HealthExpenses({ client, demo, user, homeId, person, app
     if (!demo) { const { error } = await client.from('health_expenses').delete().eq('id', expense.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setExpenses(list => list.filter(e => e.id !== expense.id));
     setTaxLinks(map => { const next = new Map(map); next.delete(expense.id); return next; });
-    onNotify(tr('health.expenseDeleted'));
+    await notifyDeleted({ client, demo, table: 'health_expenses', id: expense.id, title: expense.description, message: tr('health.expenseDeleted'), tr, onNotify, reload: reload,
+      restore: () => { setExpenses(list => [...list, expense]); } });
   }
 
   async function addTo730(expense) {

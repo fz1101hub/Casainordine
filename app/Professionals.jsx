@@ -7,6 +7,7 @@ import { HardHat, Phone, Mail, Pencil, Trash2, Info, Lock } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
+import { notifyDeleted } from './use-undo-delete';
 import { TRADES, PROFESSIONAL_LIMITS, normalizeProfessional, telHref, mailHref, professionalStats } from '../lib/professionals.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 
@@ -89,7 +90,8 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
     }
     setList(items => items.filter(p => p.id !== person.id));
     if (form.id === person.id) setForm(blank());
-    onNotify(tr('professional.deleted'));
+    await notifyDeleted({ client, demo, table: 'home_professionals', id: person.id, title: person.name, message: tr('professional.deleted'), tr, onNotify, reload: load,
+      restore: () => { setList(items => [...items, person].sort((a, b) => a.name.localeCompare(b.name))); } });
   }
 
   // Nota privata: la vede solo chi la scrive (la regola di accesso del database lo garantisce).
