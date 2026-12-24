@@ -112,7 +112,27 @@ const EMBED = { homes: 'home_id', bills: 'bill_id' };
 const UNIQUE = { bills: [['user_id', 'source', 'external_id']], home_seasonal_done: [['home_id', 'item_id', 'period']] };
 // Trigger prima di una modifica. Verbali d'affitto (v49_report_guard): firmato da entrambi non si
 // cambia; se cambia il testo, le firme si azzerano.
+// Scadenze delle scorte (v84_stock_expiries): in ordine, mai più della quantità, e la data più vicina. Le
+// righe senza la colonna restano come sono (database prima della v84).
+const stockLots = item => {
+  const lots = item.expiries || [];
+  if (lots.reduce((n, l) => n + Number(l.qty), 0) > Number(item.quantity)) return { error: 'Le quantità con una scadenza superano quella in casa' };
+  const expiries = [...lots].sort((a, b) => a.on.localeCompare(b.on));
+  return { expiries, next_expiry: expiries[0]?.on || null };
+};
+const consume = (lots, used) => {
+  let rest = used; const out = [];
+  for (const l of [...lots].sort((a, b) => a.on.localeCompare(b.on))) { if (rest >= l.qty) rest -= l.qty; else { out.push({ on: l.on, qty: Math.round((l.qty - rest) * 100) / 100 }); rest = 0; } }
+  return out;
+};
 const BEFORE_UPDATE = {
+  home_stock_items: (old, patch) => {
+    if (!('expiries' in old) && !('expiries' in patch)) return { patch };
+    const next = { ...old, ...patch };
+    if (!('expiries' in patch)) next.expiries = consume(old.expiries || [], Math.max(0, (old.expiries || []).reduce((n, l) => n + Number(l.qty), 0) - Number(next.quantity)));
+    const lots = stockLots(next);
+    return lots.error ? { error: lots.error } : { patch: { ...patch, ...lots } };
+  },
   home_lease_reports: (old, patch) => {
     if (old.landlord_signed_at && old.tenant_signed_at) return { error: 'Verbale firmato da entrambi: non si modifica' };
     const changed = ['report_date', 'rooms', 'readings', 'notes'].some(k => k in patch && JSON.stringify(patch[k]) !== JSON.stringify(old[k]));
@@ -211,6 +231,8 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
       const item = table('home_stock_items').find(i => i.id === p_item && visible('home_stock_items', i, user));
       if (!item) throw Object.assign(new Error('Scorta non trovata'), { code: 'P0002' });
       item.quantity = Math.min(100000, Math.max(0, Math.round((Number(item.quantity) + delta) * 1000) / 1000));
+      // Dalla v84: con il «−» si consuma prima quello che scade prima.
+      if (item.expiries && delta < 0) Object.assign(item, stockLots({ ...item, expiries: consume(item.expiries, -delta) }));
       return item.quantity;
     },
     // Come migrate_v75 e v76: rimette la riga com'era (entro 30 giorni, solo chi può scrivere nello spazio).
@@ -498,6 +520,7 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
         state.nextId[name] = Math.max(state.nextId[name] || 0, rows.length) + 1;
         const row = { id: item.id || `${name}-${state.nextId[name]}`, created_at: new Date().toISOString(), ...item };
         for (const [column, value] of Object.entries(COLUMN_DEFAULT[name] || {})) if (row[column] === undefined) row[column] = value;
+        if (name === 'home_stock_items' && row.expiries) { const lots = stockLots(row); if (lots.error) return send(400, { code: '23514', message: lots.error }); Object.assign(row, lots); }
         rows.push(row); out.push(row);
       }
       return reply(out, 201);

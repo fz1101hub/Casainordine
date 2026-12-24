@@ -4,7 +4,7 @@
 // settimana prima si copia. Gli ingredienti dei pasti da oggi in poi si confrontano con la lista e con
 // le Scorte: quelli da comprare si aggiungono alla lista solo dopo la conferma (lib/meals.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { UtensilsCrossed, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Copy, ShoppingBasket, X, Info } from 'lucide-react';
+import { UtensilsCrossed, CalendarClock, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Copy, ShoppingBasket, X, Info } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -12,6 +12,7 @@ import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
 import { titleKey } from '../lib/stock.mjs';
+import { foodForWeek } from '../lib/food.mjs';
 import { MEAL_SLOTS, MEAL_LIMITS, weekStart, weekDays, mealsOfDay, shoppingNeeds, quantityText, copyWeek, recentDishes, normalizeMeal } from '../lib/meals.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
@@ -21,7 +22,7 @@ const blank = (day, slot = 'dinner') => ({ id: null, on_date: day, slot, title: 
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
 function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], onShoppingChanged = () => {}, onNotify = () => {} }) {
-  const { t: tr, date } = useLanguage();
+  const { t: tr, date, locale } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const today = todayRome();
   const [monday, setMonday] = useState(() => weekStart(todayRome()));
@@ -40,7 +41,8 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
     setLoading(true);
     const [m, s] = await Promise.all([
       client.from('home_meals').select('*').eq('home_id', homeId).gte('on_date', addDaysISO(monday, -63)).lte('on_date', addDaysISO(monday, 13)).order('on_date').order('id').limit(1000),
-      client.from('home_stock_items').select('id,name,unit,quantity,threshold').eq('home_id', homeId).order('name').limit(500),
+      // Tutte le colonne: le scadenze ci sono dalla v84, prima il menu funziona senza.
+      client.from('home_stock_items').select('*').eq('home_id', homeId).order('name').limit(500),
     ]);
     if (!fresh()) return;
     setLoading(false);
@@ -56,6 +58,15 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
   const openTitles = useMemo(() => shopping.filter(s => !s.checked).map(s => s.title), [shopping]);
   const needs = useMemo(() => shoppingNeeds(weekMeals.filter(m => m.on_date >= today), openTitles, stock), [weekMeals, today, openTitles, stock]);
   const toBuy = needs.filter(n => n.status === 'buy' && !skip[n.key]);
+  // Alimenti delle Scorte che scadono in questa settimana, con il pasto che già li usa; le unità di misura
+  // sono nel dizionario delle Scorte, scaricato solo se servono.
+  const soon = useMemo(() => foodForWeek(stock, meals, monday, today), [stock, meals, monday, today]);
+  const stockTexts = useSection(soon.length ? 'stock' : null);
+  const soonAmount = entry => (stockTexts ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(entry.qty)} ${tr((entry.qty === 1 ? 'stock.unitOne.' : 'stock.unit.') + entry.item.unit)}` : '');
+  function cookWith(entry) {
+    setForm({ ...blank(entry.day, mealsOfDay(weekMeals, entry.day).some(m => m.slot === 'dinner') ? 'lunch' : 'dinner'),
+      ingredients: [{ name: entry.item.name, qty: soonAmount(entry).slice(0, MEAL_LIMITS.qty) }, { name: '', qty: '' }] });
+  }
   const ingredientsText = meal => (meal.ingredients || []).map(i => (i.qty ? `${i.name} (${i.qty})` : i.name)).join(', ');
 
   function setTitle(title) {
@@ -154,6 +165,13 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
       </div>
       {loading ? <p className="muted">{tr('general.loading')}</p> : <>
         {writable && !weekMeals.length && previousWeek.length > 0 && <button type="button" className="btn btn-soft" disabled={working} onClick={copyPrevious}><Copy size={15} /> {tr('meals.copyPrevious', { count: previousWeek.length })}</button>}
+        {soon.length > 0 && <div className="meal-soon">
+          <h3><CalendarClock size={16} /> {tr('meals.soonTitle')}</h3>
+          <ul>{soon.map(entry => <li key={entry.item.id}>
+            <span><b>{entry.item.name}</b>{stockTexts ? ` · ${soonAmount(entry)}` : ''} <small>{tr('meals.soonBy', { day: day(entry.on) })}{entry.meal ? ' · ' + tr('meals.soonPlanned', { title: entry.meal.title, day: day(entry.meal.on_date) }) : ''}</small></span>
+            {writable && !entry.meal && <button type="button" className="btn btn-soft" aria-label={tr('meals.soonUseAria', { name: entry.item.name, day: day(entry.day) })} onClick={() => cookWith(entry)}><Plus size={14} /> {tr('meals.soonUse')}</button>}
+          </li>)}</ul>
+        </div>}
         <ol className="meal-days">{days.map(iso => {
           const list = mealsOfDay(weekMeals, iso);
           return <li key={iso} className={iso === today ? 'meal-today' : ''}>

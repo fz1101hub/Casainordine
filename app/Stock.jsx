@@ -1,28 +1,35 @@
 'use client';
 // Scorte domestiche (Fase 2, 3.3): quantità con − e +, soglia di riordino e proposta per la lista
 // della spesa. Nella lista va solo quello che la persona sceglie (niente aggiunte silenziose).
+// Dalla v84 le scadenze (lib/food.mjs): «Da usare presto» in cima, «Finito» con «Annulla»; con il «−» si
+// consuma prima quello che scade prima.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Package, Minus, Plus, Pencil, Trash2, ShoppingBasket, Copy, Info } from 'lucide-react';
+import { Package, Minus, Plus, Pencil, Trash2, ShoppingBasket, Copy, Info, CalendarClock, Check, X } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { STOCK_UNITS, STOCK_LIMITS, normalizeStockItem, stockStatus, stepFor, adjustQuantity, shoppingProposal, sortStock, titleKey } from '../lib/stock.mjs';
+import { FOOD_PLACES, FOOD_LIMITS, REMIND_CHOICES, normalizeExpiries, lotRows, lotsOf, consumeLots, useSoon as foodToUse } from '../lib/food.mjs';
+import { todayRome } from '../lib/dates.mjs';
 import DecimalInput from './DecimalInput';
 import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
-const blank = () => ({ id: null, name: '', unit: 'pcs', quantity: '1', threshold: '1', usual_buy: '1', location: '' });
+const blank = () => ({ id: null, name: '', unit: 'pcs', quantity: '1', threshold: '1', usual_buy: '1', location: '', place: '', remind: String(FOOD_LIMITS.defaultRemind), lots: [{ on: '', qty: '' }] });
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
 function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
-  const { t: tr, locale } = useLanguage();
+  const { t: tr, locale, date } = useLanguage();
+  const today = todayRome();
   // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [items, setItems] = useState([]), [shopping, setShopping] = useState([]);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
   const [form, setForm] = useState(blank());
+  // Prima della v84 le colonne delle scadenze non ci sono: il modulo resta quello di prima.
+  const [hasExpiry, setHasExpiry] = useState(true);
   const writable = demo || canWrite;
   const number = value => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Number(value) || 0);
   // «1 confezione», «2 confezioni»: il singolare solo per esattamente uno.
@@ -43,13 +50,17 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
       if (MISSING_TABLE.has(stock.error.code)) setMissing(true); else notifyNow(friendlyError(stock.error, trNow),{error:true});
       return;
     }
-    setMissing(false); setItems(stock.data || []); setShopping((list.data || []).map(row => row.title));
+    setMissing(false); setItems(stock.data || []);
+    setHasExpiry(!stock.data?.length || 'expiries' in stock.data[0]); setShopping((list.data || []).map(row => row.title));
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setItems([]); setShopping([]); setForm(blank()); load(); }, [load]);
 
   const sorted = useMemo(() => sortStock(items), [items]);
   const proposal = useMemo(() => shoppingProposal(items, shopping), [items, shopping]);
   const toBuy = proposal.filter(entry => !entry.inList);
+  const soon = useMemo(() => foodToUse(items, today), [items, today]);
+  const day = iso => date(iso, { day: 'numeric', month: 'short', year: iso.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' });
+  const expiryText = (on, days) => (days < 0 ? tr('stock.expiredOn', { date: day(on) }) : days === 0 ? tr('stock.expiresToday') : days === 1 ? tr('stock.expiresTomorrow') : tr('stock.expiresOn', { date: day(on) }));
 
   async function save(event) {
     event.preventDefault();
@@ -57,6 +68,11 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     if (result.error) { onNotify(tr(result.error)); return; }
     if (!form.id && items.length >= STOCK_LIMITS.perSpace) { onNotify(tr('stock.error.limit'),{error:true}); return; }
     const value = result.value;
+    if (hasExpiry) {
+      const expiries = normalizeExpiries(form.lots, value.quantity);
+      if (expiries.error) { onNotify(tr(expiries.error), { error: true }); return; }
+      Object.assign(value, { place: FOOD_PLACES.includes(form.place) ? form.place : null, expiries: expiries.value, expiry_remind_days: form.remind === '' ? null : Number(form.remind) });
+    }
     if (demo) setItems(list => (form.id ? list.map(i => (i.id === form.id ? { ...i, ...value } : i)) : [...list, { ...value, id: uid() }]));
     else {
       setWorking(true);
@@ -80,12 +96,41 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
       if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       next = Number(data);
     }
-    setItems(list => list.map(i => (i.id === item.id ? { ...i, quantity: next } : i)));
+    setItems(list => list.map(i => (i.id === item.id ? { ...i, quantity: next, expiries: direction < 0 ? consumeLots(lotsOf(i), -delta) : i.expiries } : i)));
     if (direction < 0 && stockStatus({ ...item, quantity: next }) !== 'ok' && stockStatus(item) === 'ok') onNotify(tr('stock.nowLow', { name: item.name }));
+    // I pezzi appena aggiunti non hanno una data: si può indicarla subito.
+    if (direction > 0 && hasExpiry && (item.place || lotsOf(item).length)) onNotify(tr('stock.addedNoDate', { name: item.name }), { action: { text: tr('stock.setExpiry'), label: tr('stock.setExpiryNamed', { name: item.name }), run: () => edit({ ...item, quantity: next }, true) } });
   }
 
-  function edit(item) {
-    setForm({ id: item.id, name: item.name, unit: item.unit, quantity: String(item.quantity), threshold: String(item.threshold), usual_buy: String(item.usual_buy), location: item.location || '' });
+  // «Finito»: tutti i pezzi del gruppo che scade prima, usati o buttati; con «Annulla».
+  async function finish({ item, qty }) {
+    const before = { quantity: Number(item.quantity), expiries: lotsOf(item) };
+    let next = adjustQuantity(item.quantity, -qty);
+    if (!demo) {
+      const { data, error } = await client.rpc('v46_adjust_stock', { p_item: item.id, p_delta: -qty });
+      if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
+      next = Number(data);
+    }
+    const patch = value => setItems(list => list.map(i => (i.id === item.id ? { ...i, ...value } : i)));
+    patch({ quantity: next, expiries: consumeLots(before.expiries, qty) });
+    onNotify(tr('stock.finishedDone', { name: item.name, quantity: amount(qty, item.unit) }), { action: { text: tr('undo.action'), label: tr('undo.actionNamed', { title: item.name }), run: async () => {
+      if (!demo) {
+        // Solo se nel frattempo la quantità non è cambiata (un'altra persona, un altro telefono).
+        const back = await client.from('home_stock_items').update(before).eq('id', item.id).eq('quantity', next).select('id');
+        if (back.error) { onNotify(friendlyError(back.error, tr), { error: true }); return; }
+        if (!(back.data || []).length) { onNotify(tr('stock.undoLate'), { error: true }); return; }
+      }
+      patch(before);
+      onNotify(tr('undo.done'));
+    } } });
+  }
+
+  function edit(item, addDate = false) {
+    const rows = lotRows(item);
+    // Con pezzi nuovi: la data di prima resta ai pezzi di prima e c'è una riga vuota per i nuovi.
+    const lots = addDate && rows.length ? [...lotsOf(item).map(l => ({ on: l.on, qty: String(l.qty) })), { on: '', qty: '' }] : rows.length ? rows : [{ on: '', qty: '' }];
+    setForm({ id: item.id, name: item.name, unit: item.unit, quantity: String(item.quantity), threshold: String(item.threshold), usual_buy: String(item.usual_buy), location: item.location || '',
+      place: item.place || '', remind: item.expiry_remind_days === null ? '' : String(item.expiry_remind_days ?? FOOD_LIMITS.defaultRemind), lots });
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -119,6 +164,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   }
 
   const set = patch => setForm(f => ({ ...f, ...patch }));
+  const setLot = (index, patch) => setForm(f => ({ ...f, lots: f.lots.map((l, i) => (i === index ? { ...l, ...patch } : l)) }));
   const statusLabel = status => tr('stock.status.' + status);
 
   return <div className="extra-main stock">
@@ -141,6 +187,20 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
             <Field label={tr('stock.usualBuy')}><DecimalInput decimals={2} required min="0.01" max={STOCK_LIMITS.maxQuantity} value={form.usual_buy} onChange={e => set({ usual_buy: e.target.value })} /></Field>
           </div>
           <Field label={tr('stock.location')}><input maxLength={STOCK_LIMITS.location} value={form.location} placeholder={tr('stock.locationPlaceholder')} onChange={e => set({ location: e.target.value })} /></Field>
+          {hasExpiry && <>
+            <Field label={tr('stock.place')}><select value={form.place} onChange={e => set({ place: e.target.value })}><option value="">{tr('stock.place.none')}</option>{FOOD_PLACES.map(p => <option key={p} value={p}>{tr('stock.place.' + p)}</option>)}</select></Field>
+            <fieldset className="stock-expiries"><legend>{tr('stock.expiry')}</legend>
+              {form.lots.map((lot, i) => <div key={i} className="stock-expiry-row">
+                <Field label={form.lots.length > 1 ? tr('stock.expiryDate', { row: i + 1 }) : tr('stock.expiryDateOnly')}><input type="date" min="2000-01-01" max="2100-12-31" value={lot.on} onChange={e => setLot(i, { on: e.target.value })} /></Field>
+                <Field label={form.lots.length > 1 ? tr('stock.expiryQty', { row: i + 1 }) : tr('stock.expiryQtyOnly')}><DecimalInput decimals={2} min="0.01" max={STOCK_LIMITS.maxQuantity} value={lot.qty} placeholder={tr('stock.expiryQtyPlaceholder')} onChange={e => setLot(i, { qty: e.target.value })} /></Field>
+                {form.lots.length > 1 && <button type="button" className="icon-button danger" aria-label={tr('stock.expiryRemove', { row: i + 1 })} title={tr('stock.expiryRemove', { row: i + 1 })} onClick={() => setForm(f => ({ ...f, lots: f.lots.filter((_, n) => n !== i) }))}><X size={15} /></button>}
+              </div>)}
+              {form.lots.length < FOOD_LIMITS.lots && form.lots.some(l => l.on) && <button type="button" className="btn btn-soft" onClick={() => setForm(f => ({ ...f, lots: [...f.lots, { on: '', qty: '' }] }))}><Plus size={14} /> {tr('stock.expiryAdd')}</button>}
+              <small className="muted">{tr('stock.expiryHelp')}</small>
+            </fieldset>
+            {form.lots.some(l => l.on) && <Field label={tr('stock.remind')}><select value={form.remind} onChange={e => set({ remind: e.target.value })}><option value="">{tr('stock.remindNone')}</option>
+              {[...new Set([...REMIND_CHOICES.map(String), ...(form.remind ? [form.remind] : [])])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{Number(n) === 0 ? tr('stock.remindSameDay') : tr('stock.remindDays', { count: Number(n) })}</option>)}</select></Field>}
+          </>}
           <div className="extra-buttons">
             <button className="btn btn-primary" disabled={working}>{tr(form.id ? 'stock.update' : 'stock.save')}</button>
             {form.id && <button type="button" className="btn btn-soft" onClick={() => setForm(blank())}>{tr('stock.cancel')}</button>}
@@ -148,6 +208,14 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
         </form>}
       </section>
       <section className="panel extra-panel">
+        {soon.length > 0 && <div className="stock-soon">
+          <h2><CalendarClock size={19} /> {tr('stock.soonTitle')}</h2>
+          <ul>{soon.map(entry => <li key={entry.item.id}>
+            <span><b>{entry.item.name}</b> · {amount(entry.qty, entry.item.unit)}{entry.item.place ? ' · ' + tr('stock.place.' + entry.item.place) : ''} <span className={`extra-pill stock-${entry.state === 'expired' ? 'out' : 'low'}`}>{expiryText(entry.on, entry.days)}</span></span>
+            {writable && <button type="button" className="btn btn-soft" aria-label={tr('stock.finishedNamed', { name: entry.item.name, quantity: amount(entry.qty, entry.item.unit) })} onClick={() => finish(entry)}><Check size={15} /> {tr('stock.finished')}</button>}
+          </li>)}</ul>
+          <small className="muted">{tr('stock.useByNote')}</small>
+        </div>}
         {proposal.length > 0 && <div className="stock-proposal">
           <h2><ShoppingBasket size={19} /> {tr('stock.toBuy')}</h2>
           <p className="muted">{tr(homeId ? 'stock.proposalHelp' : 'stock.proposalHelpPersonal')}</p>
@@ -167,7 +235,8 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
           const status = stockStatus(item);
           return <div key={item.id} className={`extra-item stock-item stock-${status}`}>
             <div><b>{item.name} {status !== 'ok' && <span className={`extra-pill stock-${status}`}>{statusLabel(status)}</span>}</b>
-              <small>{tr('stock.line', { quantity: amount(item.quantity, item.unit), threshold: amount(item.threshold, item.unit) })}{item.location ? ' · ' + item.location : ''}</small></div>
+              <small>{tr('stock.line', { quantity: amount(item.quantity, item.unit), threshold: amount(item.threshold, item.unit) })}{item.place ? ' · ' + tr('stock.place.' + item.place) : ''}{item.location ? ' · ' + item.location : ''}</small>
+              {lotsOf(item).length > 0 && <small>{tr('stock.expiriesLine', { list: lotsOf(item).map(l => (l.qty === Number(item.quantity) ? day(l.on) : `${day(l.on)} (${number(l.qty)})`)).join(', ') })}</small>}</div>
             {writable && <div className="stock-actions">
               <button className="icon-button" aria-label={tr('stock.less', { name: item.name })} title={tr('stock.less', { name: item.name })} disabled={Number(item.quantity) <= 0} onClick={() => change(item, -1)}><Minus size={16} /></button>
               <strong aria-live="polite">{number(item.quantity)}</strong>
