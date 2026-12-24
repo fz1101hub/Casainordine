@@ -73,7 +73,7 @@ jobs:
     # La prova del lavoro «test» gira invece in demo.
     runs-on: ubuntu-latest
     # 24 prove nel browser: con 30 minuti si arrivava vicino al limite.
-    timeout-minutes: 45
+    timeout-minutes: 55
     env:
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
       NEXT_PUBLIC_SUPABASE_ANON_KEY: chiave-pubblica-finta
@@ -109,7 +109,8 @@ jobs:
         timeout-minutes: 5
         run: node scripts/prove-ruoli.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Lingue con accesso (italiano e inglese)
-        timeout-minutes: 8
+        # Su main durava già 7 minuti su 8; ogni sezione nuova aggiunge pagine in sei lingue.
+        timeout-minutes: 12
         run: node scripts/prove-lingue-accesso.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Bozze offline con accesso
         timeout-minutes: 4
@@ -285,6 +286,9 @@ jobs:
       - name: Controllo antifrode
         timeout-minutes: 4
         run: node scripts/prove-antifrode.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Raccolta differenziata
+        timeout-minutes: 4
+        run: node scripts/prove-differenziata.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
   supabase-locale:
     # Supabase vero (Auth, PostgREST, database) in uno stack locale usa-e-getta: tutte le migrazioni

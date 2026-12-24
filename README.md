@@ -60,6 +60,8 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 45. `migrate_v76_annulla_altre.sql`: nel cestino anche contratti, letture del contatore e veicoli (con scadenze, utenze che le ripetono e bollette collegate), per «Annulla» anche su queste voci.
 46. `migrate_v77_annulla_spese.sql`: nel cestino anche le spese di casa (con le quote) e gli oggetti delle manutenzioni (con interventi, piano del fondo sostituzioni e collegamento dall'inventario).
 47. `migrate_v78_annulla_inventario.sql`: nel cestino anche le voci dell'inventario, gli obiettivi di risparmio e gli avvisi pagoPA.
+48. `migrate_v79_differenziata.sql`: raccolta differenziata (ritiri per tipo di rifiuto, giorni speciali e ingombranti), notifiche e ora dell'avviso della sera prima, avviso `waste`.
+49. `migrate_v79_cron_differenziata.sql`: giro della differenziata ogni ora (`/api/cron/waste`); solo su Supabase, come gli altri lavori programmati.
 
 Ogni script è in una sola transazione e si può rieseguire. Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 
@@ -75,6 +77,7 @@ I promemoria (`/api/cron`) e la lettura delle caselle email (`/api/mail/cron`) p
    - pulizia della cronologia.
    Dopo la v53 esegui anche `supabase/migrate_v53_cron_push.sql`: ogni ora, al minuto 37, `/api/cron/push` manda le notifiche rinviate dall'orario silenzioso (Vercel non serve: il piano Hobby permette solo lavori giornalieri).
    Dopo la v60 esegui anche `supabase/migrate_v60_cron_salute.sql`: ogni 5 minuti `/api/cron/health` manda i promemoria delle terapie all'orario e delle visite. Senza questo job i promemoria della salute non partono (Vercel con il piano Hobby non può chiamarlo così spesso).
+   Dopo la v79 esegui anche `supabase/migrate_v79_cron_differenziata.sql`: al minuto 4 di ogni ora `/api/cron/waste` manda, dalle 17 alle 23, l'avviso della sera prima per la raccolta differenziata e gli ingombranti, all'ora scelta da ciascuno (di solito le 20).
 3. Controlla le esecuzioni con `select * from cron.job_run_details order by start_time desc limit 20;`.
 
 I cron di `vercel.json` restano come riserva: una seconda chiamata nello stesso giorno non manda nulla due volte. Se l'indirizzo dell'app non è `https://casainordine.vercel.app`, aggiorna il segreto `casa_app_url` (istruzioni in testa al file SQL).

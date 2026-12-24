@@ -5,7 +5,7 @@ import {
   Plus, Search, CheckCircle2, CalendarDays, LogOut, ArrowUpRight, TrendingDown,
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
-  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
+  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
   Sparkles, Moon, Files, Clock3,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
@@ -54,6 +54,7 @@ const Seasonal=lazy(()=>import('./Seasonal'));
 const Stock=lazy(()=>import('./Stock'));
 const Garden=lazy(()=>import('./Garden'));
 const Pets=lazy(()=>import('./Pets'));
+const Waste=lazy(()=>import('./Waste'));
 const FamilyDocuments=lazy(()=>import('./FamilyDocuments'));
 const Installments=lazy(()=>import('./Installments'));
 const Agenda=lazy(()=>import('./Agenda'));
@@ -83,6 +84,7 @@ const menu = [
   {id:'seasonal',icon:SunSnow},
   {id:'garden',icon:Sprout},
   {id:'pets',icon:PawPrint},
+  {id:'waste',icon:Recycle},
   {id:'health',icon:HeartPulse},
   {id:'iddocs',icon:IdCard},
   {id:'installments',icon:CalendarRange},
@@ -978,6 +980,7 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='stock'&&<Stock client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='garden'&&<Garden client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='pets'&&<Pets client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='waste'&&<Waste client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='iddocs'&&<FamilyDocuments client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='agenda'&&<Agenda client={client} demo={demo} user={user} homeId={activeHomeId} demoData={demo?{bills:data.bills,tasks:data.tasks}:null} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onOpen={changePage} onNotify={notify}/>}
         {tab==='installments'&&<Installments client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
