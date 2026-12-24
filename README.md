@@ -67,6 +67,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 52. `migrate_v82_menu_settimana.sql`: menu della settimana sotto la lista della spesa (pasti con gli ingredienti, controllo degli ingredienti con un trigger).
 53. `migrate_v83_annulla_novita.sql`: nel cestino anche ritiri e giorni speciali della differenziata, turni, collaboratori e pasti, con le righe collegate; da qui un solo meccanismo per le sezioni nuove (`private.v83_bin_config`).
 54. `migrate_v84_scadenze_alimenti.sql`: scadenze nelle Scorte (posto, date per gruppo di pezzi, giorni di preavviso; con «−» si consuma prima quello che scade prima), notifiche e avviso `food`.
+55. `migrate_v85_compleanni.sql`: compleanni, onomastici, anniversari e altre ricorrenze con idee regalo e budget (nascosti alla persona festeggiata, anche nel cestino), notifiche e avviso `occasion`.
 
 Ogni script è in una sola transazione e si può rieseguire. Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 

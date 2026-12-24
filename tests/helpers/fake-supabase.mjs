@@ -25,6 +25,7 @@ const V83_CHILDREN = {
   home_waste_rules: [{ table: 'home_waste_days', key: 'rule_id', as: 'days' }], home_waste_days: [],
   home_chores: [{ table: 'home_chore_log', key: 'chore_id', as: 'log' }],
   home_workers: [{ table: 'home_worker_entries', key: 'worker_id', as: 'entries' }], home_meals: [],
+  home_occasions: [{ table: 'home_gifts', key: 'occasion_id', as: 'gifts' }, { table: 'home_gift_budgets', key: 'occasion_id', as: 'budgets' }],
 };
 
 const parseValue = v => (v === 'null' ? null : v === 'true' ? true : v === 'false' ? false : v);
@@ -166,6 +167,9 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
     if (name === 'home_leases') return leaseVisible(row, user);
     if (name === 'home_lease_reports') { const lease = table('home_leases').find(l => l.id === row.lease_id); return Boolean(lease && leaseVisible(lease, user)); }
     if (name === 'home_lease_photos') { const report = table('home_lease_reports').find(r => r.id === row.report_id); return Boolean(report && visible('home_lease_reports', report, user)); }
+    // Regali e budget (migrate_v85): chi vede la ricorrenza, tranne la persona festeggiata; anche nel cestino.
+    if (['home_gifts', 'home_gift_budgets'].includes(name)) { const o = table('home_occasions').find(x => x.id === row.occasion_id); return Boolean(o && o.about_user !== user.id && visible('home_occasions', o, user)); }
+    if (name === 'home_recycle_bin' && row.hidden_from === user.id) return false;
     if (row.home_id) return memberOf(user, row.home_id);
     if ('user_id' in row) return row.user_id === user.id;
     return true;
@@ -575,7 +579,7 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
         const bin = state.tables.home_recycle_bin ||= [];
         for (const r of list) {
           const old = bin.find(e => e.source_table === name && e.record_id === r.id);
-          const entry = { user_id: r.user_id || r.created_by || caller?.id, home_id: r.home_id || null, source_table: name, record_id: r.id, snapshot: packages.get(r.id) || { ...r }, deleted_by: caller?.id || null, deleted_at: new Date().toISOString(), restored_at: null };
+          const entry = { user_id: r.user_id || r.created_by || caller?.id, home_id: r.home_id || null, source_table: name, record_id: r.id, snapshot: packages.get(r.id) || { ...r }, deleted_by: caller?.id || null, deleted_at: new Date().toISOString(), restored_at: null, ...(r.about_user ? { hidden_from: r.about_user } : {}) };
           if (old) Object.assign(old, entry); else bin.push({ id: `bin-${bin.length + 1}`, ...entry });
         }
       }

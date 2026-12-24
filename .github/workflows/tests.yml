@@ -306,6 +306,10 @@ jobs:
       - name: Scadenze degli alimenti
         timeout-minutes: 4
         run: node scripts/prove-scadenze-alimenti.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      # Compleanni e ricorrenze: idee regalo nascoste a chi festeggia, budget, onomastici proposti, Agenda.
+      - name: Compleanni e ricorrenze
+        timeout-minutes: 4
+        run: node scripts/prove-compleanni.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
   supabase-locale:
     # Supabase vero (Auth, PostgREST, database) in uno stack locale usa-e-getta: tutte le migrazioni
