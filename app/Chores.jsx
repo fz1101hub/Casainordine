@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Repeat, Check, ArrowLeftRight, Pencil, Trash2, Plus, Info, ArrowUp, X } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
+import DecimalInput from './DecimalInput';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
@@ -18,13 +19,13 @@ import { CHORE_EVERY, CHORE_LIMITS, turnOf, upcomingOrder, choreState, swapWith,
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
-const blank = today => ({ id: null, title: '', every_days: 7, next_on: today, people: [], turn: 0, remind: true, notes: '' });
+const blank = today => ({ id: null, title: '', every_days: 7, next_on: today, people: [], turn: 0, remind: true, notes: '', reward: '' });
 const shortName = email => String(email || '').split('@')[0].slice(0, CHORE_LIMITS.name);
 
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
 function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onNotify = () => {} }) {
-  const { t: tr, date } = useLanguage();
+  const { t: tr, date, money } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [chores, setChores] = useState([]), [log, setLog] = useState([]);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
@@ -125,7 +126,7 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
       setChores(list => list.map(c => (c.id === chore.id ? { ...c, turn: result.turn, next_on: result.next_on } : c)));
       setLog(list => [{ id: result.log_id, chore_id: chore.id, done_on: today, done_by_name: who.name, done_by_user: who.user_id || null }, ...list]);
       const next = chore.people[result.turn]?.name || '';
-      onNotify(tr('chores.doneSaved', { title: chore.title, name: who.name, next, date: day(result.next_on) }), {
+      onNotify([tr('chores.doneSaved', { title: chore.title, name: who.name, next, date: day(result.next_on) }), result.reward ? tr('home.today.reward', { name: result.reward.name, amount: money(result.reward.cents / 100) }) : ''].filter(Boolean).join(' '), {
         action: { text: tr('undo.action'), label: tr('undo.actionNamed', { title: chore.title }), run: () => undo(chore, result) } });
     } finally { setWorking(false); }
   }
@@ -183,11 +184,12 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
               <small><span className={`extra-pill chore-pill-${state}`}>{when(chore)}</span> {everyLabel(chore.every_days)}{chore.remind ? '' : ` · ${tr('chores.noReminder')}`}</small>
               {order.length > 0 && <small>{tr('chores.then', { names: order.map(p => p.name).join(' → ') })}</small>}
               <small>{tr('chores.stats', { list: counts.map(c => `${c.name} ${c.count}`).join(' · ') })}</small>
+              {chore.reward_cents > 0 && <small>{tr('chores.worth', { amount: money(chore.reward_cents / 100) })}</small>}
               {chore.notes && <small>{chore.notes}</small>}</div>
             {writable && <div className="extra-buttons">
               <button className="btn btn-primary" disabled={working} aria-label={tr('chores.doneAria', { title: chore.title, name: who?.name || '' })} onClick={() => done(chore)}><Check size={15} /> {tr('chores.done')}</button>
               {chore.people.length > 1 && <button className="btn btn-soft" aria-label={tr('chores.swapAria', { title: chore.title })} onClick={() => setSwap(s => (s?.id === chore.id ? null : { id: chore.id, index: '' }))}><ArrowLeftRight size={15} /> {tr('chores.swap')}</button>}
-              <button className="icon-button" aria-label={tr('chores.editAria', { title: chore.title })} title={tr('chores.edit')} onClick={() => { setForm({ ...blank(today), ...chore, people: chore.people.map(p => ({ ...p })) }); setSwap(null); }}><Pencil size={16} /></button>
+              <button className="icon-button" aria-label={tr('chores.editAria', { title: chore.title })} title={tr('chores.edit')} onClick={() => { setForm({ ...blank(today), ...chore, reward: chore.reward_cents ? (chore.reward_cents / 100).toFixed(2) : '', people: chore.people.map(p => ({ ...p })) }); setSwap(null); }}><Pencil size={16} /></button>
               <button className="icon-button danger" aria-label={tr('chores.deleteAria', { title: chore.title })} title={tr('chores.delete')} onClick={() => remove(chore)}><Trash2 size={16} /></button>
             </div>}
           </div>
@@ -226,6 +228,8 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
             </span></li>)}</ol>
           <small className="muted">{tr('chores.orderHelp')}</small>
         </div>}
+        <Field label={tr('chores.reward')}><DecimalInput min="0.01" max={CHORE_LIMITS.maxRewardCents / 100} value={form.reward} onChange={e => setForm(f => ({ ...f, reward: e.target.value }))} /></Field>
+        <small className="muted">{tr('chores.rewardHelp')}</small>
         <Field label={tr('chores.notes')}><input maxLength={CHORE_LIMITS.notes} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></Field>
         <label className="extra-toggle"><input type="checkbox" checked={form.remind !== false} onChange={e => setForm(f => ({ ...f, remind: e.target.checked }))} />{tr('chores.remind')}</label>
         <div className="extra-buttons">

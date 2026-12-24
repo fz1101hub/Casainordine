@@ -35,7 +35,10 @@ test('ogni eliminazione dell\'app ha «Annulla» o un motivo per non averlo', ()
 });
 
 test('regole del cestino: stesse tabelle, voci principali e testi in tutte le lingue', () => {
-  const sql = read('supabase/migrate_v88_annulla_dappertutto.sql');
+  // L'ultima migrazione che riscrive le regole.
+  const last = readdirSync(new URL('../supabase/', import.meta.url)).filter(f => /^migrate_v\d+.*\.sql$/.test(f)).map(f => ({ f, n: Number(f.match(/^migrate_v(\d+)/)[1]) }))
+    .filter(({ f }) => read(`supabase/${f}`).includes('create or replace function private.v88_bin_config')).sort((a, b) => b.n - a.n)[0].f;
+  const sql = read(`supabase/${last}`);
   const rules = Object.fromEntries([...sql.matchAll(/^\s*when '(\w+)' then \$j\$(.*?)\$j\$/gm)].map(m => [m[1], JSON.parse(m[2])]));
   // Le undici tabelle più vecchie hanno il loro ripristino in v20_restore_deleted.
   const older = ['bills', 'house_tasks', 'home_shopping', 'home_contracts', 'meter_readings', 'home_vehicles', 'home_expenses', 'maintenance_assets', 'home_inventory_items', 'home_savings_goals', 'pagopa_notices'];
