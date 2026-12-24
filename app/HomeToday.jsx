@@ -75,7 +75,7 @@ export default function HomeToday({ client, demo, user, homeId, canWrite, refres
   return <section className="panel home3-card home-today" aria-labelledby="home-today-title">
     <div className="home3-card-head"><div className="home3-card-name"><span className="home3-card-icon"><Sun size={19} /></span><div><h2 id="home-today-title">{tr('home.today.title')}</h2></div></div>
       <button type="button" className="home3-card-link" onClick={() => onNavigate('agenda')}>{tr('home.today.open')}<ChevronRight size={15} /></button></div>
-    <div className="home-today-groups">{HOME_TODAY_GROUPS.map(group => {
+    <div className="home3-card-body"><div className="home-today-groups">{HOME_TODAY_GROUPS.map(group => {
       const list = shown.filter(i => i.group === group);
       return list.length > 0 && <div key={group}><h3>{tr('home.today.group.' + group)}</h3><ul>{list.map(item => {
         const Icon = ICONS[item.kind], title = agendaTitle(item, tr, { waste: wasteReady && hasWaste });
@@ -85,6 +85,6 @@ export default function HomeToday({ client, demo, user, homeId, canWrite, refres
         </li>;
       })}</ul></div>;
     })}</div>
-    {(hidden > 0 || all) && items.length > SHOWN && <button type="button" className="home3-small-link" aria-expanded={all} onClick={() => setAll(v => !v)}>{all ? tr('home.today.less') : tr('home.today.more', { count: hidden })}</button>}
+    {(hidden > 0 || all) && items.length > SHOWN && <button type="button" className="home3-small-link" aria-expanded={all} onClick={() => setAll(v => !v)}>{all ? tr('home.today.less') : tr('home.today.more', { count: hidden })}</button>}</div>
   </section>;
 }
