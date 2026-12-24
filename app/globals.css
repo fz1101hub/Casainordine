@@ -396,6 +396,17 @@
 /* Scorte domestiche (Fase 2) */
 .stock-proposal{background:var(--t-bg-fbf7ee);border:1px solid var(--t-bd-efe3c6);border-radius:12px;padding:.9rem 1rem;margin-bottom:1.1rem}
 .stock-proposal h2{margin-top:0}
+.stock-soon{background:var(--t-bg-f2f9f5);border:1px solid var(--t-bd-d8eae1);border-radius:12px;padding:.9rem 1rem;margin-bottom:1.1rem}
+.stock-soon h2{margin-top:0}
+.stock-soon ul,.meal-soon ul{list-style:none;margin:.4rem 0 .6rem;padding:0;display:flex;flex-direction:column;gap:.5rem}
+.stock-soon li,.meal-soon li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.4rem 1rem;overflow-wrap:anywhere}
+.stock-soon .extra-pill{white-space:nowrap}
+.stock-soon small,.stock-expiries small,.meal-soon small{font-size:12px;line-height:1.5}
+.stock-expiries{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:.5rem;min-width:0}
+.stock-expiries legend{font-weight:600;font-size:12px;margin-bottom:.4rem;padding:0}
+.stock-expiry-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:.5rem;align-items:end}
+.meal-soon{background:var(--t-bg-f2f9f5);border:1px solid var(--t-bd-d8eae1);border-radius:9px;padding:.7rem .9rem;margin:0 0 .8rem}
+.meal-soon h3{display:flex;align-items:center;gap:.4rem;font-size:.95rem;margin:0}
 .stock-proposal ul{list-style:none;margin:.4rem 0 .8rem;padding:0;display:flex;flex-direction:column;gap:.5rem}
 .stock-proposal li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.4rem 1rem}
 .extra-pill.stock-out{background:var(--t-bg-fbe9e7);color:var(--t-fg-9b2c1f)}
@@ -828,7 +839,7 @@ label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--gr
 .agenda-bill{--agenda-color:var(--t-bd-c2410c)}.agenda-installment{--agenda-color:var(--t-bd-b45309)}.agenda-tax{--agenda-color:var(--t-bd-7c3aed)}.agenda-health{--agenda-color:var(--t-bd-be123c)}
 .agenda-document{--agenda-color:var(--t-bd-0369a1)}.agenda-pet{--agenda-color:var(--t-bd-a16207)}.agenda-garden{--agenda-color:var(--t-bd-15803d)}.agenda-contract{--agenda-color:var(--t-bd-4338ca)}
 .agenda-maintenance{--agenda-color:var(--t-bd-475569)}.agenda-meter{--agenda-color:var(--t-bd-0e7490)}.agenda-task{--agenda-color:var(--t-bd-16776b)}
-.agenda-waste{--agenda-color:var(--t-bg-5a9e3a)}.agenda-chore{--agenda-color:var(--t-bg-2f6db5)}.agenda-staff{--agenda-color:var(--t-bg-b06fb0)}.agenda-meal{--agenda-color:var(--t-bg-e0b324)}
+.agenda-waste{--agenda-color:var(--t-bg-5a9e3a)}.agenda-chore{--agenda-color:var(--t-bg-2f6db5)}.agenda-staff{--agenda-color:var(--t-bg-b06fb0)}.agenda-meal{--agenda-color:var(--t-bg-e0b324)}.agenda-food{--agenda-color:var(--t-bg-5a9e3a)}
 .agenda-week{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.8rem}
 .agenda-day{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.8rem 1rem;min-width:0}
 .agenda-day h3{margin:0 0 .5rem;font-size:15px}.agenda-day h3 span{color:var(--muted);font-weight:600}
