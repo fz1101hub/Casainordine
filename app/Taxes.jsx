@@ -9,6 +9,7 @@ import { useLanguage, useSection } from './LanguageProvider';
 import ShowMore from './ShowMore';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
+import { notifyDeleted } from './use-undo-delete';
 import { todayRome } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
 import { uploadHouseDocument } from '../lib/document-upload.mjs';
@@ -180,7 +181,8 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     if (!(await askConfirm(tr('taxes.deleteConfirm', { description: item.description }), { danger: true }))) return;
     if (!demo) { const { error } = await client.from('home_tax_items').delete().eq('id', item.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setItems(list => list.filter(i => i.id !== item.id));
-    onNotify(tr('taxes.deleted'));
+    await notifyDeleted({ client, demo, table: 'home_tax_items', id: item.id, title: item.description, message: tr('taxes.deleted'), tr, onNotify, reload: load,
+      restore: () => { setItems(list => [...list, item]); } });
   }
 
   // Fascicolo per il CAF: si mostra solo durante la stampa (PDF) e sparisce dopo.

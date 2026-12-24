@@ -7,6 +7,7 @@ import { Zap, FlaskConical, Pause, Play, Trash2, Info } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
+import { notifyDeleted } from './use-undo-delete';
 import { todayRome } from '../lib/dates.mjs';
 import { BILL_CATEGORIES } from '../lib/bill-categories.mjs';
 import { AUTOMATION_KINDS, AUTOMATION_LIMITS, normalizeAutomation, simulateAutomation, nextOccurrence } from '../lib/automations.mjs';
@@ -136,7 +137,8 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
     }
     setRules(list => list.filter(r => r.id !== rule.id));
     if (preview?.key === rule.id) setPreview(null);
-    onNotify(tr('automation.deleted'));
+    await notifyDeleted({ client, demo, table: 'home_automations', id: rule.id, title: rule.name, message: tr('automation.deleted'), tr, onNotify, reload: load,
+      restore: () => { setRules(list => [...list, rule]); } });
   }
 
   const set = patch => { setForm(f => ({ ...f, ...patch })); if (preview?.key === 'form') setPreview(null); };

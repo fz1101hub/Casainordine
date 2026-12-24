@@ -94,6 +94,7 @@
     "test:occasions": "node scripts/prove-compleanni.mjs",
     "test:condo": "node scripts/prove-condominio.mjs",
     "test:home-today": "node scripts/prove-home-oggi.mjs",
+    "test:undo-all": "node scripts/prove-annulla-dappertutto.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",
     "test:supabase-local": "bash scripts/supabase-locale.sh"

@@ -12,6 +12,7 @@
 // sul database (scripts/db-tests.sh): qui servono solo a far comportare l'app come con Supabase.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 // Token in forma di JWT (la firma non si controlla: il server finto riconosce i token che ha dato).
@@ -20,14 +21,35 @@ export const fakeJwt = (user, ttl = 3600) => {
   return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, email: user.email, role: 'authenticated', aud: 'authenticated', exp: now + ttl, iat: now, session_id: `s-${user.id}` })}.firma`;
 };
 
-// Le tabelle del cestino generico (private.v83_bin_config) e le loro righe collegate.
-const V83_CHILDREN = {
-  home_waste_rules: [{ table: 'home_waste_days', key: 'rule_id', as: 'days' }], home_waste_days: [],
-  home_chores: [{ table: 'home_chore_log', key: 'chore_id', as: 'log' }],
-  home_workers: [{ table: 'home_worker_entries', key: 'worker_id', as: 'entries' }], home_meals: [],
-  home_occasions: [{ table: 'home_gifts', key: 'occasion_id', as: 'gifts' }, { table: 'home_gift_budgets', key: 'occasion_id', as: 'budgets' }],
-  home_condos: [{ table: 'home_condo_meetings', key: 'condo_id', as: 'meetings' }, { table: 'home_condo_decisions', key: 'condo_id', as: 'decisions' }], home_condo_meetings: [], home_condo_decisions: [],
-};
+// Le regole del cestino generico (righe in cascata, collegamenti, voce a cui appartengono): lette dalla
+// migrazione che le definisce per ultima, così il server finto non può restare indietro.
+const BIN_CONFIG = (() => {
+  const dir = new URL('../../supabase/', import.meta.url);
+  const last = readdirSync(dir).filter(f => /^migrate_v\d+.*\.sql$/.test(f)).map(f => ({ n: Number(f.match(/^migrate_v(\d+)/)[1]), sql: readFileSync(new URL(f, dir), 'utf8') }))
+    .filter(({ sql }) => sql.includes('create or replace function private.v88_bin_config')).sort((x, y) => y.n - x.n)[0];
+  return Object.fromEntries([...last.sql.matchAll(/^\s*when '(\w+)' then \$j\$(.*?)\$j\$/gm)].map(m => [m[1], JSON.parse(m[2])]));
+})();
+const childRows = (table, child, id) => table(child.table).filter(x => x[child.key] === id && Object.entries(child.only || {}).every(([k, v]) => x[k] === v));
+// Come private.v88_pack: la riga con quelle che se ne vanno con lei, tolte dalle loro tabelle.
+function binPack(state, table, item, rule) {
+  const pack = { ...item };
+  for (const child of rule.children || []) {
+    pack[child.as] = childRows(table, child, item.id).map(x => binPack(state, table, x, child));
+    const gone = new Set(pack[child.as].map(x => x.id));
+    state.tables[child.table] = table(child.table).filter(x => !gone.has(x.id));
+  }
+  return pack;
+}
+// Come private.v88_put: la riga e poi quelle che se n'erano andate con lei.
+function binPut(table, name, item, rule) {
+  const row = { ...item }, lists = (rule.children || []).map(c => { const items = row[c.as] || []; delete row[c.as]; return [c, items]; });
+  for (const link of rule.links || []) delete row[link.as];
+  table(name).push(row);
+  for (const [c, items] of lists) for (const x of items) {
+    if (table(c.table).some(y => y.id === x.id) || (c.needs && !table('home_documents').some(d => d.id === x[c.needs]))) continue;
+    binPut(table, c.table, { ...x, [c.key]: row.id }, c);
+  }
+}
 
 const parseValue = v => (v === 'null' ? null : v === 'true' ? true : v === 'false' ? false : v);
 const splitList = s => s.replace(/^\(|\)$/g, '').split(',').map(x => x.replace(/^"|"$/g, ''));
@@ -264,15 +286,13 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
         for (const x of events) if (!table('maintenance_events').some(y => y.id === x.id)) table('maintenance_events').push({ ...x, asset_id: entry.record_id, professional_id: table('home_professionals').some(p => p.id === x.professional_id) ? x.professional_id : null });
         for (const x of plans) if (!table('home_replacement_plans').some(y => y.asset_id === entry.record_id)) table('home_replacement_plans').push({ ...x, asset_id: entry.record_id });
         for (const i of table('home_inventory_items')) if (links.includes(i.id) && !i.asset_id) i.asset_id = entry.record_id;
-      } else if (V83_CHILDREN[entry.source_table]) {
-        // Come private.v83_restore: la voce e poi le righe collegate; un giorno speciale vuole il suo ritiro.
-        const row = { ...entry.snapshot };
-        if (entry.source_table === 'home_waste_days' && row.rule_id && !table('home_waste_rules').some(r => r.id === row.rule_id)) throw Object.assign(new Error('Il ritiro di questo giorno non c’è più: ripristina prima il ritiro'), { code: 'P0001' });
-        const lists = V83_CHILDREN[entry.source_table].map(c => { const items = row[c.as] || []; delete row[c.as]; return [c, items]; });
-        const links = row.decision_links || []; delete row.decision_links;
-        table(entry.source_table).push({ ...row, id: entry.record_id });
-        for (const d of table('home_condo_decisions')) if (links.includes(d.id) && !d.meeting_id) d.meeting_id = entry.record_id;
-        for (const [c, items] of lists) for (const x of items) if (!table(c.table).some(y => y.id === x.id)) table(c.table).push({ ...x, [c.key]: entry.record_id });
+      } else if (BIN_CONFIG[entry.source_table]) {
+        // Come private.v83_restore: prima la voce a cui appartiene, poi la riga con le collegate, poi i collegamenti persi.
+        const rule = BIN_CONFIG[entry.source_table], { parent } = rule;
+        if (parent && entry.snapshot[parent.key] && !table(parent.table).some(r => r.id === entry.snapshot[parent.key])) throw Object.assign(new Error(parent.missing), { code: 'P0001' });
+        binPut(table, entry.source_table, { ...entry.snapshot, id: entry.record_id }, rule);
+        for (const link of rule.links || []) for (const x of table(link.table)) if ((entry.snapshot[link.as] || []).includes(x.id) && !x[link.column]) x[link.column] = entry.record_id;
+        if (entry.source_table === 'home_professionals') for (const n of state.binNotes?.get(entry.record_id) || []) table('home_professional_notes').push({ ...n });
       } else table(entry.source_table).push({ ...entry.snapshot, id: entry.record_id });
       entry.restored_at = new Date().toISOString();
       return entry.record_id;
@@ -469,6 +489,14 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
     const selected = () => rows.filter(r => filters.every(([col, expr]) => filterOn(r, col, expr)) && (!rls || !caller || visible(name, r, caller)));
     // Collegamenti incorporati: select=...,homes(id,name) aggiunge la casa a ogni riga.
     const embeds = [...String(url.searchParams.get('select') || '').matchAll(/(\w+)(?:!\w+)?\(/g)].map(m => m[1]).filter(e => EMBED[e]);
+    // select=s_title:snapshot->>title: un campo di una colonna jsonb con un nome suo; la colonna intera non torna.
+    const fields = [...String(url.searchParams.get('select') || '').matchAll(/(\w+):(\w+)->>(\w+)/g)];
+    const withFields = list => (fields.length ? list.map(r => {
+      const row = { ...r };
+      for (const [, , column] of fields) delete row[column];
+      for (const [, alias, column, key] of fields) { const v = r[column]?.[key]; row[alias] = v === undefined || v === null ? null : typeof v === 'object' ? JSON.stringify(v) : String(v); }
+      return row;
+    }) : list);
     const withEmbeds = list => embeds.length ? list.map(r => ({ ...r, ...Object.fromEntries(embeds.map(e => [e, table(e).find(x => x.id === r[EMBED[e]]) || null])) })) : list;
     const prefer = String(req.headers.prefer || '');
     const wantsObject = String(req.headers.accept || '').includes('vnd.pgrst.object');
@@ -476,7 +504,7 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
     const reply = (list, status = 200, total = list.length, from = 0) => {
       const headers = { 'content-range': `${list.length ? `${from}-${from + list.length - 1}` : '*'}/${total}` };
       if (req.method === 'HEAD') { res.writeHead(status, { ...cors, ...headers }); return res.end(); }
-      list = withEmbeds(list);
+      list = withFields(withEmbeds(list));
       if (wantsObject) return list.length === 1 ? send(status, list[0], headers) : send(406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' });
       if (!prefer.includes('return=representation') && req.method !== 'GET') return send(status === 200 ? 204 : status, undefined, headers);
       return send(status, list, headers);
@@ -566,25 +594,30 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
         state.tables.home_replacement_plans = table('home_replacement_plans').filter(x => x.asset_id !== a.id);
         for (const i of table('home_inventory_items')) if (i.asset_id === a.id) i.asset_id = null;
       }
-      // Come il trigger v83_to_bin: la voce con le righe collegate, che se ne vanno con lei.
-      if (V83_CHILDREN[name]) for (const r of list) {
-        const pack = { ...r };
-        for (const c of V83_CHILDREN[name]) {
-          pack[c.as] = table(c.table).filter(x => x[c.key] === r.id).map(x => ({ ...x }));
-          state.tables[c.table] = table(c.table).filter(x => x[c.key] !== r.id);
+      // Come il trigger v83_to_bin: la voce con le righe collegate, che se ne vanno con lei, e i collegamenti che perde.
+      // Lo spazio di una riga che non lo dice da sola è quello della voce a cui appartiene.
+      const owners = new Map();
+      if (BIN_CONFIG[name]) for (const r of list) {
+        const rule = BIN_CONFIG[name];
+        if (rule.parent && r.home_id === undefined) owners.set(r.id, table(rule.parent.table).find(x => x.id === r[rule.parent.key]));
+        const pack = binPack(state, table, r, rule);
+        for (const link of rule.links || []) {
+          pack[link.as] = [];
+          for (const x of table(link.table)) if (x[link.column] === r.id) { pack[link.as].push(x.id); x[link.column] = null; }
         }
-        // Un'assemblea tolta lascia le decisioni senza collegamento, che torna con lei.
-        if (name === 'home_condo_meetings') { pack.decision_links = []; for (const d of table('home_condo_decisions')) if (d.meeting_id === r.id) { pack.decision_links.push(d.id); d.meeting_id = null; } }
+        // Le note private di un professionista non stanno nella voce che gli altri leggono (public.home_recycle_bin_notes).
+        if (name === 'home_professionals') { (state.binNotes ||= new Map()).set(r.id, table('home_professional_notes').filter(n => n.professional_id === r.id)); state.tables.home_professional_notes = table('home_professional_notes').filter(n => n.professional_id !== r.id); }
         packages.set(r.id, pack);
       }
       state.tables[name] = rows.filter(r => !list.includes(r));
       // Come il trigger v20_audit e quelli della v76, v77 e v78: queste righe eliminate vanno nel cestino.
       if (['bills', 'house_tasks', 'home_shopping', 'home_contracts', 'meter_readings', 'home_vehicles', 'home_expenses', 'maintenance_assets',
-        'home_inventory_items', 'home_savings_goals', 'pagopa_notices'].includes(name) || V83_CHILDREN[name]) {
+        'home_inventory_items', 'home_savings_goals', 'pagopa_notices'].includes(name) || BIN_CONFIG[name]) {
         const bin = state.tables.home_recycle_bin ||= [];
         for (const r of list) {
           const old = bin.find(e => e.source_table === name && e.record_id === r.id);
-          const entry = { user_id: r.user_id || r.created_by || caller?.id, home_id: r.home_id || null, source_table: name, record_id: r.id, snapshot: packages.get(r.id) || { ...r }, deleted_by: caller?.id || null, deleted_at: new Date().toISOString(), restored_at: null, ...(r.about_user ? { hidden_from: r.about_user } : {}) };
+          const owner = owners.get(r.id) || r;
+          const entry = { user_id: owner.user_id || r.created_by || caller?.id, home_id: owner.home_id || null, source_table: name, record_id: r.id, snapshot: packages.get(r.id) || { ...r }, deleted_by: caller?.id || null, deleted_at: new Date().toISOString(), restored_at: null, ...(owner.about_user ? { hidden_from: owner.about_user } : {}) };
           if (old) Object.assign(old, entry); else bin.push({ id: `bin-${bin.length + 1}`, ...entry });
         }
       }

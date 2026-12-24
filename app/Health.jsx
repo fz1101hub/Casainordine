@@ -11,6 +11,7 @@ import { ShieldCheck, HeartPulse, Pill, Stethoscope, Plus, Pencil, Trash2, Info,
 import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
+import { notifyDeleted } from './use-undo-delete';
 import { todayRome } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
 import { titleKey } from '../lib/stock.mjs';
@@ -166,12 +167,14 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!(await askConfirm(tr('health.personDeleteConfirm', { name: p.name }), { danger: true }))) return;
     if (!demo) { const { error } = await client.from('health_people').delete().eq('id', p.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     const gone = new Set(therapies.filter(t => t.person_id === p.id).map(t => t.id));
+    const before = { therapies: therapies.filter(t => t.person_id === p.id), appointments: appointments.filter(a => a.person_id === p.id), doses: doses.filter(d => gone.has(d.therapy_id)), expenses: expenses.filter(e => e.person_id === p.id) };
     setPeople(list => list.filter(x => x.id !== p.id)); setTherapies(list => list.filter(t => t.person_id !== p.id));
     setAppointments(list => list.filter(a => a.person_id !== p.id)); setDoses(list => list.filter(d => !gone.has(d.therapy_id)));
     const spentGone = new Set(expenses.filter(e => e.person_id === p.id).map(e => e.id));
     setExpenses(list => list.filter(e => e.person_id !== p.id)); setTaxLinks(map => new Map([...map].filter(([id]) => !spentGone.has(id))));
     setSelected(people.find(x => x.id !== p.id)?.id || null);
-    onNotify(tr('health.personDeleted'));
+    await notifyDeleted({ client, demo, table: 'health_people', id: p.id, title: p.name, message: tr('health.personDeleted'), tr, onNotify, reload: async () => { await load(); setSelected(p.id); },
+      restore: () => { setPeople(list => [...list, p]); setTherapies(list => [...list, ...before.therapies]); setAppointments(list => [...list, ...before.appointments]); setDoses(list => [...list, ...before.doses]); setExpenses(list => [...list, ...before.expenses]); setSelected(p.id); } });
   }
 
   // ===== Terapie =====
@@ -205,8 +208,10 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   async function deleteTherapy(t) {
     if (!(await askConfirm(tr('health.therapyDeleteConfirm', { name: t.name }), { danger: true }))) return;
     if (!demo) { const { error } = await client.from('health_therapies').delete().eq('id', t.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
+    const taken = doses.filter(d => d.therapy_id === t.id);
     setTherapies(list => list.filter(x => x.id !== t.id)); setDoses(list => list.filter(d => d.therapy_id !== t.id));
-    onNotify(tr('health.therapyDeleted'));
+    await notifyDeleted({ client, demo, table: 'health_therapies', id: t.id, title: t.name, message: tr('health.therapyDeleted'), tr, onNotify, reload: load,
+      restore: () => { setTherapies(list => [...list, t]); setDoses(list => [...list, ...taken]); } });
   }
 
   // Presa o saltata: la dose «in attesa» scritta dal promemoria si aggiorna; se non c'è si crea.
@@ -287,7 +292,8 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!(await askConfirm(tr('health.appointmentDeleteConfirm', { title: a.title }), { danger: true }))) return;
     if (!demo) { const { error } = await client.from('health_appointments').delete().eq('id', a.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setAppointments(list => list.filter(x => x.id !== a.id));
-    onNotify(tr('health.appointmentDeleted'));
+    await notifyDeleted({ client, demo, table: 'health_appointments', id: a.id, title: a.title, message: tr('health.appointmentDeleted'), tr, onNotify, reload: load,
+      restore: () => { setAppointments(list => [...list, a]); } });
   }
 
   // ===== Calendario vaccinale e bilanci di salute =====
@@ -586,7 +592,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
           </form>}
 
           {writable || expenses.some(e => e.person_id === person.id) ? <HealthExpenses client={client} demo={demo} user={user} homeId={homeId} person={person} appointments={appointments}
-            expenses={expenses} setExpenses={setExpenses} taxLinks={taxLinks} setTaxLinks={setTaxLinks} writable={writable} today={today} olderFrom={olderFrom} onLoadOlder={loadOlder}
+            expenses={expenses} setExpenses={setExpenses} taxLinks={taxLinks} setTaxLinks={setTaxLinks} writable={writable} today={today} olderFrom={olderFrom} onLoadOlder={loadOlder} reload={load}
             form={expenseForm} setForm={f => { setExpenseForm(f); if (f) { setTherapyForm(null); setAppointmentForm(null); } }} onNotify={onNotify} /> : null}
 
           {young(person) && <div className="health-vaccines">

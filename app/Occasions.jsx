@@ -174,7 +174,8 @@ function OccasionsSection({ client, demo, user, homeId, canWrite, members = [], 
       if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
     }
     setGifts(list => list.filter(g => g.id !== row.id));
-    onNotify(tr('occasions.giftDeleted', { title: row.title }));
+    await notifyDeleted({ client, demo, table: 'home_gifts', id: row.id, title: row.title, message: tr('occasions.giftDeleted', { title: row.title }), tr, onNotify, reload: load,
+      restore: () => { setGifts(list => [...list, row]); } });
   }
   async function saveBudget(event, o) {
     event.preventDefault();

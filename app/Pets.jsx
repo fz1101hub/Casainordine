@@ -11,6 +11,7 @@ import OlderHistory from './OlderHistory';
 import { historyStart, mergeById } from '../lib/history-window.mjs';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
+import { notifyDeleted } from './use-undo-delete';
 import { todayRome } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
 import { stockStatus, titleKey } from '../lib/stock.mjs';
@@ -215,11 +216,13 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
       const { error } = await client.from('home_pets').delete().eq('id', pet.id);
       if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
+    const gone = { tasks: tasks.filter(t => t.pet_id === pet.id), log: log.filter(l => l.pet_id === pet.id) };
     setPets(list => list.filter(p => p.id !== pet.id));
     setTasks(list => list.filter(t => t.pet_id !== pet.id));
     setLog(list => list.filter(l => l.pet_id !== pet.id));
     if (form.id === pet.id) setForm(blankPet());
-    onNotify(tr('pets.deleted'));
+    await notifyDeleted({ client, demo, table: 'home_pets', id: pet.id, title: pet.name, message: tr('pets.deleted'), tr, onNotify, reload: load,
+      restore: () => { setPets(list => [...list, pet]); setTasks(list => [...list, ...gone.tasks]); setLog(list => [...gone.log, ...list]); } });
   }
 
   async function setEnded(pet, ended) {
@@ -261,9 +264,11 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
       const { error } = await client.from('home_pet_tasks').delete().eq('id', task.id);
       if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
+    const linked = new Set(log.filter(l => l.task_id === task.id).map(l => l.id));
     setTasks(list => list.filter(t => t.id !== task.id));
     setLog(list => list.map(l => (l.task_id === task.id ? { ...l, task_id: null } : l)));
-    onNotify(tr('pets.taskDeleted'));
+    await notifyDeleted({ client, demo, table: 'home_pet_tasks', id: task.id, title: task.title, message: tr('pets.taskDeleted'), tr, onNotify, reload: load,
+      restore: () => { setTasks(list => [...list, task]); setLog(list => list.map(l => (linked.has(l.id) ? { ...l, task_id: task.id } : l))); } });
   }
 
   // Aggiorna la voce solo se nessun altro l'ha cambiata nel frattempo.
@@ -363,7 +368,8 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
       if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
     }
     setLog(list => list.filter(l => l.id !== entry.id));
-    onNotify(tr('pets.logDeleted'));
+    await notifyDeleted({ client, demo, table: 'home_pet_log', id: entry.id, title: entry.title, message: tr('pets.logDeleted'), tr, onNotify, reload: load,
+      restore: () => { setLog(list => [entry, ...list]); } });
   }
 
   const setPetField = patch => setForm(f => ({ ...f, ...patch }));

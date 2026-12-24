@@ -7,6 +7,7 @@ import { Hammer, Plus, Trash2, Pencil, FileText, Camera, Info, Check } from 'luc
 import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
+import { notifyDeleted } from './use-undo-delete';
 import { todayRome } from '../lib/dates.mjs';
 import { uploadHouseDocument, IMAGE_MIME_TYPES } from '../lib/document-upload.mjs';
 import { preparePhoto } from '../lib/image-prepare.js';
@@ -93,10 +94,13 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
     setItems(all => ({ ...all, [key]: all[key].map(row => (row.id === id ? { ...row, ...patch } : row)) }));
     return true;
   }
-  async function deleteItem(key, id) {
+  async function deleteItem(key, id, title) {
     if (!(await askConfirm(tr('project.deleteItemConfirm'), { danger: true }))) return false;
+    const row = items[key].find(x => x.id === id);
     if (!demo) { const { error } = await client.from(TABLES[key]).delete().eq('id', id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return false; } }
-    setItems(all => ({ ...all, [key]: all[key].filter(row => row.id !== id) }));
+    setItems(all => ({ ...all, [key]: all[key].filter(x => x.id !== id) }));
+    await notifyDeleted({ client, demo, table: TABLES[key], id, title, message: tr('project.itemDeleted', { title }), tr, onNotify, reload: load,
+      restore: () => { setItems(all => ({ ...all, [key]: [...all[key], row] })); } });
     return true;
   }
 
@@ -127,10 +131,12 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
   async function removeProject() {
     if (!project || !(await askConfirm(tr('project.deleteConfirm'), { danger: true }))) return;
     if (!demo) { const { error } = await client.from('home_projects').delete().eq('id', project.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
+    const gone = project, rows = Object.fromEntries(Object.entries(items).map(([key, list]) => [key, list.filter(row => row.project_id === project.id)]));
     setProjects(list => list.filter(p => p.id !== project.id));
     setItems(all => Object.fromEntries(Object.entries(all).map(([key, rows]) => [key, rows.filter(row => row.project_id !== project.id)])));
     setSelectedId(null);
-    onNotify(tr('project.deleted'));
+    await notifyDeleted({ client, demo, table: 'home_projects', id: gone.id, title: gone.title, message: tr('project.deleted'), tr, onNotify, reload: async () => { await load(); setSelectedId(gone.id); },
+      restore: () => { setProjects(list => [gone, ...list]); setItems(all => Object.fromEntries(Object.entries(all).map(([key, list]) => [key, [...list, ...(rows[key] || [])]]))); setSelectedId(gone.id); } });
   }
 
   async function setStatus(status) {
@@ -262,7 +268,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
         <ul className="project-phases">{sortPhases(own.phases).map(ph => <li key={ph.id} className={ph.done_at ? 'done' : ''}>
           <label className="extra-toggle"><input type="checkbox" checked={Boolean(ph.done_at)} disabled={!writable} onChange={() => updateItem('phases', ph.id, { done_at: ph.done_at ? null : new Date().toISOString() })} /> {ph.title}</label>
           <small>{ph.due_on ? day(ph.due_on) : ''}</small>
-          {writable && <button className="icon-button danger" aria-label={tr('project.deletePhaseNamed', { name: ph.title })} title={tr('project.delete')} onClick={() => deleteItem('phases', ph.id)}><Trash2 size={14} /></button>}
+          {writable && <button className="icon-button danger" aria-label={tr('project.deletePhaseNamed', { name: ph.title })} title={tr('project.delete')} onClick={() => deleteItem('phases', ph.id, ph.title)}><Trash2 size={14} /></button>}
         </li>)}</ul>
         {writable && <form className="project-inline" onSubmit={addPhase}>
           <input aria-label={tr('project.phaseTitle')} placeholder={tr('project.phasePlaceholder')} maxLength={PROJECT_LIMITS.phase} value={phase.title} onChange={e => set(setPhase)({ title: e.target.value })} />
@@ -277,7 +283,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
             {q.document_id && docs[q.document_id]?.url && <> · <a href={docs[q.document_id].url} target="_blank" rel="noopener noreferrer"><FileText size={13} /> {tr('project.openFile')}</a></>}</span>
           <span className="extra-buttons">
             <select aria-label={tr('project.quoteStatusNamed', { name: supplierName(q) })} value={q.status} disabled={!writable} onChange={e => updateItem('quotes', q.id, { status: e.target.value })}>{QUOTE_STATUSES.map(s => <option key={s} value={s}>{tr('project.quote.' + s)}</option>)}</select>
-            {writable && <button className="icon-button danger" aria-label={tr('project.deleteQuoteNamed', { name: supplierName(q) })} title={tr('project.delete')} onClick={() => deleteItem('quotes', q.id)}><Trash2 size={14} /></button>}
+            {writable && <button className="icon-button danger" aria-label={tr('project.deleteQuoteNamed', { name: supplierName(q) })} title={tr('project.delete')} onClick={() => deleteItem('quotes', q.id, supplierName(q))}><Trash2 size={14} /></button>}
           </span>
         </li>)}</ul>
         {writable && <form className="extra-form project-subform" onSubmit={addQuote}>
@@ -297,7 +303,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
         {!own.expenses.length && <p className="muted">{tr('project.noExpenses')}</p>}
         <ul className="project-rows">{[...own.expenses].sort((a, b) => String(b.paid_on).localeCompare(String(a.paid_on))).map(x => <li key={x.id}>
           <span><b>{x.description}</b> · {day(x.paid_on)}{x.quote_id ? ' · ' + tr('project.forQuote', { supplier: supplierName(own.quotes.find(q => q.id === x.quote_id) || {}) }) : ''}</span>
-          <span className="extra-buttons"><strong>{money(Number(x.amount))}</strong>{writable && <button className="icon-button danger" aria-label={tr('project.deleteExpenseNamed', { name: x.description })} title={tr('project.delete')} onClick={() => deleteItem('expenses', x.id)}><Trash2 size={14} /></button>}</span>
+          <span className="extra-buttons"><strong>{money(Number(x.amount))}</strong>{writable && <button className="icon-button danger" aria-label={tr('project.deleteExpenseNamed', { name: x.description })} title={tr('project.delete')} onClick={() => deleteItem('expenses', x.id, x.description)}><Trash2 size={14} /></button>}</span>
         </li>)}</ul>
         {writable && <form className="extra-form project-subform" onSubmit={addExpense}>
           <Field label={tr('project.expenseDescription')}><input required minLength={2} maxLength={PROJECT_LIMITS.expense} value={expense.description} placeholder={tr('project.expensePlaceholder')} onChange={e => set(setExpense)({ description: e.target.value })} /></Field>

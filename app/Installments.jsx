@@ -10,6 +10,7 @@ import { CalendarClock, Plus, Pencil, Trash2, Info, Check, Undo2, Wallet, Archiv
 import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
+import { notifyDeleted } from './use-undo-delete';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
 import DecimalInput from './DecimalInput';
@@ -105,8 +106,10 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
   async function deletePlan(plan) {
     if (!(await askConfirm(tr('inst.planDeleteConfirm', { title: plan.title }), { danger: true }))) return;
     if (!demo) { const { error } = await client.from('payment_plans').delete().eq('id', plan.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
+    const gone = items.filter(i => i.plan_id === plan.id);
     setPlans(list => list.filter(p => p.id !== plan.id)); setItems(list => list.filter(i => i.plan_id !== plan.id));
-    onNotify(tr('inst.planDeleted'));
+    await notifyDeleted({ client, demo, table: 'payment_plans', id: plan.id, title: plan.title, message: tr('inst.planDeleted'), tr, onNotify, reload: load,
+      restore: () => { setPlans(list => [...list, plan]); setItems(list => [...list, ...gone]); } });
   }
 
   // ===== Modelli di rate =====
@@ -189,7 +192,8 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
     if (!(await askConfirm(tr('inst.itemDeleteConfirm', { label: inst.label }), { danger: true }))) return;
     if (!demo) { const { error } = await client.from('payment_installments').delete().eq('id', inst.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
     setItems(list => list.filter(i => i.id !== inst.id));
-    onNotify(tr('inst.itemDeleted'));
+    await notifyDeleted({ client, demo, table: 'payment_installments', id: inst.id, title: inst.label, message: tr('inst.itemDeleted'), tr, onNotify, reload: load,
+      restore: () => { setItems(list => [...list, inst]); } });
   }
   // where: «agenda» o «plan»: il modulo si apre solo dove si è premuto.
   const openPay = (inst, where) => { setItemForm(null); setGen(null); setPayForm({ id: inst.id, where, date: inst.due_on <= today ? inst.due_on : today, amount: inst.amount_cents ? (inst.amount_cents / 100).toFixed(2) : '' }); };

@@ -144,7 +144,8 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
       if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
     }
     setEntries(list => list.filter(e => e.id !== row.id));
-    onNotify(tr('staff.entryDeleted'));
+    await notifyDeleted({ client, demo, table: 'home_worker_entries', id: row.id, title: entryTitle(row), message: tr('staff.entryDeleted'), tr, onNotify, reload: load,
+      restore: () => { setEntries(list => [row, ...list]); } });
   }
 
   const entryTitle = row => (row.kind === 'hours' ? tr('staff.entryHours', { hours: number(row.hours), date: day(row.on_date) })

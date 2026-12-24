@@ -318,6 +318,10 @@ jobs:
       - name: Oggi in casa
         timeout-minutes: 4
         run: node scripts/prove-home-oggi.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      # «Annulla» quasi dappertutto: 14 tipi di voci eliminate e rimesse con le righe collegate, Cronologia.
+      - name: Annulla dappertutto
+        timeout-minutes: 5
+        run: node scripts/prove-annulla-dappertutto.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
   supabase-locale:
     # Supabase vero (Auth, PostgREST, database) in uno stack locale usa-e-getta: tutte le migrazioni
