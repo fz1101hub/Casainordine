@@ -11,6 +11,7 @@ import {foodEvents} from '../../../../lib/food.mjs';
 import {occasionEvents} from '../../../../lib/occasions.mjs';
 import {condoEvents} from '../../../../lib/condo.mjs';
 import {allowanceEvents} from '../../../../lib/allowance.mjs';
+import {loanEvents} from '../../../../lib/loans.mjs';
 
 // Interventi del giardino e dell'orto dello spazio personale e delle case: se le tabelle non ci sono
 // ancora (migrazione v57 non eseguita) il calendario resta quello delle bollette.
@@ -91,7 +92,7 @@ async function householdEvents(admin,userId,homes,today){
   }catch(error){if(['42P01','PGRST205','42703','PGRST204'].includes(error?.code))return [];throw error;}
  };
  const out=[];
- const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances]=await Promise.all([
+ const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances,loans]=await Promise.all([
   scoped('home_waste_rules','id,user_id,home_id,kind,label,weekdays,every_weeks,start_on'),
   scoped('home_waste_days','id,user_id,home_id,type,rule_id,on_date,to_date,notes,done',q=>q.or(`on_date.gte.${today},to_date.gte.${today}`)),
   scoped('home_chores','id,user_id,home_id,title,every_days,next_on,people,turn',q=>q.gte('next_on',addDaysISO(today,-7)).lte('next_on',addDaysISO(today,30))),
@@ -106,7 +107,9 @@ async function householdEvents(admin,userId,homes,today){
   scoped('home_condo_meetings','id,user_id,home_id,condo_id,first_on,first_time,second_on,second_time,place,minutes_on',q=>q.gte('first_on',addDaysISO(today,-366))),
   scoped('home_condo_decisions','id,user_id,home_id,condo_id,meeting_id,kind,title,decided_on,vote,status,starts_on,ends_on',q=>q.neq('status','cancelled')),
   // Paghetta dei figli (dalla v89): le prossime.
-  scoped('home_allowances','id,user_id,home_id,name,amount_cents,every,day,next_on',q=>q.not('next_on','is',null))]);
+  scoped('home_allowances','id,user_id,home_id,name,amount_cents,every,day,next_on',q=>q.not('next_on','is',null)),
+  // Prestiti e chiavi (dalla v90): quello che deve ancora tornare.
+  scoped('home_loans','id,user_id,home_id,kind,title,person,due_on,returned_on',q=>q.is('returned_on',null).gte('due_on',addDaysISO(today,-30)))]);
  const rulesBy=bySpace(rules),daysBy=bySpace(days);
  for(const space of new Set([...rulesBy.keys(),...daysBy.keys()]))for(const e of wasteEvents(rulesBy.get(space)||[],daysBy.get(space)||[],today,addDaysISO(today,60)))
   out.push({uid:`waste-${space.replace(':','-')}-${e.id}`,date:e.date,...(e.sub==='bulky'?{key:e.notes?'bulkyNotes':'bulky',params:{notes:e.notes}}:{key:'waste',params:{wasteRules:e.rules}})});
@@ -122,6 +125,7 @@ async function householdEvents(admin,userId,homes,today){
  for(const e of condoEvents({condos,meetings:condoMeetings,decisions:condoDecisions},today,addDaysISO(today,365)))
   out.push({uid:`condo-${e.id}`,date:e.date,key:'condo',params:{condoSub:e.sub,name:e.title||e.condo,where:[e.time,e.place].filter(Boolean).join(', ')}});
  for(const e of allowanceEvents(allowances,[],today,addDaysISO(today,60)))out.push({uid:`allowance-${e.id}`,date:e.date,key:'allowance',params:{name:e.name,allowanceCents:e.cents}});
+ for(const e of loanEvents(loans,addDaysISO(today,-30),addDaysISO(today,365)))out.push({uid:`loan-${e.id}`,date:e.date,key:'loan',params:{loanKind:e.kind,title:e.title,person:e.person}});
  return out.sort((a,b)=>a.date.localeCompare(b.date)||a.uid.localeCompare(b.uid)).slice(0,3000);
 }
 export const runtime='nodejs';

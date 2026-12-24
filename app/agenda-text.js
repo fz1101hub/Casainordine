@@ -13,10 +13,12 @@ export function agendaTitle(item, tr, { tax = false, doc = false, waste = false 
   if (item.kind === 'condo') return tr('agenda.condo.' + item.sub, { name: item.title });
   if (item.kind === 'occasion') return tr('agenda.occasion.' + item.sub, { name: item.title });
   if (item.kind === 'allowance') return tr('agenda.allowance', { name: item.title });
+  if (item.kind === 'loan') return tr('agenda.loan.' + item.sub, { what: item.title });
   return item.title || tr('agenda.kind.' + item.kind);
 }
 export function agendaExtra(item, tr) {
   if (item.kind === 'chore') return tr('agenda.turnOf', { name: item.detail });
+  if (item.kind === 'loan') return tr(item.sub === 'borrowed' ? 'agenda.loan.to' : 'agenda.loan.from', { person: item.detail });
   if (item.kind === 'meal') return tr('agenda.meal.' + item.slot);
   if (item.kind === 'staff' && item.sub === 'inps') return tr('agenda.quarter', { quarter: item.quarter, year: item.year });
   if (item.kind === 'occasion' && item.years) return tr('agenda.years', { count: item.years });

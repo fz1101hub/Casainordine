@@ -326,6 +326,10 @@ jobs:
       - name: Paghetta dei figli
         timeout-minutes: 5
         run: node scripts/prove-paghetta.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      # Prestiti e chiavi: chi ha che cosa, ritardi, «Restituito», copie delle chiavi, Home e ricerca.
+      - name: Prestiti e chiavi
+        timeout-minutes: 4
+        run: node scripts/prove-prestiti-chiavi.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
   supabase-locale:
     # Supabase vero (Auth, PostgREST, database) in uno stack locale usa-e-getta: tutte le migrazioni
