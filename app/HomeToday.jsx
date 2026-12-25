@@ -12,7 +12,7 @@ import { loadHousehold } from '../lib/household-sources.mjs';
 import { homeToday, HOME_TODAY_DAYS, HOME_TODAY_GROUPS } from '../lib/home-today.mjs';
 import { markChoreDone, undoChoreDone } from '../lib/chore-actions.mjs';
 import { useLatestRequest } from './use-stable';
-import { agendaTitle, agendaExtra } from './agenda-text';
+import { agendaTitle, agendaExtra } from '../lib/agenda-text.mjs';
 
 const ICONS = { waste: Recycle, chore: Repeat, meal: UtensilsCrossed, food: CalendarClock, occasion: Cake, condo: Building, staff: HandCoins, allowance: PiggyBank, loan: Handshake, school: GraduationCap, event: CalendarHeart, note: MessageSquareText, voucher: Ticket };
 const SHOWN = 6;

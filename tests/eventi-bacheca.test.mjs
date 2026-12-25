@@ -8,7 +8,7 @@ import { noteAlertCopy, runNoteAlerts } from '../lib/note-alerts.mjs';
 import { agendaItems } from '../lib/agenda.mjs';
 import { homeToday } from '../lib/home-today.mjs';
 import { prepareRows } from '../lib/backup-restore.mjs';
-import { agendaExtra } from '../app/agenda-text.js';
+import { agendaExtra } from '../lib/agenda-text.mjs';
 import { TRANSLATIONS, translate } from '../lib/i18n.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'), it = (k, p) => translate('it', k, p);

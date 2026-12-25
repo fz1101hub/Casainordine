@@ -6,7 +6,7 @@ import { schoolAlertCopy, processSchoolAlerts } from '../lib/school-alerts.mjs';
 import { agendaItems } from '../lib/agenda.mjs';
 import { homeToday } from '../lib/home-today.mjs';
 import { calendarText } from '../lib/calendar.mjs';
-import { agendaTitle, agendaExtra } from '../app/agenda-text.js';
+import { agendaTitle, agendaExtra } from '../lib/agenda-text.mjs';
 import { MENU_GROUPS } from '../lib/menu-groups.mjs';
 import { TRANSLATIONS, translate } from '../lib/i18n.mjs';
 
