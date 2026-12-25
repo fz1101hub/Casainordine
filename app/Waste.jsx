@@ -9,6 +9,7 @@ import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
+import { eveningHour } from '../lib/evening-hours.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
 import {
@@ -27,7 +28,7 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 function WasteSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, locale, date } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
-  const [rules, setRules] = useState([]), [days, setDays] = useState([]), [hour, setHour] = useState(20);
+  const [rules, setRules] = useState([]), [days, setDays] = useState([]), [hour, setHour] = useState(20), [evening, setEvening] = useState(null);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
   const today = todayRome();
   const [form, setForm] = useState(blankRule()), [dayForm, setDayForm] = useState(blankDay(today));
@@ -50,7 +51,7 @@ function WasteSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     const [r, d, p] = await Promise.all([
       scope(client.from('home_waste_rules').select('*')).order('created_at').order('id').limit(WASTE_LIMITS.rules + 10),
       scope(client.from('home_waste_days').select('*')).or(`on_date.gte.${from},to_date.gte.${from}`).order('on_date').order('id').limit(WASTE_LIMITS.days),
-      client.from('user_alert_preferences').select('waste_hour').eq('user_id', user.id).maybeSingle(),
+      client.from('user_alert_preferences').select('*').eq('user_id', user.id).maybeSingle(),
     ]);
     if (!fresh()) return;
     setLoading(false);
@@ -60,7 +61,7 @@ function WasteSection({ client, demo, user, homeId, canWrite, onNotify = () => {
       return;
     }
     setMissing(false); setRules(r.data || []); setDays(d.data || []);
-    setHour(wasteHour(p.error ? null : p.data?.waste_hour));
+    setHour(wasteHour(p.error ? null : p.data?.waste_hour)); setEvening(eveningHour(p.data?.evening_hour));
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setRules([]); setDays([]); setForm(blankRule()); setDayForm(blankDay(todayRome())); load(); }, [load]);
 
@@ -211,7 +212,7 @@ function WasteSection({ client, demo, user, homeId, canWrite, onNotify = () => {
           <h3><BellRing size={16} /> {tr('waste.reminder')}</h3>
           <Field label={tr('waste.hour')}><select value={String(hour)} disabled={!demo && !user?.id} onChange={e => saveHour(e.target.value)}>
             {WASTE_HOURS.map(h => <option key={h} value={h}>{`${h}:00`}</option>)}</select></Field>
-          <small className="muted">{tr('waste.hourHelp')}</small>
+          <small className="muted">{evening === null ? tr('waste.hourHelp') : tr('waste.inEvening', { hour: `${evening}:00` })}</small>
         </div>
       </section>
 

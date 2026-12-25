@@ -102,6 +102,7 @@
     "test:guide": "node scripts/prove-guida-ospiti.mjs",
     "test:board": "node scripts/prove-eventi-bacheca.mjs",
     "test:cards": "node scripts/prove-tessere-buoni.mjs",
+    "test:evening": "node scripts/prove-avviso-sera.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",
     "test:supabase-local": "bash scripts/supabase-locale.sh"

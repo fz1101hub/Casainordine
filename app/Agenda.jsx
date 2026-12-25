@@ -10,7 +10,7 @@ import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
 import { AGENDA_KINDS, AGENDA_LATE_DAYS, agendaKinds, savedAgendaKinds, agendaRange, agendaDays, agendaItems, agendaByDay, agendaTotal, shiftAnchor, weeklySheet, weekStart } from '../lib/agenda.mjs';
 import { loadHousehold } from '../lib/household-sources.mjs';
-import { agendaTitle, agendaExtra } from './agenda-text';
+import { agendaTitle, agendaExtra } from '../lib/agenda-text.mjs';
 import WeeklySheet from './WeeklySheet';
 
 const MISSING = new Set(['42P01', 'PGRST205', '42703']);
