@@ -12,6 +12,7 @@ import {occasionEvents} from '../../../../lib/occasions.mjs';
 import {condoEvents} from '../../../../lib/condo.mjs';
 import {allowanceEvents} from '../../../../lib/allowance.mjs';
 import {loanEvents} from '../../../../lib/loans.mjs';
+import {schoolEvents} from '../../../../lib/school.mjs';
 
 // Interventi del giardino e dell'orto dello spazio personale e delle case: se le tabelle non ci sono
 // ancora (migrazione v57 non eseguita) il calendario resta quello delle bollette.
@@ -92,7 +93,7 @@ async function householdEvents(admin,userId,homes,today){
   }catch(error){if(['42P01','PGRST205','42703','PGRST204'].includes(error?.code))return [];throw error;}
  };
  const out=[];
- const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances,loans]=await Promise.all([
+ const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances,loans,students]=await Promise.all([
   scoped('home_waste_rules','id,user_id,home_id,kind,label,weekdays,every_weeks,start_on'),
   scoped('home_waste_days','id,user_id,home_id,type,rule_id,on_date,to_date,notes,done',q=>q.or(`on_date.gte.${today},to_date.gte.${today}`)),
   scoped('home_chores','id,user_id,home_id,title,every_days,next_on,people,turn',q=>q.gte('next_on',addDaysISO(today,-7)).lte('next_on',addDaysISO(today,30))),
@@ -109,7 +110,9 @@ async function householdEvents(admin,userId,homes,today){
   // Paghetta dei figli (dalla v89): le prossime.
   scoped('home_allowances','id,user_id,home_id,name,amount_cents,every,day,next_on',q=>q.not('next_on','is',null)),
   // Prestiti e chiavi (dalla v90): quello che deve ancora tornare.
-  scoped('home_loans','id,user_id,home_id,kind,title,person,due_on,returned_on',q=>q.is('returned_on',null).gte('due_on',addDaysISO(today,-30)))]);
+  scoped('home_loans','id,user_id,home_id,kind,title,person,due_on,returned_on',q=>q.is('returned_on',null).gte('due_on',addDaysISO(today,-30))),
+  // Scuola e attività dei figli (dalla v92): appuntamenti di un anno, sport e corsi dei prossimi 60 giorni.
+  scoped('home_students','id,user_id,home_id,name,term_start,term_end')]);
  const rulesBy=bySpace(rules),daysBy=bySpace(days);
  for(const space of new Set([...rulesBy.keys(),...daysBy.keys()]))for(const e of wasteEvents(rulesBy.get(space)||[],daysBy.get(space)||[],today,addDaysISO(today,60)))
   out.push({uid:`waste-${space.replace(':','-')}-${e.id}`,date:e.date,...(e.sub==='bulky'?{key:e.notes?'bulkyNotes':'bulky',params:{notes:e.notes}}:{key:'waste',params:{wasteRules:e.rules}})});
@@ -126,6 +129,15 @@ async function householdEvents(admin,userId,homes,today){
   out.push({uid:`condo-${e.id}`,date:e.date,key:'condo',params:{condoSub:e.sub,name:e.title||e.condo,where:[e.time,e.place].filter(Boolean).join(', ')}});
  for(const e of allowanceEvents(allowances,[],today,addDaysISO(today,60)))out.push({uid:`allowance-${e.id}`,date:e.date,key:'allowance',params:{name:e.name,allowanceCents:e.cents}});
  for(const e of loanEvents(loans,addDaysISO(today,-30),addDaysISO(today,365)))out.push({uid:`loan-${e.id}`,date:e.date,key:'loan',params:{loanKind:e.kind,title:e.title,person:e.person}});
+ if(students.length){
+  const ids=students.map(s=>s.id),until=addDaysISO(today,365);
+  const [slots,rides,events]=await Promise.all([
+   readIn(admin,'home_student_slots','id,student_id,kind,weekday,title,starts,ends,place,takes,collects,from_on,until_on','student_id',ids,q=>q.order('id')),
+   readIn(admin,'home_student_rides','id,student_id,slot_id,on_date,takes,collects','student_id',ids,q=>q.gte('on_date',today).order('id')),
+   readIn(admin,'home_student_events','id,student_id,kind,title,on_date,until_on,at_time,stops_activities,done_on','student_id',ids,q=>q.lte('on_date',until).or(`on_date.gte.${today},until_on.gte.${today}`).order('id'))]);
+  for(const e of schoolEvents(students,{slots:slots.filter(s=>s.kind==='activity'),rides,events},today,addDaysISO(today,60)))out.push({uid:`school-${e.id}`,date:e.date,key:'school',params:{schoolSub:e.sub,title:e.title,name:e.name,time:e.time,place:e.place}});
+  for(const e of schoolEvents(students,{events},addDaysISO(today,61),until))out.push({uid:`school-${e.id}`,date:e.date,key:'school',params:{schoolSub:e.sub,title:e.title,name:e.name,time:e.time,place:e.place}});
+ }
  return out.sort((a,b)=>a.date.localeCompare(b.date)||a.uid.localeCompare(b.uid)).slice(0,3000);
 }
 export const runtime='nodejs';

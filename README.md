@@ -74,6 +74,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 59. `migrate_v89_paghetta.sql`: paghetta dei figli (importo e giorno fisso, movimenti, obiettivi; `v89_allowance_credit` la segna nel suo giorno), compenso delle faccende a turno (`home_chores.reward_cents`, con `v80_chore_done`), notifiche e avviso `allowance`.
 60. `migrate_v90_prestiti_chiavi.sql`: prestiti (dati e presi) e copie delle chiavi, con chi le ha, da quando e quando devono tornare, notifiche e avviso `loan`.
 61. `migrate_v91_menu_su_misura.sql`: menu su misura, per persona: sezioni preferite in alto e sezioni nascoste (dati e avvisi restano).
+62. `migrate_v92_scuola_figli.sql`: scuola e attività dei figli (senza account): settimana tipo, chi accompagna e va a prendere, verifiche, gite e chiusure, notifiche e avviso `school`.
 
 Ogni script è in una sola transazione e si può rieseguire. Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 

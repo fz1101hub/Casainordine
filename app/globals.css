@@ -1191,3 +1191,22 @@ label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--gr
 .menu-star{min-width:36px;min-height:36px}
 .menu-star.on{color:var(--green)}
 .menu-star.on svg{fill:currentColor}
+
+/* Scuola e attività dei figli (25 dicembre 2026) */
+.agenda-school{--agenda-color:var(--t-bd-0369a1)}
+.school-week-head{display:flex;justify-content:space-between;align-items:center;gap:.8rem;flex-wrap:wrap;margin-bottom:.8rem}.school-week-head h2{margin:0}.school-week-head .extra-buttons{align-items:center}
+.school-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:.9rem}
+.school-day{border:1px solid var(--line);border-radius:12px;padding:.8rem .9rem;min-width:0}.school-day h3{margin:0 0 .4rem;font-size:.95rem}.school-day h3::first-letter,.school-slot::first-letter{text-transform:uppercase}
+.school-today{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.school-list{list-style:none;margin:0 0 .8rem;padding:0}.school-day .school-list{margin:0}
+.school-list>li{padding:.6rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.school-list>li:first-child{border-top:0}
+.school-line{display:flex;gap:.7rem;align-items:flex-start}.school-line>div:not(.extra-buttons){flex:1;min-width:0;display:flex;flex-direction:column;gap:.2rem}.school-line b{font-size:14px}.school-line small{font-size:12px;line-height:1.5;color:var(--muted)}.school-line small svg{vertical-align:-2px}
+.school-line .extra-pill{font-size:12px;display:inline-block;white-space:nowrap}.school-line>.extra-buttons,.school-line>.btn{flex:none}
+.school-time{flex:none;font-size:12px;font-weight:700;color:var(--green)}
+.school-event .school-line b{overflow-wrap:anywhere}
+.school-event b.school-slot{display:inline-block}
+.school-done b{text-decoration:line-through;font-weight:500}
+.school-form{margin-top:.8rem;padding:.9rem;border:1px solid var(--line);border-radius:10px}.school-form h3,.school-form h4{margin:0}
+.school-weekdays{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.3rem 1rem;min-width:0}.school-weekdays legend{font-weight:600;font-size:12px;padding:0 0 .3rem}
+.school-actions{flex-wrap:wrap;align-items:center}.school-past{margin-bottom:.8rem}.school-past summary{cursor:pointer;font-size:13px}
+.school-item .school-line{flex-wrap:wrap;gap:.1rem .7rem}.school-item .school-time{width:100%;padding:0}

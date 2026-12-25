@@ -17,6 +17,7 @@ test('ogni eliminazione dell\'app ha «Annulla» o un motivo per non averlo', ()
     home_lease_photos: 'foto di un verbale che riguarda due parti', home_leases: 'contratto con un\'altra persona: sparisce per entrambi',
     home_seasonal_done: 'toglie solo la spunta: si rimette con un tocco', home_chore_log: 'è già «Annulla» di «Fatto»',
     home_gift_budgets: 'campo di un modulo: svuotarlo toglie la riga', home_professional_notes: 'campo di un modulo: svuotarlo toglie la riga',
+    home_student_rides: 'chi accompagna un giorno solo: «Come al solito» toglie il cambio, si riscrive con un tocco',
     home_invites: 'invito revocato: il codice non deve tornare valido', push_subscriptions: 'notifiche di questo dispositivo: si riattivano con un tocco',
     integration_keys: 'chiave revocata: non deve tornare valida', calendar_feeds: 'link revocato: non deve tornare valido',
     mail_oauth_states: 'collegamento di una casella', mail_connections: 'accesso a una casella: si ricollega', mail_connection_attempts: 'collegamento di una casella',
@@ -30,7 +31,7 @@ test('ogni eliminazione dell\'app ha «Annulla» o un motivo per non averlo', ()
   assert.deepEqual(missing, []);
   assert.deepEqual(Object.keys(REASONS).filter(t => !found.has(t)), [], 'motivi non più usati');
   // Le schede che eliminano dalle sezioni mostrano l'avviso con «Annulla».
-  for (const name of ['Automations', 'FamilyDocuments', 'Garden', 'Health', 'HealthExpenses', 'Installments', 'Pets', 'Professionals', 'Projects', 'Stock', 'Taxes', 'Staff', 'Occasions'])
+  for (const name of ['Automations', 'FamilyDocuments', 'Garden', 'Health', 'HealthExpenses', 'Installments', 'Pets', 'Professionals', 'Projects', 'Stock', 'Taxes', 'Staff', 'Occasions', 'School'])
     assert.match(read(`app/${name}.jsx`), /await notifyDeleted\(\{/, name);
 });
 
