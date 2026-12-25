@@ -56,8 +56,8 @@ try {
   await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
   await page.unroute('**/rest/v1/bills?*');
 
-  // 2. Errore da solo (dati riletti tornando sull'app, senza rete), poi un pagamento 2 secondi dopo:
-  //    insieme. Si sposta l'orologio della pagina (Date.now) invece di aspettare.
+  // 2. Errore da solo (dati riletti tornando sull'app, senza rete), poi un pagamento 2 secondi dopo: è un'altra
+  //    azione, quindi il messaggio di prima se ne va (audit del 25 dicembre 2026). Si sposta l'orologio della pagina (Date.now) invece di aspettare.
   const at = ms => page.clock.setFixedTime(new Date(Date.parse('2026-12-01T09:00:00Z') + ms));
   const reloadFails = async ms => {
     // Si chiude l'avviso di prima, così si aspetta quello nuovo.
@@ -74,7 +74,7 @@ try {
   await main.locator('.bills-table tr', { hasText: 'Gas' }).locator('.pay-action').click();
   await page.waitForTimeout(1200);
   const pair = await toastText();
-  check(pair.startsWith(tr('v32.payment.paid')) && pair.includes(loadErrorStart) && await toast.getAttribute('role') === 'alert', `2 secondi dopo l'errore: insieme («${pair}»)`);
+  check(pair === tr('v32.payment.paid') && await toast.getAttribute('role') !== 'alert' && await page.locator('.toast-region[role="status"] .toast').count() === 1, `2 secondi dopo l'errore: solo la riuscita, nella zona degli avvisi («${pair}»)`);
 
   // 3. Oltre 15 secondi dall'errore: il messaggio nuovo non si porta dietro quello vecchio.
   await reloadFails(5 * 60_000);
@@ -82,7 +82,7 @@ try {
   await main.locator('.bills-table tr', { hasText: 'Acqua' }).locator('.pay-action').click();
   await page.waitForTimeout(1200);
   const later = await toastText();
-  check(later === tr('v32.payment.paid') && await toast.getAttribute('role') === 'status', `16 secondi dopo: solo «${tr('v32.payment.paid')}» («${later}»)`);
+  check(later === tr('v32.payment.paid') && await toast.getAttribute('role') !== 'alert', `16 secondi dopo: solo «${tr('v32.payment.paid')}» («${later}»)`);
 
   // Due riuscite di fila: la seconda sostituisce la prima, senza accodarsi.
   await main.locator('.bills-table tr', { hasText: 'Telefono' }).locator('.pay-action').click();
@@ -101,10 +101,11 @@ try {
   await form.getByLabel(tr('extra.contracts.renewal'), { exact: true }).fill('2027-12-31');
   await form.getByRole('button', { name: tr('extra.contracts.add') }).click();
   // supabase-js riprova la lettura (1, 2 e 4 secondi): si aspetta l'avviso di errore.
-  await page.waitForFunction(text => document.querySelector('.toast')?.textContent.includes(text), tr('extra.errors.migration'), { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(text => document.querySelector('.toast')?.textContent.includes(text), tr('errors.generic'), { timeout: 15000 }).catch(() => {});
   const section = await toastText();
-  check(section.startsWith(tr('extra.contracts.saved')) && section.includes(tr('extra.errors.migration')), `sezione: riuscita ed errore insieme («${section}»)`);
+  check(section.startsWith(tr('extra.contracts.saved')) && section.includes(tr('errors.generic')), `sezione: riuscita ed errore insieme («${section}»)`);
   check(await toast.getAttribute('role') === 'alert', 'sezione: è un errore');
+  check((await main.innerText()).includes(tr('general.readPartial')), 'e la sezione dice che i dati possono non essere completi, con «Riprova»');
   check(fake.rows('home_contracts').some(c => c.supplier === 'Luce Casa'), 'il contratto è salvato davvero');
   await page.unroute('**/rest/v1/home_contracts?*');
   const unexpected = ui.errors.filter(e => !/503|non disponibile/i.test(e));

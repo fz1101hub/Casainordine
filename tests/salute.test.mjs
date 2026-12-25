@@ -126,6 +126,8 @@ function fakeAdmin(tables) {
         eq(c, v) { filters.push(r => r[c] === v); return builder; },
         is(c, v) { filters.push(r => (r[c] ?? null) === v); return builder; },
         not(c, op, v) { filters.push(r => (r[c] ?? null) !== v); return builder; },
+        // end_on.is.null,end_on.gte.<data>
+        or(text) { const tests = text.split(',').map(part => { const [c, op, v] = part.split('.'); return r => (op === 'is' ? (r[c] ?? null) === null : op === 'gte' ? r[c] != null && r[c] >= v : r[c] === v); }); filters.push(r => tests.some(t => t(r))); return builder; },
         in(c, vs) { filters.push(r => vs.includes(r[c])); return builder; },
         gte(c, v) { filters.push(r => r[c] >= v); return builder; },
         lte(c, v) { filters.push(r => r[c] <= v); return builder; },

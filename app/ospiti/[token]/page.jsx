@@ -16,16 +16,18 @@ async function language() { return acceptedLanguage((await headers()).get('accep
 export async function generateMetadata() {
   return { title: translate(await language(), 'guest.metaTitle'), description: '', robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
+// null: il link non vale; 'later': il database non risponde, e dire «è scaduto» sarebbe falso.
 async function open(token) {
   if (!GUEST_TOKEN.test(token || '')) return null;
   try {
     const { data, error } = await getAdmin().rpc('v93_guide_open', { p_hash: hashToken(token) });
-    return error || !data ? null : data;
-  } catch { return null; }
+    if (error) throw error;
+    return data || null;
+  } catch (error) { console.error('[guida]', String(error?.message || error).slice(0, 160)); return 'later'; }
 }
 export default async function GuestPage({ params }) {
   const { token } = await params, guide = await open(token), lang = await language(), t = (key, values) => translate(lang, key, values);
-  if (!guide) return <main className="guest-page" lang={localeFor(lang)}><section className="panel"><h1>{t('guest.heading')}</h1><p>{t('guest.unavailable')}</p></section></main>;
+  if (!guide || guide === 'later') return <main className="guest-page" lang={localeFor(lang)}><section className="panel"><h1>{t('guest.heading')}</h1><p>{t(guide ? 'share.tryLater' : 'guest.unavailable')}</p></section></main>;
   const { infos, phones } = guideParts((guide.items || []).map((item, n) => ({ ...item, id: String(n), position: n })));
   const code = wifiCode(guide), image = code ? await QRCode.toDataURL(code, { errorCorrectionLevel: 'M', width: 360, margin: 2 }).catch(() => '') : '';
   // Al posto di {date} va la data, che nel browser può aggiungere l'ora del dispositivo.

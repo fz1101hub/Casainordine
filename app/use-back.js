@@ -3,35 +3,50 @@ import {useEffect,useRef} from 'react';
 
 // Il tasto (o il gesto) Indietro del telefono: chiude la finestra aperta, o torna alla sezione di prima. L'app è una
 // pagina sola e non lasciava voci nella cronologia: Indietro usciva sempre (audit del 25 dicembre 2026). Ogni
-// sezione aperta e ogni finestra è una voce; l'indirizzo non cambia. Una finestra chiusa con i suoi pulsanti toglie
-// la sua voce; se insieme si cambia sezione, la voce passa alla sezione nuova.
+// sezione aperta e ogni finestra è una voce; l'indirizzo non cambia. Una finestra chiusa con i suoi pulsanti lascia
+// una voce che non serve più (spare): la prende la sezione o la finestra che si apre subito dopo, altrimenti si toglie.
 const layers=[];
-let skip=0,leaving=null,openPage=null,page='dashboard';
-const entry=extra=>({casa:{page,...extra}});
+let spare=0,skip=0,moving=false,tidyTimer=null,arriving=null,openPage=null,page='dashboard';
+const entry=layer=>({casa:layer?{page,layer:true}:{page}});
+const stop=()=>{moving=false;};
+function place(state){
+ if(moving){setTimeout(()=>place(state),20);return;}
+ if(spare>0){spare--;window.history.replaceState(state,'');}else window.history.pushState(state,'');
+}
+function tidy(){
+ clearTimeout(tidyTimer);
+ tidyTimer=setTimeout(()=>{
+  if(spare<=0||moving)return;
+  const count=spare;spare=0;skip++;moving=true;
+  window.history.go(-count);
+  setTimeout(()=>{if(moving){skip=0;stop();}},600);
+ },80);
+}
 function onPop(event){
- if(skip){skip--;return;}
+ if(skip>0){skip--;stop();return;}
  const top=layers.at(-1);
  if(top){
   top.entry=false;
   // Se resta aperta («Resta qui») la sua voce si rimette.
-  Promise.resolve(top.close()).finally(()=>setTimeout(()=>{if(layers.includes(top)&&!top.entry){window.history.pushState(entry({layer:true}),'');top.entry=true;}},60));
+  Promise.resolve(top.close()).finally(()=>setTimeout(()=>{if(layers.includes(top)&&!top.entry){top.entry=true;place(entry(true));}},60));
   return;
  }
  const wanted=event.state?.casa?.page;
  if(!wanted||wanted===page)return;
- Promise.resolve(openPage?.(wanted)).then(ok=>{if(ok===false)window.history.pushState(entry(),'');});
+ arriving=wanted;
+ Promise.resolve(openPage?.(wanted)).then(ok=>{arriving=ok===false?null:arriving;if(ok===false)place(entry());});
 }
-// Una finestra: aperta mette la sua voce, chiusa la toglie.
+// Una finestra: aperta mette la sua voce, chiusa la libera.
 export function useBackLayer(open,close){
- const latest=useRef(close);latest.current=close;
+ const latest=useRef(close);
+ useEffect(()=>{latest.current=close;});
  useEffect(()=>{
   if(!open||typeof window==='undefined')return undefined;
   const layer={entry:true,close:()=>latest.current?.()};
-  if(leaving){clearTimeout(leaving);leaving=null;window.history.replaceState(entry({layer:true}),'');}else window.history.pushState(entry({layer:true}),'');
-  layers.push(layer);
+  layers.push(layer);place(entry(true));
   return()=>{
    const at=layers.indexOf(layer);if(at>=0)layers.splice(at,1);
-   if(layer.entry)leaving=setTimeout(()=>{leaving=null;skip++;window.history.back();},0);
+   if(layer.entry){spare++;tidy();}
   };
  },[open]);
 }
@@ -46,12 +61,11 @@ export function useBackPage(current,go,ready){
  },[ready]);
  useEffect(()=>{
   if(!ready)return;
-  const back=window.history.state?.casa;
   if(first.current){first.current=false;page=current;window.history.replaceState(entry(),'');return;}
   if(current===page)return;
   page=current;
   // Arrivati qui con Indietro: la voce c'è già.
-  if(back?.page===current&&!back.layer&&!leaving)return;
-  if(leaving){clearTimeout(leaving);leaving=null;window.history.replaceState(entry(),'');}else window.history.pushState(entry(),'');
+  if(arriving===current){arriving=null;return;}
+  place(entry());
  },[current,ready]);
 }

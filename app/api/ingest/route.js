@@ -22,7 +22,9 @@ export async function POST(request) {
     if (!/^cio_[\w-]{40,}$/.test(token)) return json({error:'ingestKey'},401);
     const admin = getAdmin();
     const {data:key,error:keyError} = await admin.from('integration_keys').select('user_id').eq('token_hash',hashToken(token)).maybeSingle();
-    if (keyError || !key) return json({error:'ingestKey'},401);
+    // Il database non risponde: si riprova più tardi, la chiave è quella giusta.
+    if (keyError) { console.error('[ingest]', String(keyError.message || keyError).slice(0, 160)); return json({error:'temporarilyUnavailable'},503); }
+    if (!key) return json({error:'ingestKey'},401);
     const raw = await request.text();
     if (raw.length > 15000) return json({error:'requestTooLarge'},413);
     let body;

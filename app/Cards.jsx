@@ -8,6 +8,7 @@ import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
+import { useBackLayer } from './use-back';
 import { inertOutside } from './inert-outside';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
@@ -41,6 +42,7 @@ function Code({ code, format, label }) {
 // A tutto schermo per la cassa; lo schermo resta acceso finché è aperto (dove il telefono lo permette).
 function CodeDialog({ card, tr, onClose }) {
   const overlay = useRef(null), close = useRef(null);
+  useBackLayer(true, onClose);
   useEffect(() => {
     const release = inertOutside(overlay.current), before = document.activeElement;
     close.current?.focus();

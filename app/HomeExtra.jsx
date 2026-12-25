@@ -77,7 +77,7 @@ export default function HomeExtra({client,demo,user,homeId,canWrite,bills=[],uti
   setLoading(true);
   const keys=Object.keys(tables);
   // Tutte le righe, a pagine (prima al massimo 600: il backup perdeva le più vecchie senza avvisare).
-  const responses=await Promise.all([...keys.map(k=>selectAll(count=>{const q=client.from(tables[k]).select('*',count?{count:'exact'}:undefined);return (homeId?q.eq('home_id',homeId):q.is('home_id',null)).order('created_at',{ascending:false}).order('id',{ascending:true});})),client.from('user_alerts').select('*').order('created_at',{ascending:false}).limit(100),client.from('user_alert_preferences').select('*').eq('user_id',user.id).maybeSingle()]);
+  const responses=await Promise.all([...keys.map(k=>selectAll(count=>{const q=client.from(tables[k]).select('*',count?{count:'exact'}:undefined);return (homeId?q.eq('home_id',homeId):q.eq('user_id',user?.id).is('home_id',null)).order('created_at',{ascending:false}).order('id',{ascending:true});})),client.from('user_alerts').select('*').order('created_at',{ascending:false}).limit(100),client.from('user_alert_preferences').select('*').eq('user_id',user.id).maybeSingle()]);
   // Cambiando casa in fretta può arrivare per ultima la risposta della casa precedente: si scarta.
   if(seq!==loadSeq.current)return;
   const errors=responses.filter(r=>r.error);

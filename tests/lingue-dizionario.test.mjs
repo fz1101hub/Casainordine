@@ -139,7 +139,8 @@ test('Niente testi italiani scritti direttamente nei componenti', () => {
 test('Le librerie usate dal browser non hanno tabelle di traduzione proprie', () => {
   const gone = ['v20-ui-copy', 'v21-briefing-copy', 'v32-demo-copy', 'v20-move-i18n', 'v20-ocr-i18n', 'v20-fraud-i18n', 'v20-safe-error', 'settings-api-errors', 'mail-api-errors', 'mail-api-i18n'];
   for (const name of gone) assert.equal(existsSync(path.join(ROOT, 'lib', name + '.mjs')), false, name);
-  for (const file of CODE) assert.doesNotMatch(read(file), /^\s*(?:it|en|es|fr|de|pt):\s*\[\s*'/m, file);
+  // Unica eccezione: la pagina di errore, che deve parlare la lingua giusta anche quando i dizionari non arrivano.
+  for (const file of CODE.filter(f => !f.endsWith('error-page-texts.mjs'))) assert.doesNotMatch(read(file), /^\s*(?:it|en|es|fr|de|pt):\s*\[\s*'/m, file);
 });
 
 test('I dizionari generati contengono esattamente il catalogo, diviso per gruppi', () => {

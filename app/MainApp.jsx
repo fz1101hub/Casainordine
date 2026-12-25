@@ -496,7 +496,10 @@ export default function MainApp({initialRecovery=false}) {
   // Bollette con il file originale nell'archivio (home_documents.bill_id): pulsante per riscaricarlo.
   async function loadBillFiles(){
     if(demo||!user||!client)return;
-    const {data:rows,error}=await selectAll(count=>client.from('home_documents').select('id,bill_id,name,storage_path,mime_type,created_at',count?{count:'exact'}:undefined).not('bill_id','is',null).order('created_at',{ascending:true}).order('id',{ascending:true}));
+    // Lo spazio aperto, per esteso: senza, il database controllava le righe di tutti e la lettura durava secondi (audit
+    // del 25 dicembre 2026).
+    const mine=q=>activeHomeId?q.eq('home_id',activeHomeId):q.eq('user_id',user.id).is('home_id',null);
+    const {data:rows,error}=await selectAll(count=>mine(client.from('home_documents').select('id,bill_id,name,storage_path,mime_type,created_at',count?{count:'exact'}:undefined)).not('bill_id','is',null).order('created_at',{ascending:true}).order('id',{ascending:true}));
     if(error)return;
     const map=new Map();for(const d of rows||[])map.set(d.bill_id,d);
     setBillFiles(map);

@@ -4,7 +4,7 @@
 // Uso: node scripts/prove-novita.mjs [http://localhost:3000]
 import { checker, startScenario, openPage, launch } from './accesso-comune.mjs';
 import { translate } from '../lib/i18n.mjs';
-import { NEWS_ITEMS } from '../lib/whats-new.mjs';
+import { NEWS_ITEMS, NEWS_FIRST } from '../lib/whats-new.mjs';
 
 const { check, finish } = checker('Cosa c’è di nuovo');
 const tr = (key, params) => translate('it', key, params);
@@ -23,7 +23,10 @@ try {
   check(await ui.login(anna), 'Anna entra');
   await panel.waitFor({ timeout: 15000 });
   check(await panel.getByRole('heading', { name: tr('news.title') }).count() === 1, 'pannello nella Home');
-  check(await panel.locator('.whats-new-list li').count() === NEWS_ITEMS.length, `${NEWS_ITEMS.length} novità`);
+  check(await panel.locator('.whats-new-list li').count() === NEWS_FIRST, `all'inizio le ultime ${NEWS_FIRST}`);
+  const showAll = () => panel.getByRole('button', { name: tr('news.showAll', { count: NEWS_ITEMS.length }) }).click();
+  await showAll();
+  check(await panel.locator('.whats-new-list li').count() === NEWS_ITEMS.length, `«Mostra tutte»: ${NEWS_ITEMS.length} novità`);
   const violations = await ui.axe();
   check(!violations.length, `accessibilità (${violations.join(', ')})`);
 
@@ -33,6 +36,7 @@ try {
   check(true, '«Apri» porta a Salute');
   await ui.go(tr('nav.dashboard'));
   await panel.waitFor({ timeout: 10000 });
+  await showAll();
   await panel.getByRole('button', { name: tr('news.openAria', { what: tr('nav.taxes') }) }).click();
   await main.getByRole('heading', { level: 1, name: tr('nav.taxes') }).waitFor({ timeout: 10000 });
   check(true, '«Apri» porta alle Spese detraibili');

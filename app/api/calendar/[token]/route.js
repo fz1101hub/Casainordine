@@ -169,7 +169,9 @@ export async function GET(_request,{params}){
   if(!/^[A-Za-z0-9_-]{43}$/.test(token||''))return Response.json({error:'calendarNotFound'}, {status:404});
   const admin=getAdmin();
   const {data:feed,error}=await admin.from('calendar_feeds').select('user_id').eq('token_hash',hashToken(token)).maybeSingle();
-  if(error||!feed)return Response.json({error:'calendarNotFound'}, {status:404});
+  // Un database che non risponde non è un calendario che non esiste: con 404 il telefono smette di chiederlo.
+  if(error){console.error('[calendario]',String(error.message||error).slice(0,160));return Response.json({error:'temporarilyUnavailable'},{status:503,headers:{'Retry-After':'600'}});}
+  if(!feed)return Response.json({error:'calendarNotFound'}, {status:404});
   const today=todayRome(),start=addDaysISO(today,-45),end=addDaysISO(today,365);
   // A pagine (lib/batch.mjs): Supabase restituisce al massimo 1000 righe, «limit(1200)» non bastava.
   const period=q=>q.is('paid_at',null).gte('due_date',start).lte('due_date',end).order('due_date').order('id');

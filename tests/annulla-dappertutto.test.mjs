@@ -24,6 +24,7 @@ test('ogni eliminazione dell\'app ha «Annulla» o un motivo per non averlo', ()
     mail_oauth_states: 'collegamento di una casella', mail_connections: 'accesso a una casella: si ricollega', mail_connection_attempts: 'collegamento di una casella',
     mail_payment_evidence: 'dati di una casella scollegata', mail_payment_trusted_senders: 'mittente: si rimette con un tocco', mail_bill_senders: 'mittente: si rimette con un tocco',
     account_cleanup_jobs: 'coda interna del server', push_deferred: 'coda interna del server', home_audit_log: 'pulizia notturna del server', home_recycle_bin: 'il cestino stesso, dopo 30 giorni',
+    user_alerts: 'pulizia notturna del server: avvisi di più di un anno fa', reminders: 'pulizia notturna del server', push_delivery_log: 'pulizia notturna del server', reminder_email_log: 'pulizia notturna del server',
   };
   const files = [...readdirSync(new URL('../app/', import.meta.url), { recursive: true }).map(f => `app/${f}`), ...readdirSync(new URL('../lib/', import.meta.url)).map(f => `lib/${f}`)].filter(f => /\.(m?js|jsx)$/.test(f));
   const found = new Set();
