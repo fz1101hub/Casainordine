@@ -1093,7 +1093,7 @@ export default function MainApp({initialRecovery=false}) {
   if(!demo&&!user)return <Auth client={client}/>;
   return <div className="shell">
     {/* Primo tasto Tab: salta le voci del menu (WCAG 2.4.1). */}
-    <a className="skip-link" href="#contenuto">{tr('ui.skipToContent')}</a>
+    <a className="skip-link" href="#contenuto" onClick={e=>{e.preventDefault();content.current?.focus();content.current?.scrollIntoView({block:'start'});}}>{tr('ui.skipToContent')}</a>
     {mobile&&<button className="mobile-backdrop" onClick={()=>setMobile(false)} aria-label={tr('ui.closeMenu')}/>}
     <aside id="menu" ref={sidebar} className={`sidebar ${mobile?'sidebar-show':''}`}>
       <div className="brand"><span className="brand-icon"><House size={22}/></span><b>Casa<span>inOrdine</span></b></div>

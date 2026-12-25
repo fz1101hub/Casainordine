@@ -7,7 +7,14 @@ import {useEffect,useRef} from 'react';
 // una voce che non serve più (spare): la prende la sezione o la finestra che si apre subito dopo, altrimenti si toglie.
 const layers=[];
 let spare=0,skip=0,moving=false,tidyTimer=null,arriving=null,openPage=null,page='dashboard';
-const entry=layer=>({casa:layer?{page,layer:true}:{page}});
+// Next.js tiene nella voce un suo segno (__NA) e, se tornando indietro non lo trova, ricarica tutta la pagina. Lo copia
+// dalla voce corrente, che può non averlo (un collegamento «#…» ne crea una vuota): qui si ricorda l'ultimo buono.
+let inner={};
+const entry=layer=>{
+ const now=window.history.state;
+ if(now?.__NA){const {casa:_,...rest}=now;inner=rest;}
+ return {...inner,casa:layer?{page,layer:true}:{page}};
+};
 const stop=()=>{moving=false;};
 function place(state){
  if(moving){setTimeout(()=>place(state),20);return;}

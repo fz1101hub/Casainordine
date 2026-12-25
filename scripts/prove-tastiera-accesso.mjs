@@ -171,7 +171,7 @@ try {
   await page.keyboard.press('Enter');
   if (await page.locator('dialog.app-dialog[open]').count()) await page.keyboard.press('Enter');
   const toast = page.locator('.toast').last();
-  check(await toast.waitFor({ timeout: 5000 }).then(() => true, () => false) && await toast.getAttribute('role') === 'status', 'l\'avviso dopo un\'azione fatta con la tastiera si annuncia (role="status")');
+  check(await toast.waitFor({ timeout: 5000 }).then(() => true, () => false) && await page.locator('.toast-region[role="status"] .toast').count() === 1, 'l\'avviso dopo un\'azione fatta con la tastiera si annuncia (role="status")');
   check(Boolean(fake.rows('bills').find(b => b.home_id === HOME)?.paid_at), 'e la bolletta risulta pagata');
 
   check(noRing.length === 0, `ogni elemento selezionato mostra un contorno visibile${noRing.length ? ` — ${noRing.length}: ${[...new Set(noRing)].slice(0, 8).join(' | ')}` : ''}`);
