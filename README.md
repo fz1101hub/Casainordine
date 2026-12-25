@@ -73,6 +73,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 58. `migrate_v88_annulla_dappertutto.sql`: nel cestino anche salute, animali, piante, rate, documenti di famiglia, progetti, professionisti (con le note private a parte), scorte, automazioni, 730, vacanze, traslochi, utenze, idee regalo e voci dei collaboratori, con le righe collegate su più livelli e i collegamenti che si ritrovano (`private.v88_bin_config`); corregge la cancellazione di una casa o di un account con progetti e animali che hanno documenti, scorte o professionisti collegati.
 59. `migrate_v89_paghetta.sql`: paghetta dei figli (importo e giorno fisso, movimenti, obiettivi; `v89_allowance_credit` la segna nel suo giorno), compenso delle faccende a turno (`home_chores.reward_cents`, con `v80_chore_done`), notifiche e avviso `allowance`.
 60. `migrate_v90_prestiti_chiavi.sql`: prestiti (dati e presi) e copie delle chiavi, con chi le ha, da quando e quando devono tornare, notifiche e avviso `loan`.
+61. `migrate_v91_menu_su_misura.sql`: menu su misura, per persona: sezioni preferite in alto e sezioni nascoste (dati e avvisi restano).
 
 Ogni script è in una sola transazione e si può rieseguire. Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 

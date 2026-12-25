@@ -3,6 +3,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {Search,X} from 'lucide-react';
 import {useLanguage,useSection} from './LanguageProvider';
 import {searchEverything,searchLocal,searchFuzzy,searchWords} from '../lib/search.mjs';
+import {findSections} from '../lib/menu-preferences.mjs';
 import {BILL_CATEGORIES} from '../lib/bill-categories.mjs';
 import {DOC_KINDS} from '../lib/family-documents.mjs';
 import {WASTE_KINDS} from '../lib/waste.mjs';
@@ -51,6 +52,8 @@ export default function SearchDialog({client,userId,homeId,spaceName,demoData,lo
   for(const item of state.results){if(!out.has(item.tab))out.set(item.tab,[]);out.get(item.tab).push(item);}
   return [...out];
  },[state.results]);
+ // Le sezioni dell'app per nome, anche quelle nascoste dal menu (25 dicembre 2026).
+ const sections=useMemo(()=>findSections(text,id=>t('nav.'+id)),[text,t]);
  const close=onClose;
  const choose=item=>{onOpen(item.tab);onClose();};
  const hasWords=searchWords(text).length>0;
@@ -61,7 +64,8 @@ export default function SearchDialog({client,userId,homeId,spaceName,demoData,lo
     <div className="search-results" aria-live="polite">
      {!hasWords&&<p className="muted">{t('search.hint')}</p>}
      {hasWords&&state.busy&&<p className="muted">{t('search.loading')}</p>}
-     {hasWords&&!state.busy&&!state.results.length&&<p className="muted">{t('search.empty')}</p>}
+     {hasWords&&!state.busy&&!state.results.length&&!sections.length&&<p className="muted">{t('search.empty')}</p>}
+     {sections.length>0&&<section><h3>{t('search.sections')}</h3>{sections.map(item=><button type="button" key={item.id} className="search-result search-section" onClick={()=>choose({tab:item.id})}><b>{item.name}</b></button>)}</section>}
      {hasWords&&!state.busy&&state.fuzzy&&state.results.length>0&&<p className="muted">{t('search.fuzzy')}</p>}
      {groups.map(([tab,items])=><section key={tab}><h3>{t('nav.'+tab)}</h3>{items.map(item=><button type="button" key={item.type+item.id} className="search-result" onClick={()=>choose(item)}>
       <b>{item.title||(item.titleKey&&(wasteTexts||!item.titleKey.startsWith('waste.'))?t(item.titleKey):'—')}</b><small>{[item.detail,item.date&&date(item.date)].filter(Boolean).join(' · ')}</small></button>)}</section>)}
