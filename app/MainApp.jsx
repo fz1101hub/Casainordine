@@ -6,7 +6,7 @@ import {
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
   Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, HandCoins, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
-  Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap,
+  Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, BookOpenText,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
 import { db } from '../lib/supabase-browser';
@@ -62,6 +62,7 @@ const Condo=lazy(()=>import('./Condo'));
 const Allowance=lazy(()=>import('./Allowance'));
 const Loans=lazy(()=>import('./Loans'));
 const School=lazy(()=>import('./School'));
+const GuestGuide=lazy(()=>import('./GuestGuide'));
 const Chores=lazy(()=>import('./Chores'));
 const Staff=lazy(()=>import('./Staff'));
 const FamilyDocuments=lazy(()=>import('./FamilyDocuments'));
@@ -103,6 +104,7 @@ const menu = [
   {id:'installments',icon:CalendarRange},
   {id:'household',icon:Users},
   {id:'school',icon:GraduationCap},
+  {id:'guide',icon:BookOpenText},
   {id:'budget',icon:Wallet},
   {id:'shopping',icon:ShoppingBasket},
   {id:'stock',icon:Package},
@@ -1000,6 +1002,7 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='garden'&&<Garden client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='pets'&&<Pets client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='school'&&<School client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='guide'&&<GuestGuide client={client} demo={demo} user={user} homeId={activeHomeId} homeName={homeMembership?.homes?.name||''} canWrite={canWrite} onNotify={notify}/>}
         {tab==='condo'&&<Condo client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onOpen={changePage} onNotify={notify}/>}
         {tab==='occasions'&&<Occasions client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/>}
         {tab==='waste'&&<Waste client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}

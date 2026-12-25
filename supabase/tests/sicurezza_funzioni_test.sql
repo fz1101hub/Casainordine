@@ -38,12 +38,13 @@ insert into allowed values ('accept_home_invite'),('add_home_expense'),('add_hom
  ('change_home_member_role'),('confirm_payment_receipt'),('create_home'),('delete_home'),('invite_home_member'),
  ('leave_home'),('remove_home_member'),('revoke_home_invite'),('v20_apply_offline_shopping'),('v20_apply_offline_task'),
  ('v20_register_pagopa'),('v20_restore_deleted'),('v21_create_vacation_share'),('v21_revoke_vacation_share'),
- ('v36_my_storage_used'),('v49_accept_lease'),('v49_sign_report'),('v52_restore_vehicle_deadline');
+ ('v36_my_storage_used'),('v49_accept_lease'),('v49_sign_report'),('v52_restore_vehicle_deadline'),
+ ('v93_guide_link'),('v93_guide_link_revoke');
 insert into results select 'funzione privilegiata chiamabile non controllata: public.'||p.proname, false
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
  where n.nspname='public' and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
   and p.proname not in (select name from allowed);
-insert into results select 'le 21 azioni dell''app restano chiamabili', count(*)=21
+insert into results select 'le 23 azioni dell''app restano chiamabili', count(*)=23
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
  where n.nspname='public' and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
   and p.proname in (select name from allowed);
@@ -250,6 +251,25 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select pg_temp.refused('l''estraneo non revoca la condivisione', $$select public.v21_revoke_vacation_share(pg_temp.id('share')::uuid)$$);
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
 select pg_temp.works('l''editor revoca la condivisione', $$select public.v21_revoke_vacation_share(pg_temp.id('share')::uuid)$$);
+
+-- ---------------------------------------------------------------------------------------
+-- Guida per gli ospiti (v93): link a scadenza
+-- ---------------------------------------------------------------------------------------
+insert into public.home_guides(home_id,name) select home_id,'Guida' from public.home_vacation_plans where title='Mare';
+insert into ids select 'guide', id::text from public.home_guides where name='Guida';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000f');
+select pg_temp.refused('il lettore non crea link per gli ospiti', $$select public.v93_guide_link(pg_temp.id('guide')::uuid)$$);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select pg_temp.refused('l''estraneo non crea link per gli ospiti', $$select public.v93_guide_link(pg_temp.id('guide')::uuid)$$);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
+select pg_temp.works('l''editor crea un link per gli ospiti', $$select public.v93_guide_link(pg_temp.id('guide')::uuid)$$);
+insert into ids select 'guide_link', id::text from public.home_guide_links;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000f');
+select pg_temp.refused('il lettore non revoca un link per gli ospiti', $$select public.v93_guide_link_revoke(pg_temp.id('guide_link')::uuid)$$);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select pg_temp.refused('l''estraneo non revoca un link per gli ospiti', $$select public.v93_guide_link_revoke(pg_temp.id('guide_link')::uuid)$$);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
+select pg_temp.works('l''editor revoca un link per gli ospiti', $$select public.v93_guide_link_revoke(pg_temp.id('guide_link')::uuid)$$);
 
 -- ---------------------------------------------------------------------------------------
 -- Frase SOS (funzioni ordinarie che usano le funzioni di controllo)
