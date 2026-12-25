@@ -13,6 +13,7 @@ import {condoEvents} from '../../../../lib/condo.mjs';
 import {allowanceEvents} from '../../../../lib/allowance.mjs';
 import {loanEvents} from '../../../../lib/loans.mjs';
 import {schoolEvents} from '../../../../lib/school.mjs';
+import {clock,familyEvents} from '../../../../lib/family-events.mjs';
 
 // Interventi del giardino e dell'orto dello spazio personale e delle case: se le tabelle non ci sono
 // ancora (migrazione v57 non eseguita) il calendario resta quello delle bollette.
@@ -93,7 +94,7 @@ async function householdEvents(admin,userId,homes,today){
   }catch(error){if(['42P01','PGRST205','42703','PGRST204'].includes(error?.code))return [];throw error;}
  };
  const out=[];
- const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances,loans,students]=await Promise.all([
+ const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances,loans,students,events]=await Promise.all([
   scoped('home_waste_rules','id,user_id,home_id,kind,label,weekdays,every_weeks,start_on'),
   scoped('home_waste_days','id,user_id,home_id,type,rule_id,on_date,to_date,notes,done',q=>q.or(`on_date.gte.${today},to_date.gte.${today}`)),
   scoped('home_chores','id,user_id,home_id,title,every_days,next_on,people,turn',q=>q.gte('next_on',addDaysISO(today,-7)).lte('next_on',addDaysISO(today,30))),
@@ -112,7 +113,9 @@ async function householdEvents(admin,userId,homes,today){
   // Prestiti e chiavi (dalla v90): quello che deve ancora tornare.
   scoped('home_loans','id,user_id,home_id,kind,title,person,due_on,returned_on',q=>q.is('returned_on',null).gte('due_on',addDaysISO(today,-30))),
   // Scuola e attività dei figli (dalla v92): appuntamenti di un anno, sport e corsi dei prossimi 60 giorni.
-  scoped('home_students','id,user_id,home_id,name,term_start,term_end')]);
+  scoped('home_students','id,user_id,home_id,name,term_start,term_end'),
+  // Eventi di famiglia (dalla v94), con tutte le volte di quelli che si ripetono.
+  scoped('home_events','id,user_id,home_id,title,on_date,until_on,at_time,ends_time,place,people,repeats,repeat_until',q=>q.lte('on_date',addDaysISO(today,365)).or(`on_date.gte.${today},until_on.gte.${today},repeats.neq.none`))]);
  const rulesBy=bySpace(rules),daysBy=bySpace(days);
  for(const space of new Set([...rulesBy.keys(),...daysBy.keys()]))for(const e of wasteEvents(rulesBy.get(space)||[],daysBy.get(space)||[],today,addDaysISO(today,60)))
   out.push({uid:`waste-${space.replace(':','-')}-${e.id}`,date:e.date,...(e.sub==='bulky'?{key:e.notes?'bulkyNotes':'bulky',params:{notes:e.notes}}:{key:'waste',params:{wasteRules:e.rules}})});
@@ -129,6 +132,7 @@ async function householdEvents(admin,userId,homes,today){
   out.push({uid:`condo-${e.id}`,date:e.date,key:'condo',params:{condoSub:e.sub,name:e.title||e.condo,where:[e.time,e.place].filter(Boolean).join(', ')}});
  for(const e of allowanceEvents(allowances,[],today,addDaysISO(today,60)))out.push({uid:`allowance-${e.id}`,date:e.date,key:'allowance',params:{name:e.name,allowanceCents:e.cents}});
  for(const e of loanEvents(loans,addDaysISO(today,-30),addDaysISO(today,365)))out.push({uid:`loan-${e.id}`,date:e.date,key:'loan',params:{loanKind:e.kind,title:e.title,person:e.person}});
+ for(const e of familyEvents(events,today,addDaysISO(today,365)))out.push({uid:`event-${e.id}`,date:e.date,key:'event',params:{what:[e.title,e.part?`${e.part.n}/${e.part.of}`:'',e.time&&e.ends?`${e.time}–${e.ends}`:clock(e.time),e.place].filter(Boolean).join(' · ')}});
  if(students.length){
   const ids=students.map(s=>s.id),until=addDaysISO(today,365);
   const [slots,rides,events]=await Promise.all([
