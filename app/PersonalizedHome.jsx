@@ -35,7 +35,7 @@ function HomeWidget({title,icon:Icon,count,actionLabel,onAction,children}){
 
 export default function PersonalizedHome({
  client,demo,user,homeId,canWrite,bills=[],highBills=null,utilities=[],tasks=[],displayName='',
- sampleExtras=null,onSampleShoppingChange=()=>{},onNavigate,onNewBill,onNewTask,onPay,onToggleTask,onRefresh,onNotify=()=>{},loaded=true
+ sampleExtras=null,onSampleShoppingChange=()=>{},onNavigate,onNewBill,onNewTask,onPay,onToggleTask,onRefresh,onNotify=()=>{},loaded=true,dataVersion=0,onQuickAdd=null
 }){
  const {t:tr,money,date}=useLanguage();
  // Errori sempre nella lingua di adesso (app/use-stable.js).
@@ -53,7 +53,7 @@ export default function PersonalizedHome({
  const [extras,setExtras]=useState(blankExtras);
  const [extraLoading,setExtraLoading]=useState(false);
  const [extraError,setExtraError]=useState('');
- const [refreshKey,setRefreshKey]=useState(0);
+ const [refreshes,setRefreshKey]=useState(0),refreshKey=refreshes+dataVersion;
  const [shoppingBusy,setShoppingBusy]=useState(false);
  const selected=prefs.widgets;
  const expanded=prefs.layout==='expanded';
@@ -203,6 +203,7 @@ export default function PersonalizedHome({
     <button type="button" className="btn btn-primary" onClick={()=>setEditing(old=>!old)} aria-expanded={editing} aria-controls="home3-editor"><Settings2 size={17}/> {tr('home.personalize')}</button>
    </div>
   </div>
+  {onQuickAdd&&<button type="button" className="quick-bar" onClick={onQuickAdd}><span className="quick-bar-icon"><Plus size={18} aria-hidden="true"/></span><span><b>{tr('home.quick')}</b> <small>{tr('home.quick.examples')}</small></span></button>}
   {/* Primo utilizzo (scripts/prove-primo-utilizzo.mjs): un account senza bollette né attività vedeva
       solo riquadri vuoti; ora tre modi per cominciare. */}
   {!demo&&loaded&&!bills.length&&!tasks.length&&<section className="panel home3-start" aria-labelledby="home3-start-title">

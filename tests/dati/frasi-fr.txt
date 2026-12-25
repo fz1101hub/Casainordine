@@ -1,0 +1,149 @@
+lait, pain et beurre|shopping|-|-|-
+acheter du lait et des œufs|shopping|-|-|-
+acheter du pain|shopping|-|-|-
+deux litres de lait|shopping|-|-|-
+une douzaine d'œufs|shopping|-|-|-
+papier toilette et liquide vaisselle|shopping|-|-|-
+6 bières et des chips pour samedi|shopping|03-13|-|-
+acheter du lait demain|shopping|03-11|-|-
+1 kg de tomates, 2 oignons, persil|shopping|-|-|-
+une livre de viande hachée|shopping|-|-|-
+sel et poivre|shopping|-|-|-
+courses : pommes, poires, bananes|shopping|-|-|-
+courses: pommes, poires, bananes|shopping|-|-|-
+liste: lait, 6 œufs|shopping|-|-|-
+payer la facture d'électricité avant le 20|bill|03-20|-|-
+facture de gaz 87,30 euros le 15 avril|bill|04-15|-|87.3
+facture d'eau 45 euros fin du mois|bill|03-31|-|45
+facture d'électricité 120 € échéance 5/4|bill|04-05|-|120
+facture d'électricité 120 € échéance 05/04/2027|bill|04-05|-|120
+facture téléphone 25,99 € le 28|bill|03-28|-|25.99
+loyer 700 euros le 1er|bill|04-01|-|700
+loyer 700 euros le 1er avril|bill|04-01|-|700
+loyer 1 200 € le 1er avril|bill|04-01|-|1200
+loyer 1200€ le 5|bill|04-05|-|1200
+crédit 780 euros le premier du mois|bill|04-01|-|780
+assurance voiture 412 € 1er juin|bill|06-01|-|412
+taxe foncière 156 euros 30 avril|bill|04-30|-|156
+cantine 60 euros demain|bill|03-11|-|60
+20 euros à Marc pour la pizza|bill|-|-|20
+payer 30 euros au jardinier vendredi|bill|03-12|-|30
+abonnement internet 29,90 par mois|bill|-|-|29.9
+dîner chez Paula vendredi à 20h|event|03-12|20:00|-
+dîner chez Paula vendredi à 20 h|event|03-12|20:00|-
+dîner chez Paula vendredi à 20h30|event|03-12|20:30|-
+dîner chez Paula vendredi à 20 h 30|event|03-12|20:30|-
+dîner chez Paula vendredi à 20 heures|event|03-12|20:00|-
+dîner chez Paula vendredi à 20:30|event|03-12|20:30|-
+dîner vendredi à 8 heures du soir|event|03-12|20:00|-
+dîner vendredi à huit heures|event|03-12|20:00|-
+dîner vendredi 20h|event|03-12|20:00|-
+déjeuner chez mamie dimanche à 12h30|event|03-14|12:30|-
+déjeuner dimanche à midi|event|03-14|12:00|-
+déjeuner dimanche midi|event|03-14|12:00|-
+dentiste mardi 16 à 15h|event|03-16|15:00|-
+dentiste mardi 23 à 15h|event|03-23|15:00|-
+dentiste mardi 23 mars à 15h|event|03-23|15:00|-
+dentiste le mardi 23 mars à 15h|event|03-23|15:00|-
+dentiste le 23 à 15h|event|03-23|15:00|-
+rdv dentiste 23/3 à 15h|event|03-23|15:00|-
+rendez-vous dentiste jeudi 1er avril à 10h|event|04-01|10:00|-
+visite médecin lundi 22 à 11h|event|03-22|11:00|-
+pédiatre jeudi 25 mars 16h30|event|03-25|16:30|-
+foot demain à 21h|event|03-11|21:00|-
+foot ce soir à 21h|event|03-10|21:00|-
+foot aujourd'hui à 19h|event|03-10|19:00|-
+foot aujourd’hui à 19h|event|03-10|19:00|-
+foot mercredi prochain à 21h|event|03-17|21:00|-
+réunion parents lundi prochain à 17h|event|03-15|17:00|-
+réunion parents la semaine prochaine|event|?|-|-
+anniversaire de Lucas le 3 avril|event|04-03|-|-
+anniversaire de Julie 2 mars|event|2028-03-02|-|-
+anniversaire de mamie dans deux semaines|event|03-24|-|-
+mariage d'Anne et Paul 12 juin 2027|event|06-12|-|-
+mariage d'Anne et Paul 12/6/27 à 11h|event|06-12|11:00|-
+concert le 9 juillet à 21h|event|07-09|21:00|-
+sortie scolaire 14 avril|event|04-14|-|-
+voyage du 14 au 16 avril|event|04-14|-|-
+vacances du 7 au 21 août|event|08-07|-|-
+piscine demain de 17h à 18h|event|03-11|17:00-18:00|-
+piscine demain de 17h à 18h30|event|03-11|17:00-18:30|-
+piscine demain 17h-18h|event|03-11|17:00-18:00|-
+piscine demain 17:00-18:00|event|03-11|17:00-18:00|-
+réunion maîtresse vendredi 19 de 16h à 16h20|event|03-19|16:00-16:20|-
+théâtre samedi 20 mars 21h|event|03-20|21:00|-
+cinéma samedi soir|event|03-13|-|-
+apéro jeudi à 18h30|event|03-11|18:30|-
+fête de la classe vendredi à 16h|event|03-12|16:00|-
+match de Tom dimanche 10h15|event|03-14|10:15|-
+train pour Lyon demain à 7h40|event|03-11|07:40|-
+vol pour Rome 2 mai 14h25|event|05-02|14:25|-
+coiffeur samedi à 10h|event|03-13|10:00|-
+cours de piano jeudi à 17h|event|03-11|17:00|-
+rappelle-moi d'appeler le dentiste demain|task|03-11|-|-
+penser à appeler le dentiste demain|task|03-11|-|-
+appeler le plombier|task|-|-|-
+appeler le plombier lundi matin|task|03-15|-|-
+appeler l'école après-demain|task|03-12|-|-
+appeler le comptable avant vendredi|task|03-12|-|-
+appeler le comptable mardi prochain|task|03-16|-|-
+amener la voiture au garage dans trois jours|task|03-13|-|-
+contrôle technique en avril|task|04-01/04-30|-|-
+emmener le chien chez le véto dans une semaine|task|03-17|-|-
+emmener le chien chez le véto dans 10 jours|task|03-20|-|-
+emmener le chien chez le véto dans dix jours|task|03-20|-|-
+emmener le chien chez le véto dans quinze jours|task|03-25|-|-
+changer les draps dimanche|task|03-14|-|-
+arroser les plantes tous les lundis|task|03-15|-|-
+laver la voiture samedi matin|task|03-13|-|-
+récupérer le colis avant le 17|task|03-17|-|-
+récupérer les analyses le 12|task|03-12|-|-
+renouveler le permis avant le 30 septembre 2027|task|09-30|-|-
+renouveler le passeport dans six mois|task|09-10|-|-
+résilier la salle de sport avant fin mars|task|03-31|-|-
+prendre rendez-vous chez le dermato|task|-|-|-
+réserver les vacances|task|-|-|-
+acheter un cadeau pour Marthe avant le 24|shopping|03-24|-|-
+envoyer le formulaire à l'école demain|task|03-11|-|-
+signer l'autorisation avant le 22 mars|task|03-22|-|-
+sortir les poubelles ce soir|task|03-10|-|-
+sortir le verre jeudi soir|task|03-11|-|-
+étendre le linge|task|-|-|-
+faire les courses samedi|task|03-13|-|-
+il faut réparer le robinet|task|-|-|-
+je dois réparer le robinet|task|-|-|-
+tâche: ranger la cave|task|-|-|-
+tondre la pelouse le 1er mai|task|05-01|-|-
+tondre la pelouse le premier mai|task|05-01|-|-
+mercredi 17 livraison des meubles|?|03-17|-|-
+vendredi 26 mars grève|?|03-26|-|-
+lundi 29 pas d'école|?|03-29|-|-
+samedi 27 mars repas de classe 20h|event|03-27|20:00|-
+cet après-midi à 16h goûter chez Julie|event|03-10|16:00|-
+cet après-midi goûter chez Julie|event|03-10|-|-
+demain matin à 8h prise de sang|event|03-11|08:00|-
+demain à 3 heures de l'après-midi dentiste|event|03-11|15:00|-
+notaire jeudi à 9 heures et quart|event|03-11|09:15|-
+à 18h catéchisme|event|03-10|18:00|-
+10 avril baptême de Léo|event|04-10|-|-
+31/12 réveillon|event|12-31|-|-
+vaccin le 5/4 à 15h45|event|04-05|15:45|-
+examen le 6 avril 2027 à 8h30|event|04-06|08:30|-
+tableau: je rentre tard ce soir|note|-|-|-
+message: qui a les clés de la cave ?|note|-|-|-
+note: le code du portail est 4521|note|-|-|-
+banque lundi à 10h|event|03-15|10:00|-
+deux pizzas et une bière|shopping|-|-|-
+garantie lave-linge 12 novembre 2028|?|2028-11-12|-|-
+facture électricité 45,5 euros le 28|bill|03-28|-|45.5
+payer 1000 euros d'acompte avant le 1er septembre|bill|09-01|-|1000
+payer 1 234,56 € le 3 mai|bill|05-03|-|1234.56
+anniversaire le 29 février|event|2028-02-29|-|-
+rendez-vous entre 9h et 12h vendredi 19|event|03-19|09:00-12:00|-
+kiné mercredi 24 mars de 17h à 17h30|event|03-24|17:00-17:30|-
+rdv ophtalmo le 2 juin à 9h|event|06-02|09:00|-
+le 12 mai réunion à l'école à 18h|event|05-12|18:00|-
+dans 1 mois révision chaudière|?|04-10|-|-
+révision chaudière dans un mois|?|04-10|-|-
+vider le lave-vaisselle|task|-|-|-
+sortie au parc samedi 13 à 15h|event|03-13|15:00|-

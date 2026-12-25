@@ -361,6 +361,11 @@ jobs:
         timeout-minutes: 3
         run: node scripts/prove-avviso-sera.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
+      # Aggiunta rapida: una frase diventa spesa, evento, attività, bolletta o messaggio; dalla Home e dalla ricerca.
+      - name: Aggiunta rapida
+        timeout-minutes: 4
+        run: node scripts/prove-aggiunta-rapida.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+
   supabase-locale:
     # Supabase vero (Auth, PostgREST, database) in uno stack locale usa-e-getta: tutte le migrazioni
     # e la prova delle lingue con due account veri (scripts/supabase-locale.sh). Mai il progetto online.
