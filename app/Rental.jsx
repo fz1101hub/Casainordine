@@ -162,7 +162,10 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!(await askConfirm(tr('rental.signConfirm')))) return;
     if (demo) setReports(list => list.map(r => (r.id === report.id ? { ...r, landlord_signed_at: new Date().toISOString() } : r)));
     else {
-      const { error } = await client.rpc('v49_sign_report', { target: report.id });
+      // Si firma il testo che si ha davanti: se nel frattempo è cambiato, si rilegge (v97).
+      let { error } = await client.rpc('v49_sign_report', { target: report.id, seen: report.updated_at });
+      if (error && ['PGRST202', '42883'].includes(error.code)) ({ error } = await client.rpc('v49_sign_report', { target: report.id }));
+      if (error?.code === '55000') { onNotify(tr('rental.changed'), { error: true }); await loadReports(); return; }
       if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       await loadReports();
     }

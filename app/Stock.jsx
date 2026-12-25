@@ -8,6 +8,7 @@ import { Package, Minus, Plus, Pencil, Trash2, ShoppingBasket, Copy, Info, Calen
 import { useLanguage, useSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
+import { changedFields } from '../lib/changed-fields.mjs';
 import { notifyDeleted } from './use-undo-delete';
 import { STOCK_UNITS, STOCK_LIMITS, normalizeStockItem, stockStatus, stepFor, adjustQuantity, shoppingProposal, sortStock, titleKey } from '../lib/stock.mjs';
 import { FOOD_PLACES, FOOD_LIMITS, REMIND_CHOICES, normalizeExpiries, lotRows, lotsOf, consumeLots, useSoon as foodToUse } from '../lib/food.mjs';
@@ -77,11 +78,19 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     if (demo) setItems(list => (form.id ? list.map(i => (i.id === form.id ? { ...i, ...value } : i)) : [...list, { ...value, id: uid() }]));
     else {
       setWorking(true);
-      const { error } = form.id
-        ? await client.from('home_stock_items').update(value).eq('id', form.id)
-        : await client.from('home_stock_items').insert({ ...value, home_id: homeId || null });
+      let result = { error: null };
+      if (form.id) {
+        // Solo ciò che è cambiato qui; quantità e scadenze solo se nessuno le ha cambiate nel frattempo.
+        const patch = changedFields(form.original, value);
+        if (Object.keys(patch).length) {
+          let q = client.from('home_stock_items').update(patch).eq('id', form.id);
+          if ('quantity' in patch || 'expiries' in patch) q = q.eq('quantity', form.original.quantity);
+          result = await q.select('id');
+        }
+      } else result = await client.from('home_stock_items').insert({ ...value, home_id: homeId || null });
       setWorking(false);
-      if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
+      if (result.error) { onNotify(friendlyError(result.error, tr),{error:true}); return; }
+      if (form.id && result.data && !result.data.length) { onNotify(tr('v32.flow.changedByOther'), { error: true }); await load(); setForm(blank()); return; }
       await load();
     }
     onNotify(tr(form.id ? 'stock.updated' : 'stock.saved'));
@@ -130,7 +139,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     const rows = lotRows(item);
     // Con pezzi nuovi: la data di prima resta ai pezzi di prima e c'è una riga vuota per i nuovi.
     const lots = addDate && rows.length ? [...lotsOf(item).map(l => ({ on: l.on, qty: String(l.qty) })), { on: '', qty: '' }] : rows.length ? rows : [{ on: '', qty: '' }];
-    setForm({ id: item.id, name: item.name, unit: item.unit, quantity: String(item.quantity), threshold: String(item.threshold), usual_buy: String(item.usual_buy), location: item.location || '',
+    setForm({ id: item.id, original: item, name: item.name, unit: item.unit, quantity: String(item.quantity), threshold: String(item.threshold), usual_buy: String(item.usual_buy), location: item.location || '',
       place: item.place || '', remind: item.expiry_remind_days === null ? '' : String(item.expiry_remind_days ?? FOOD_LIMITS.defaultRemind), lots });
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   }

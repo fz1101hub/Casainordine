@@ -278,7 +278,8 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 
   // «Fatto»: se si ripete, il prossimo appuntamento è già in agenda con gli stessi promemoria.
   async function appointmentDone(a) {
-    if (!demo) { const { error } = await client.from('health_appointments').update({ done_on: today }).eq('id', a.id); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } }
+    // Solo se è ancora da fare: segnata da due telefoni, la visita che si ripete ne creava due uguali.
+    if (!demo) { const { data, error } = await client.from('health_appointments').update({ done_on: today }).eq('id', a.id).is('done_on', null).select('id'); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } if (!data?.length) { onNotify(tr('v32.flow.changedByOther')); await load(); return; } }
     setAppointments(list => list.map(x => (x.id === a.id ? { ...x, done_on: today } : x)));
     if (Number(a.repeat_months) > 0) {
       const next = await insertAppointment({ person_id: a.person_id, kind: a.kind, title: a.title, on_date: addMonths(a.on_date, Number(a.repeat_months)), at_time: a.at_time || null,

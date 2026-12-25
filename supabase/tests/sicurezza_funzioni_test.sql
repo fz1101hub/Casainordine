@@ -39,12 +39,12 @@ insert into allowed values ('accept_home_invite'),('add_home_expense'),('add_hom
  ('leave_home'),('remove_home_member'),('revoke_home_invite'),('v20_apply_offline_shopping'),('v20_apply_offline_task'),
  ('v20_register_pagopa'),('v20_restore_deleted'),('v21_create_vacation_share'),('v21_revoke_vacation_share'),
  ('v36_my_storage_used'),('v49_accept_lease'),('v49_sign_report'),('v52_restore_vehicle_deadline'),
- ('v93_guide_link'),('v93_guide_link_revoke');
+ ('v93_guide_link'),('v93_guide_link_revoke'),('v97_transfer_home');
 insert into results select 'funzione privilegiata chiamabile non controllata: public.'||p.proname, false
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
  where n.nspname='public' and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
   and p.proname not in (select name from allowed);
-insert into results select 'le 23 azioni dell''app restano chiamabili', count(*)=23
+insert into results select 'le 24 azioni dell''app restano chiamabili', count(*)=24
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
  where n.nspname='public' and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
   and p.proname in (select name from allowed);
@@ -313,8 +313,14 @@ select set_config('request.jwt.claims', json_build_object('sub','00000000-0000-0
 insert into results select 'l''email della sessione non basta', count(*)=0 from public.home_leases;
 
 -- ---------------------------------------------------------------------------------------
--- In fondo: chi lascia la casa ed eliminazione
+-- In fondo: cessione, chi lascia la casa ed eliminazione
 -- ---------------------------------------------------------------------------------------
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
+select pg_temp.refused('l''editor non cede la casa', $$select public.v97_transfer_home(pg_temp.id('home')::uuid,'00000000-0000-0000-0000-00000000000e')$$);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select pg_temp.refused('l''estraneo non prende la casa', $$select public.v97_transfer_home(pg_temp.id('home')::uuid,'00000000-0000-0000-0000-00000000000c')$$);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.refused('la casa non si cede a chi non ne fa parte', $$select public.v97_transfer_home(pg_temp.id('home')::uuid,'00000000-0000-0000-0000-00000000000c')$$);
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000f');
 select pg_temp.works('il lettore lascia la casa', $$select public.leave_home(pg_temp.id('home')::uuid)$$);
 insert into results select 'dopo l''uscita non vede più niente', count(*)=0 from public.bills;

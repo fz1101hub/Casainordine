@@ -84,7 +84,7 @@ select pg_temp.works('messaggio rimesso da un backup, senza autore', $$insert in
 
 -- ===== Account, limiti, cancellazioni =====
 reset role;
-insert into results select 'le regole vecchie ci sono ancora', private.v88_bin_config('home_guides') is not null and private.v88_bin_config('home_students')->'children' is not null and private.v88_bin_config('bills') is null and private.v88_bin_config('home_notes') is not null;
+insert into results select 'le regole vecchie ci sono ancora', private.v88_bin_config('home_guides') is not null and private.v88_bin_config('home_students')->'children' is not null and private.v88_bin_config('house_tasks') is null and private.v88_bin_config('home_notes') is not null;
 select pg_temp.works('avvisi di evento e di bacheca', $$insert into public.user_alerts(user_id,kind,reference_id,event_date,title,body) select '00000000-0000-0000-0000-00000000000a',k,gen_random_uuid(),'2026-12-25','x','x' from unnest(array['event','note']) k$$);
 select pg_temp.works('Bruno elimina l''account', $$delete from auth.users where id='00000000-0000-0000-0000-00000000000b'$$);
 insert into results select 'il suo messaggio resta, senza autore e non con il nome del proprietario', (select author is null from public.home_notes where id='82000000-0000-0000-0000-000000000002');

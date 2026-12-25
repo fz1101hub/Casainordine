@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Check, RotateCcw } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
+import { mergeList } from '../lib/changed-fields.mjs';
 import { todayRome } from '../lib/dates.mjs';
 import { TAX_GROUPS, normalizeTaxSettings, taxAgenda, taxChecklist, taxYearFor, toggleDone, doneKey, docKey } from '../lib/tax-calendar.mjs';
 import { useStableCallback } from './use-stable';
@@ -46,7 +47,15 @@ export default function TaxCalendar({ client, demo, user, homeId, canWrite, item
     if (demo) return;
     setSaving(true);
     try {
-      const values = { groups: next.groups, remind_days: next.remind_days, done: next.done };
+      let values = { groups: next.groups, remind_days: next.remind_days, done: next.done };
+      // Si cambia solo quello che si è toccato, a partire da com'è adesso: l'altro telefono non perde le sue spunte.
+      if (rowId) {
+        const { data: now, error } = await client.from('tax_calendar_settings').select('groups,remind_days,done').eq('id', rowId).single();
+        if (error) throw error;
+        const latest = normalizeTaxSettings(now);
+        values = { groups: mergeList(latest.groups, before.groups, next.groups), remind_days: next.remind_days === before.remind_days ? latest.remind_days : next.remind_days, done: mergeList(latest.done, before.done, next.done) };
+        setSettings(normalizeTaxSettings(values));
+      }
       const result = rowId
         ? await client.from('tax_calendar_settings').update(values).eq('id', rowId).select('id').single()
         : await client.from('tax_calendar_settings').insert({ ...values, user_id: user.id, home_id: homeId || null }).select('id').single();

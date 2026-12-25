@@ -79,8 +79,9 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 64. `migrate_v94_eventi_bacheca.sql`: eventi di famiglia (anche ripetuti) e bacheca della casa con «letto da», notifiche e avvisi `event` e `note`. Le regole del cestino delle tabelle nuove stanno in `private.v94_bin_rules`.
 65. `migrate_v95_tessere_buoni.sql`: tessere fedeltà con il codice da mostrare alla cassa, carte regalo con il saldo e buoni in scadenza, notifiche e avviso `voucher`.
 66. `migrate_v96_avviso_sera.sql`: avviso della sera, una sola notifica all'ora scelta (17–23) con quello che serve domani; avviso `evening`, nel giro orario di `/api/cron/waste`.
+67. `migrate_v97_audit_natale.sql`: correzioni dell'audit indipendente del 25 dicembre 2026 (registro senza nomi delicati, inviti, affitti, cestino delle bollette, account eliminati, turni, paghette) e passaggio della proprietà di una casa (`v97_transfer_home`).
 
-Ogni script è in una sola transazione e si può rieseguire. Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
+Ogni script è in una sola transazione e si può rieseguire subito dopo averlo eseguito, non dopo quelli successivi: rimetterebbe le versioni di allora di elenchi e funzioni (per esempio le sezioni ammesse nel cestino). Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 
 
 ### Controlli programmati con Supabase Cron

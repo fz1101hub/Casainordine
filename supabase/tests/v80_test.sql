@@ -100,7 +100,7 @@ insert into results select 'avvisi di tipo «chore» accettati; notifiche accese
  and (select column_default from information_schema.columns where table_name='user_alert_preferences' and column_name='push_chores')='true';
 insert into results select 'anonimi senza permessi; funzioni interne non eseguibili',
  not has_table_privilege('anon','public.home_chores','select') and not has_table_privilege('anon','public.home_chore_log','select')
- and not has_function_privilege('anon','public.v80_chore_done(uuid,date)','execute')
+ and not has_function_privilege('anon','public.v80_chore_done(uuid,date,date)','execute')
  and not has_function_privilege('authenticated','private.v80_people_guard()','execute')
  and not has_function_privilege('authenticated','private.v80_limit()','execute');
 delete from public.home_chores where id='81000000-0000-0000-0000-000000000001';

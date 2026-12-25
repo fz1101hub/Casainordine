@@ -58,8 +58,9 @@ export default function HomeToday({ client, demo, user, homeId, canWrite, refres
     if (busy || !canWrite) return;
     setBusy(true);
     try {
-      const { data, error } = await markChoreDone(client, item.chore.id, today);
+      const { data, error } = await markChoreDone(client, item.chore.id, today, item.chore.next_on);
       if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
+      if (data?.already) { onNotify(tr('home.today.already', { title: item.title, name: data.by || '—' })); load(); return; }
       const patch = value => setSources(s => (s ? { ...s, chores: s.chores.map(c => (c.id === item.chore.id ? { ...c, ...value } : c)) } : s));
       patch({ turn: data.turn, next_on: data.next_on });
       onNotify([tr('home.today.choreDone', { title: item.title, date: day(data.next_on) }), data.reward ? tr('home.today.reward', { name: data.reward.name, amount: money(data.reward.cents / 100) }) : ''].filter(Boolean).join(' '), { action: { text: tr('undo.action'), label: tr('undo.actionNamed', { title: item.title }), run: async () => {

@@ -39,8 +39,8 @@ test('ogni eliminazione dell\'app ha «Annulla» o un motivo per non averlo', ()
 test('regole del cestino: stesse tabelle, voci principali e testi in tutte le lingue', () => {
   // Le regole di tutte le migrazioni, dalla v88: ognuna vale come l'ha scritta l'ultima.
   const rules = binRules();
-  // Le undici tabelle più vecchie hanno il loro ripristino in v20_restore_deleted.
-  const older = ['bills', 'house_tasks', 'home_shopping', 'home_contracts', 'meter_readings', 'home_vehicles', 'home_expenses', 'maintenance_assets', 'home_inventory_items', 'home_savings_goals', 'pagopa_notices'];
+  // Le dieci tabelle più vecchie hanno il loro ripristino in v20_restore_deleted (le bollette dalla v97 no).
+  const older = ['house_tasks', 'home_shopping', 'home_contracts', 'meter_readings', 'home_vehicles', 'home_expenses', 'maintenance_assets', 'home_inventory_items', 'home_savings_goals', 'pagopa_notices'];
   assert.deepEqual(Object.keys(rules).sort(), UNDOABLE_TABLES.filter(t => !older.includes(t)).sort());
   for (const [table, rule] of Object.entries(rules)) {
     if (rule.parent) assert.ok(rules[rule.parent.table] && /ripristina prima/.test(rule.parent.missing), `${table}: voce a cui appartiene`);
