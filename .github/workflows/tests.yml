@@ -351,6 +351,11 @@ jobs:
         timeout-minutes: 4
         run: node scripts/prove-eventi-bacheca.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
+      # Tessere e buoni: codice per la cassa, saldo delle carte regalo, buoni in scadenza, «Annulla», ruoli.
+      - name: Tessere e buoni
+        timeout-minutes: 4
+        run: node scripts/prove-tessere-buoni.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+
   supabase-locale:
     # Supabase vero (Auth, PostgREST, database) in uno stack locale usa-e-getta: tutte le migrazioni
     # e la prova delle lingue con due account veri (scripts/supabase-locale.sh). Mai il progetto online.

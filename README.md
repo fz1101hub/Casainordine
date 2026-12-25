@@ -77,6 +77,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 62. `migrate_v92_scuola_figli.sql`: scuola e attività dei figli (senza account): settimana tipo, chi accompagna e va a prendere, verifiche, gite e chiusure, notifiche e avviso `school`.
 63. `migrate_v93_guida_ospiti.sql`: guida per gli ospiti (Wi-Fi, istruzioni, numeri utili) e link a scadenza. La pagina del link (`/ospiti/…`) la prepara il server: serve `SUPABASE_SECRET_KEY`.
 64. `migrate_v94_eventi_bacheca.sql`: eventi di famiglia (anche ripetuti) e bacheca della casa con «letto da», notifiche e avvisi `event` e `note`. Le regole del cestino delle tabelle nuove stanno in `private.v94_bin_rules`.
+65. `migrate_v95_tessere_buoni.sql`: tessere fedeltà con il codice da mostrare alla cassa, carte regalo con il saldo e buoni in scadenza, notifiche e avviso `voucher`.
 
 Ogni script è in una sola transazione e si può rieseguire. Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 
