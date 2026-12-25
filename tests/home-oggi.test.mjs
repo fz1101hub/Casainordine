@@ -38,8 +38,8 @@ test('letture condivise: una tabella vuota non ferma le altre, le voci dei colla
   const asked = [];
   const readers = { all: async table => { asked.push(table); return table === 'home_workers' ? [{ id: 'w' }] : []; }, children: async (table, _c, column, ids) => { asked.push(`${table}:${column}:${ids}`); return []; } };
   const out = await loadHousehold(readers, { from: TODAY, to: '2026-12-31', today: TODAY });
-  assert.ok(asked.includes('home_worker_entries:worker_id:w') && asked.length === 14);
-  assert.deepEqual(Object.keys(out).sort(), ['allowanceEntries', 'allowances', 'chores', 'condoDecisions', 'condoMeetings', 'condos', 'food', 'loans', 'meals', 'occasions', 'wasteDays', 'wasteRules', 'workerEntries', 'workers']);
+  assert.ok(asked.includes('home_worker_entries:worker_id:w') && asked.length === 18);
+  assert.deepEqual(Object.keys(out).sort(), ['allowanceEntries', 'allowances', 'chores', 'condoDecisions', 'condoMeetings', 'condos', 'food', 'loans', 'meals', 'occasions', 'studentEvents', 'studentRides', 'studentSlots', 'students', 'wasteDays', 'wasteRules', 'workerEntries', 'workers']);
   for (const file of ['app/Agenda.jsx', 'app/HomeToday.jsx']) assert.match(read(file), /loadHousehold\(/, file);
 });
 

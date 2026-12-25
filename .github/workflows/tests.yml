@@ -336,6 +336,11 @@ jobs:
         timeout-minutes: 4
         run: node scripts/prove-menu-su-misura.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
 
+      # Scuola e attività dei figli: settimana, chi accompagna, verifiche e chiusure, Home, Agenda, «Annulla».
+      - name: Scuola e attività dei figli
+        timeout-minutes: 4
+        run: node scripts/prove-scuola-figli.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+
   supabase-locale:
     # Supabase vero (Auth, PostgREST, database) in uno stack locale usa-e-getta: tutte le migrazioni
     # e la prova delle lingue con due account veri (scripts/supabase-locale.sh). Mai il progetto online.
