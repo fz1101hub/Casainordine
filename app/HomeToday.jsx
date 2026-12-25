@@ -3,7 +3,7 @@
 // da ricordare per oggi, domani o i prossimi giorni dalle sezioni nuove. Si spegne da «Personalizza»
 // (user_home_preferences.show_today, migrate_v87). Una faccenda si segna fatta da qui, con «Annulla».
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Recycle, Repeat, UtensilsCrossed, CalendarClock, Cake, Building, HandCoins, PiggyBank, Handshake, GraduationCap, Check, ChevronRight, Sun } from 'lucide-react';
+import { Recycle, Repeat, UtensilsCrossed, CalendarClock, Cake, Building, HandCoins, PiggyBank, Handshake, GraduationCap, CalendarHeart, MessageSquareText, Check, ChevronRight, Sun } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
@@ -14,7 +14,7 @@ import { markChoreDone, undoChoreDone } from '../lib/chore-actions.mjs';
 import { useLatestRequest } from './use-stable';
 import { agendaTitle, agendaExtra } from './agenda-text';
 
-const ICONS = { waste: Recycle, chore: Repeat, meal: UtensilsCrossed, food: CalendarClock, occasion: Cake, condo: Building, staff: HandCoins, allowance: PiggyBank, loan: Handshake, school: GraduationCap };
+const ICONS = { waste: Recycle, chore: Repeat, meal: UtensilsCrossed, food: CalendarClock, occasion: Cake, condo: Building, staff: HandCoins, allowance: PiggyBank, loan: Handshake, school: GraduationCap, event: CalendarHeart, note: MessageSquareText };
 const SHOWN = 6;
 
 export default function HomeToday({ client, demo, user, homeId, canWrite, refreshKey = 0, onNavigate, onNotify = () => {} }) {
@@ -32,14 +32,14 @@ export default function HomeToday({ client, demo, user, homeId, canWrite, refres
       all: (table, columns, refine) => safe(selectAll(count => refine(scope(client.from(table).select(columns, count ? { count: 'exact' } : undefined))).order('id'))),
       children: (table, columns, column, ids, refine) => (ids.length ? safe(selectIn((part, count) => refine(client.from(table).select(columns, count ? { count: 'exact' } : undefined).in(column, part)).order('id'), ids)) : []),
     };
-    const next = await loadHousehold(readers, { from: today, to: addDaysISO(today, HOME_TODAY_DAYS), today });
+    const next = await loadHousehold(readers, { from: today, to: addDaysISO(today, HOME_TODAY_DAYS), today, notes: true });
     if (fresh()) setSources(next);
   }, [client, demo, homeId, user?.id, today, beginLoad]);
   // Nello spazio nuovo si riparte vuoti, poi si legge.
   useEffect(() => { setSources(null); setAll(false); }, [homeId, user?.id]);
   useEffect(() => { load(); }, [load, refreshKey]);
 
-  const items = useMemo(() => (sources ? homeToday(sources, today) : []), [sources, today]);
+  const items = useMemo(() => (sources ? homeToday(sources, today, { userId: user?.id }) : []), [sources, today, user?.id]);
   // Titoli delle voci («Compleanno di…»): il dizionario dell'Agenda, scaricato solo se c'è qualcosa.
   const agendaReady = useSection(items.length ? 'agenda' : null);
   // Nomi dei rifiuti: il dizionario della loro sezione, scaricato solo se c'è un ritiro.
@@ -48,6 +48,7 @@ export default function HomeToday({ client, demo, user, homeId, canWrite, refres
 
   const day = iso => date(iso, { weekday: 'short', day: 'numeric', month: 'short' });
   const detail = item => {
+    if (item.kind === 'note') return tr('home.today.note');
     if (item.when) return tr('home.today.' + item.when, { date: day(item.date) });
     const mine = item.kind === 'chore' && item.chore.people?.[item.chore.turn]?.user_id === user?.id;
     return [mine ? tr('home.today.yourTurn') : agendaExtra(item, tr), item.kind === 'allowance' ? money(item.cents / 100) : '', item.time, item.place, item.group === 'soon' || item.group === 'late' ? day(item.date) : ''].filter(Boolean).join(' · ');

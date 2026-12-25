@@ -100,6 +100,7 @@
     "test:menu": "node scripts/prove-menu-su-misura.mjs",
     "test:school": "node scripts/prove-scuola-figli.mjs",
     "test:guide": "node scripts/prove-guida-ospiti.mjs",
+    "test:board": "node scripts/prove-eventi-bacheca.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",
     "test:supabase-local": "bash scripts/supabase-locale.sh"

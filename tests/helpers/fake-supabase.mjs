@@ -10,9 +10,9 @@
 // regole di accesso (ognuno vede il proprio spazio e le case di cui è membro) e le funzioni delle
 // case (create_home, invite_home_member, accept_home_invite). Le regole vere sono provate a parte,
 // sul database (scripts/db-tests.sh): qui servono solo a far comportare l'app come con Supabase.
+import { binRules } from './bin-rules.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
-import { readdirSync, readFileSync } from 'node:fs';
 import { childOf, nextAllowanceDay } from '../../lib/allowance.mjs';
 
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -22,14 +22,9 @@ export const fakeJwt = (user, ttl = 3600) => {
   return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, email: user.email, role: 'authenticated', aud: 'authenticated', exp: now + ttl, iat: now, session_id: `s-${user.id}` })}.firma`;
 };
 
-// Le regole del cestino generico (righe in cascata, collegamenti, voce a cui appartengono): lette dalla
-// migrazione che le definisce per ultima, così il server finto non può restare indietro.
-const BIN_CONFIG = (() => {
-  const dir = new URL('../../supabase/', import.meta.url);
-  const last = readdirSync(dir).filter(f => /^migrate_v\d+.*\.sql$/.test(f)).map(f => ({ n: Number(f.match(/^migrate_v(\d+)/)[1]), sql: readFileSync(new URL(f, dir), 'utf8') }))
-    .filter(({ sql }) => sql.includes('create or replace function private.v88_bin_config')).sort((x, y) => y.n - x.n)[0];
-  return Object.fromEntries([...last.sql.matchAll(/^\s*when '(\w+)' then \$j\$(.*?)\$j\$/gm)].map(m => [m[1], JSON.parse(m[2])]));
-})();
+// Le regole del cestino generico (righe in cascata, collegamenti, voce a cui appartengono): lette dalle
+// migrazioni, così il server finto non può restare indietro.
+const BIN_CONFIG = binRules();
 const childRows = (table, child, id) => table(child.table).filter(x => x[child.key] === id && Object.entries(child.only || {}).every(([k, v]) => x[k] === v));
 // Come private.v88_pack: la riga con quelle che se ne vanno con lei, tolte dalle loro tabelle.
 function binPack(state, table, item, rule) {
@@ -193,6 +188,8 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
     if (name === 'home_lease_photos') { const report = table('home_lease_reports').find(r => r.id === row.report_id); return Boolean(report && visible('home_lease_reports', report, user)); }
     // Regali e budget (migrate_v85): chi vede la ricorrenza, tranne la persona festeggiata; anche nel cestino.
     if (['home_gifts', 'home_gift_budgets'].includes(name)) { const o = table('home_occasions').find(x => x.id === row.occasion_id); return Boolean(o && o.about_user !== user.id && visible('home_occasions', o, user)); }
+    // Chi ha letto un messaggio della bacheca (migrate_v94): lo vede chi vede il messaggio.
+    if (name === 'home_note_reads') { const note = table('home_notes').find(n => n.id === row.note_id); return Boolean(note && visible('home_notes', note, user)); }
     if (name === 'home_recycle_bin' && row.hidden_from === user.id) return false;
     if (row.home_id) return memberOf(user, row.home_id);
     if ('user_id' in row) return row.user_id === user.id;

@@ -20,6 +20,7 @@ export function agendaTitle(item, tr, { tax = false, doc = false, waste = false 
 export function agendaExtra(item, tr) {
   if (item.kind === 'chore') return tr('agenda.turnOf', { name: item.detail });
   if (item.kind === 'loan') return tr(item.sub === 'borrowed' ? 'agenda.loan.to' : 'agenda.loan.from', { person: item.detail });
+  if (item.kind === 'event') return [item.people?.length ? item.people.join(', ') : '', item.part ? tr('agenda.event.part', { part: item.part.n, total: item.part.of }) : ''].filter(Boolean).join(' · ');
   if (item.kind === 'school') return [item.detail, item.bring ? tr('agenda.school.bring', { what: item.bring }) : '', item.takes ? tr('agenda.school.takes', { person: item.takes }) : '', item.collects ? tr('agenda.school.collects', { person: item.collects }) : ''].filter(Boolean).join(' · ');
   if (item.kind === 'meal') return tr('agenda.meal.' + item.slot);
   if (item.kind === 'staff' && item.sub === 'inps') return tr('agenda.quarter', { quarter: item.quarter, year: item.year });
