@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {Search,X} from 'lucide-react';
+import {Plus,Search,X} from 'lucide-react';
 import {useLanguage,useSection} from './LanguageProvider';
 import {searchEverything,searchLocal,searchFuzzy,searchWords} from '../lib/search.mjs';
 import {findSections} from '../lib/menu-preferences.mjs';
@@ -11,7 +11,7 @@ import {inertOutside} from './inert-outside';
 
 // Finestra della ricerca universale (Fase 2). Cerca solo nello spazio attivo; scegliere un
 // risultato apre la sezione che lo contiene.
-export default function SearchDialog({client,userId,homeId,spaceName,demoData,localData,onOpen,onClose}){
+export default function SearchDialog({client,userId,homeId,spaceName,demoData,localData,onOpen,onQuickAdd,onClose}){
  const {t,date}=useLanguage();
  // Nomi dei rifiuti: il dizionario della loro sezione, scaricato con la finestra.
  const wasteTexts=useSection('waste');
@@ -69,6 +69,7 @@ export default function SearchDialog({client,userId,homeId,spaceName,demoData,lo
      {hasWords&&!state.busy&&state.fuzzy&&state.results.length>0&&<p className="muted">{t('search.fuzzy')}</p>}
      {groups.map(([tab,items])=><section key={tab}><h3>{t('nav.'+tab)}</h3>{items.map(item=><button type="button" key={item.type+item.id} className="search-result" onClick={()=>choose(item)}>
       <b>{item.title||(item.titleKey&&(wasteTexts||!item.titleKey.startsWith('waste.'))?t(item.titleKey):'—')}</b><small>{[item.detail,item.date&&date(item.date)].filter(Boolean).join(' · ')}</small></button>)}</section>)}
+     {hasWords&&onQuickAdd&&<button type="button" className="search-result search-add" onClick={()=>{onClose();setTimeout(()=>onQuickAdd(text.trim()),0);}}><b><Plus size={15} aria-hidden="true"/> {t('search.quickAdd',{text:text.trim()})}</b></button>}
      {state.failed>0&&!state.busy&&<p className="muted">{t('search.partial')}</p>}
     </div>
    </div>
