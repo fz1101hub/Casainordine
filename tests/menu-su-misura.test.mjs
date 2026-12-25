@@ -103,12 +103,13 @@ test('il menu usa le preferenze e il salvataggio tocca solo le sue colonne', () 
 test('la riga delle preferenze si chiede una volta sola all\'apertura', async () => {
   let asked = 0, answer = { data: { user_id: 'a' }, error: null };
   const q = { select: () => q, eq: () => q, maybeSingle: async () => { asked++; return answer; } }, client = { from: () => q };
-  await Promise.all([readHomePreferences(client, 'a', 1000), readHomePreferences(client, 'a', 1500)]);
+  const wait = ms => new Promise(ok => setTimeout(ok, ms));
+  await Promise.all([readHomePreferences(client, 'a', 40), readHomePreferences(client, 'a', 40)]);
   assert.equal(asked, 1);
-  await readHomePreferences(client, 'b', 2000); assert.equal(asked, 2, 'un\'altra persona');
-  await readHomePreferences(client, 'b', 13000); assert.equal(asked, 3, 'dopo qualche secondo si rilegge');
-  forgetHomePreferences(); await readHomePreferences(client, 'b', 13100); assert.equal(asked, 4, 'dopo un salvataggio anche');
+  await readHomePreferences(client, 'b', 40); assert.equal(asked, 2, 'un\'altra persona');
+  await wait(80); await readHomePreferences(client, 'b'); assert.equal(asked, 3, 'dopo un po\' si rilegge');
+  forgetHomePreferences(); await readHomePreferences(client, 'b'); assert.equal(asked, 4, 'dopo un salvataggio anche');
   answer = { data: null, error: { code: 'XX000' } }; forgetHomePreferences();
-  await readHomePreferences(client, 'b', 13200); await readHomePreferences(client, 'b', 13300);
+  await readHomePreferences(client, 'b'); await wait(0); await readHomePreferences(client, 'b');
   assert.equal(asked, 6, 'una lettura non riuscita non si tiene');
 });
