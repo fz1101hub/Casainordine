@@ -5,7 +5,8 @@
 // pagati. Gli avvisi li manda il lavoro giornaliero (lib/staff-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HandCoins, UserRound, Clock, Wallet, Landmark, Pencil, Trash2, Info } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -26,7 +27,7 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   const { t: tr, locale, date } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [workers, setWorkers] = useState([]), [entries, setEntries] = useState([]);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const today = todayRome(), thisYear = Number(today.slice(0, 4));
   const [form, setForm] = useState(blankWorker()), [entry, setEntry] = useState(null), [year, setYear] = useState(thisYear);
   const writable = demo || canWrite;
@@ -47,7 +48,7 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     if (!fresh()) return;
     if (list.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow), { error: true });
+      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(list.error, trNow), { error: true }); }
       return;
     }
     const from = `${Number(todayRome().slice(0, 4)) - 1}-01-01`;
@@ -58,7 +59,7 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     if (rows.error) { notifyNow(friendlyError(rows.error, trNow), { error: true }); return; }
     setMissing(false); setWorkers(list.data || []); setEntries(rows.data || []);
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setWorkers([]); setEntries([]); setForm(blankWorker()); setEntry(null); load(); }, [load]);
+  useEffect(() => { setMissing(null); setWorkers([]); setEntries([]); setForm(blankWorker()); setEntry(null); load(); }, [load]);
 
   const entriesBy = useMemo(() => { const m = new Map(); for (const e of entries) { if (!m.has(e.worker_id)) m.set(e.worker_id, []); m.get(e.worker_id).push(e); } return m; }, [entries]);
   const payText = w => (w.pay_cents ? tr(w.pay_type === 'monthly' ? 'staff.perMonth' : 'staff.perHour', { amount: money(w.pay_cents) }) : '');
@@ -158,7 +159,8 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 
   return <div className="extra-main staff">
     <div className="page-heading"><div><div className="eyebrow">{tr('staff.eyebrow')}</div><h1>{tr('nav.staff')}</h1><p>{tr('staff.help')}</p></div></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('staff.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('staff.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('staff.demo')}</p></div>}
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('staff.readOnly')}</p></div>}
     {!missing && <div className="extra-layout">

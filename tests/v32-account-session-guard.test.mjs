@@ -11,6 +11,6 @@ test('account deletion checks authenticated identity before sending destructive 
  const guard=panel.indexOf('!session?.access_token || session.user?.id !== user?.id');
  const request=panel.indexOf("fetch('/api/account/delete'");
  assert.ok(session>=0&&guard>session&&request>guard,'session and user identity must be checked before deletion request');
- assert.match(panel,/onNotify\(t\('account\.deleteFailed'\)\)/);
+ assert.match(panel,/onNotify\(t\('account\.deleteFailed'\),\{error:true\}\)/);
  assert.doesNotMatch(panel,/Bearer \$\{session\?\.access_token\s*\|\|\s*''\}/);
 });

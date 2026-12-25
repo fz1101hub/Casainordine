@@ -4,7 +4,8 @@
 // chi bada alla casa. La pagina che si apre dal link è app/ospiti/[token]/page.jsx.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpenText, Copy, Eye, EyeOff, Info, KeyRound, Link2, MapPin, Pencil, Phone, Plus, Printer, Share2, Trash2, Wifi, X } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
@@ -35,7 +36,7 @@ const Lines = ({ text }) => <p className="guide-text">{text}</p>;
 function GuideSection({ client, demo, user, homeId, homeName, canWrite, onNotify = () => {} }) {
   const { t: tr, date } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
-  const [data, setData] = useState(EMPTY), [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [data, setData] = useState(EMPTY), [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [selected, setSelected] = useState(''), [form, setForm] = useState(null), [shown, setShown] = useState(false), [made, setMade] = useState(null), [printing, setPrinting] = useState(false);
   const writable = demo || canWrite;
 
@@ -50,10 +51,10 @@ function GuideSection({ client, demo, user, homeId, homeName, canWrite, onNotify
     if (!fresh()) return;
     setLoading(false);
     const error = guides.error || items.error || links.error;
-    if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else notifyNow(friendlyError(error, trNow), { error: true }); return; }
+    if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(error, trNow), { error: true }); } return; }
     setMissing(false); setData({ guides: guides.data || [], items: items.data || [], links: links.data || [] });
   }, [client, demo, homeId, user?.id, canWrite, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setData(EMPTY); setForm(null); setSelected(''); setMade(null); setShown(false); load(); }, [load]);
+  useEffect(() => { setMissing(null); setData(EMPTY); setForm(null); setSelected(''); setMade(null); setShown(false); load(); }, [load]);
   // Il foglio da stampare compare solo per la stampa.
   useEffect(() => {
     if (!printing) return undefined;
@@ -178,7 +179,8 @@ function GuideSection({ client, demo, user, homeId, homeName, canWrite, onNotify
 
   return <div className={`extra-main guide${printing ? ' guide-printing' : ''}`}>
     <div className="page-heading"><div><div className="eyebrow">{tr('guide.eyebrow')}</div><h1>{tr('nav.guide')}</h1><p>{tr('guide.help')}</p></div></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('guide.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('guide.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('guide.demo')}</p></div>}
     {!missing && (loading ? <p className="muted">{tr('general.loading')}</p> : <>
       {data.guides.length > 1 && <Field label={tr('guide.choose')}><select value={guide.id} onChange={e => { setSelected(e.target.value); setForm(null); setMade(null); setShown(false); }}>{data.guides.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></Field>}

@@ -4,7 +4,8 @@
 import { selectIn } from '../lib/select-all.mjs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PiggyBank, Info, TriangleAlert } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
 import { REPLACEMENT_TYPES, REPLACEMENT_TYPE_KEYS, REPLACEMENT_LIMITS, normalizePlan, replacementEstimate, fundSummary } from '../lib/replacement.mjs';
@@ -27,7 +28,7 @@ function ReplacementSection({ client, demo, user, homeId, canWrite, onNotify = (
   const monthYear = iso => date(iso, { month: 'long', year: 'numeric' });
   const today = todayRome();
   const [assets, setAssets] = useState([]), [plans, setPlans] = useState({}), [drafts, setDrafts] = useState({});
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [saving, setSaving] = useState('');
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [saving, setSaving] = useState('');
   const writable = demo || canWrite;
 
   const load = useCallback(async () => {
@@ -38,18 +39,18 @@ function ReplacementSection({ client, demo, user, homeId, canWrite, onNotify = (
     const query = client.from('maintenance_assets').select('id,name,category,purchased_on');
     const list = await (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user.id).is('home_id', null)).order('name').limit(600);
     if (!fresh()) return;
-    if (list.error) { setLoading(false); notifyNow(friendlyError(list.error, trNow),{error:true}); return; }
+    if (list.error) { setLoading(false); setMissing(readFailed); notifyNow(friendlyError(list.error, trNow),{error:true}); return; }
     const ids = (list.data || []).map(a => a.id);
     // A gruppi di 100 id: fino a 600 oggetti nell'indirizzo superavano il limite di Supabase (16 KB).
     const saved = ids.length ? await selectIn((part, count) => client.from('home_replacement_plans').select('*', count ? { count: 'exact' } : undefined).in('asset_id', part).order('asset_id'), ids) : { data: [] };
     if (!fresh()) return;
     setLoading(false);
     setAssets(list.data || []);
-    if (saved.error) { if (MISSING_TABLE.has(saved.error.code)) setMissing(true); else notifyNow(friendlyError(saved.error, trNow),{error:true}); setPlans({}); return; }
+    if (saved.error) { if (MISSING_TABLE.has(saved.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(saved.error, trNow),{error:true}); } setPlans({}); return; }
     setMissing(false);
     setPlans(Object.fromEntries((saved.data || []).map(p => [p.asset_id, p])));
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setDrafts({}); load(); }, [load]);
+  useEffect(() => { setMissing(null); setDrafts({}); load(); }, [load]);
 
   const nameOf = useCallback(asset => (asset.nameKey ? tr(asset.nameKey) : asset.name), [tr]);
   const planFor = useCallback(asset => ({ ...(plans[asset.id] || {}), ...(drafts[asset.id] || {}) }), [plans, drafts]);
@@ -58,7 +59,7 @@ function ReplacementSection({ client, demo, user, homeId, canWrite, onNotify = (
 
   async function save(asset) {
     const result = normalizePlan({ ...planFor(asset), item_type: estimates[asset.id].type });
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     if (!demo) {
       setSaving(asset.id);
       const { error } = await client.from('home_replacement_plans').upsert({ asset_id: asset.id, ...result.value }, { onConflict: 'asset_id' });
@@ -83,7 +84,8 @@ function ReplacementSection({ client, demo, user, homeId, canWrite, onNotify = (
   return <div className="extra-main replacement">
     <div className="page-heading"><div><div className="eyebrow">{tr('replacement.eyebrow')}</div><h1>{tr('nav.replacement')}</h1><p>{tr('replacement.help')}</p></div></div>
     <div className="informative replacement-disclaimer"><TriangleAlert size={17} /><p>{tr('replacement.disclaimer')}</p></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('replacement.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('replacement.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('replacement.demo')}</p></div>}
     <div className="project-tiles replacement-tiles">
       <div><small>{tr('replacement.monthly')}</small><b>{money(summary.monthly)}</b><small>{tr('replacement.monthlyHint', { count: summary.counted })}</small></div>

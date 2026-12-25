@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Check, RotateCcw } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { mergeList } from '../lib/changed-fields.mjs';
 import { todayRome } from '../lib/dates.mjs';
@@ -20,7 +21,7 @@ export default function TaxCalendar({ client, demo, user, homeId, canWrite, item
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), settingsChanged = useStableCallback(onSettings);
   const today = todayRome();
   const [settings, setSettings] = useState(() => normalizeTaxSettings({})), [rowId, setRowId] = useState(null);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [saving, setSaving] = useState(false);
   const writable = demo || canWrite;
   const day = iso => date(iso, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   const scope = useCallback(query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user?.id).is('home_id', null)), [homeId, user?.id]);
@@ -31,7 +32,7 @@ export default function TaxCalendar({ client, demo, user, homeId, canWrite, item
     setLoading(true);
     scope(client.from('tax_calendar_settings').select('id,groups,remind_days,done')).limit(1).then(({ data, error }) => {
       if (!live) return;
-      if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else notifyNow(friendlyError(error, trNow),{error:true}); setLoading(false); return; }
+      if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(error, trNow),{error:true}); } setLoading(false); return; }
       const row = data?.[0];
       setRowId(row?.id || null);
       setSettings(normalizeTaxSettings(row || {}));

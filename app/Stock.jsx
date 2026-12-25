@@ -5,7 +5,8 @@
 // consuma prima quello che scade prima.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Package, Minus, Plus, Pencil, Trash2, ShoppingBasket, Copy, Info, CalendarClock, Check, X } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { changedFields } from '../lib/changed-fields.mjs';
@@ -28,7 +29,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [items, setItems] = useState([]), [shopping, setShopping] = useState([]);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [form, setForm] = useState(blank());
   // Prima della v84 le colonne delle scadenze non ci sono: il modulo resta quello di prima.
   const [hasExpiry, setHasExpiry] = useState(true);
@@ -49,13 +50,13 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     if (!fresh()) return;
     setLoading(false);
     if (stock.error) {
-      if (MISSING_TABLE.has(stock.error.code)) setMissing(true); else notifyNow(friendlyError(stock.error, trNow),{error:true});
+      if (MISSING_TABLE.has(stock.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(stock.error, trNow),{error:true}); }
       return;
     }
     setMissing(false); setItems(stock.data || []);
     setHasExpiry(!stock.data?.length || 'expiries' in stock.data[0]); setShopping((list.data || []).map(row => row.title));
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setItems([]); setShopping([]); setForm(blank()); load(); }, [load]);
+  useEffect(() => { setMissing(null); setItems([]); setShopping([]); setForm(blank()); load(); }, [load]);
 
   const sorted = useMemo(() => sortStock(items), [items]);
   const proposal = useMemo(() => shoppingProposal(items, shopping), [items, shopping]);
@@ -67,7 +68,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   async function save(event) {
     event.preventDefault();
     const result = normalizeStockItem(form);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     if (!form.id && items.length >= STOCK_LIMITS.perSpace) { onNotify(tr('stock.error.limit'),{error:true}); return; }
     const value = result.value;
     if (hasExpiry) {
@@ -180,7 +181,8 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 
   return <div className="extra-main stock">
     <div className="page-heading"><div><div className="eyebrow">{tr('stock.eyebrow')}</div><h1>{tr('nav.stock')}</h1><p>{tr('stock.help')}</p></div></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('stock.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('stock.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('stock.demo')}</p></div>}
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('stock.readOnly')}</p></div>}
     {!missing && <div className="extra-layout">

@@ -6,7 +6,7 @@ import {
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
   Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, HandCoins, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
-  Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, BookOpenText, MessageSquareText, Ticket,
+  Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, BookOpenText, MessageSquareText, Ticket, Pencil,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
 import { db } from '../lib/supabase-browser';
@@ -29,22 +29,25 @@ import UniversalSearch from './UniversalSearch';
 import {localizeMainDemo} from '../lib/v32-demo-fixture-labels.mjs';
 import { friendlyError, apiErrorText, apiText, shownError } from '../lib/friendly-error.mjs';
 import { memberName } from '../lib/member-names.mjs';
-import dynamic from 'next/dynamic';
 import { askConfirm } from './ConfirmDialog';
 import { UNDOABLE_TABLES, findBinEntry, restoreFromBin } from '../lib/undo.mjs';
-import { installUnsavedTracking, dirtyForms, clearDirty, focusFirstDirty } from '../lib/unsaved.mjs';
+import { installUnsavedTracking, dirtyForms, clearDirty, focusFirstDirty, submitDone, submitFailed } from '../lib/unsaved.mjs';
 import DecimalInput from './DecimalInput';
 import { inertOutside } from './inert-outside';
 import { dropForeignPush } from '../lib/push-owner.mjs';
 import ThemeSelector from './ThemeSelector';
 import HighBillTag,{highBillDetail} from './HighBillTag';
 import { useStableCallback } from './use-stable';
+import { lazyPart, SectionBoundary } from './lazy-part';
+import { useBackLayer, useBackPage } from './use-back';
+import { installFormFocus } from './form-focus';
 import { useMenuPreferences } from './use-menu-preferences';
+import { changedFields } from '../lib/changed-fields.mjs';
+import { readLastSpace, saveLastSpace } from '../lib/last-space.mjs';
 
 // Le sezioni che non si vedono all'avvio si scaricano solo quando si aprono (secondo audit, A1):
 // prima arrivavano tutte insieme alla prima apertura dell'app.
-function SectionLoading(){const {t}=useLanguage();return <p className="import-progress" role="status">{t('general.loading')}</p>;}
-const lazy=load=>dynamic(load,{loading:()=><SectionLoading/>});
+const lazy=lazyPart;
 const MailImporter=lazy(()=>import('./MailImporter'));
 const HouseholdHub=lazy(()=>import('./HouseholdHub'));
 const PushSettings=lazy(()=>import('./PushSettings'));
@@ -217,7 +220,10 @@ function CategoryIcon({value}) {
 // Avviso in basso: gli errori con role="alert" (letti subito) e un altro colore; errore e riuscita
 // della stessa azione insieme (lib/toast.mjs). key: un avviso nuovo si annuncia di nuovo.
 // action: {text,label,run} per «Annulla» dopo un'eliminazione (migrate_v75).
-function Toast({message,onClose}) { const {t}=useLanguage(); return message?.text ? <div key={message.at} className={message.error?'toast toast-error':'toast'} role={message.error?'alert':'status'}><span>{message.text}</span>{message.action&&<button type="button" className="toast-action" onClick={()=>{const run=message.action.run;onClose();run();}} aria-label={message.action.label}>{message.action.text}</button>}<button onClick={onClose} aria-label={t('ui.close')}><X size={16}/></button></div> : null; }
+function Toast({message,onClose}) { const {t}=useLanguage(); const shown=message?.text ? <div key={message.at} className={message.error?'toast toast-error':'toast'} role={message.error?'alert':undefined}><span>{message.text}</span>{message.action&&<button type="button" className="toast-action" onClick={()=>{const run=message.action.run;onClose();run();}} aria-label={message.action.label}>{message.action.text}</button>}<button onClick={onClose} aria-label={t('ui.close')}><X size={16}/></button></div> : null;
+  // La zona degli avvisi c'è sempre: molti lettori di schermo leggono solo ciò che cambia dentro una zona già
+  // presente (audit del 25 dicembre 2026). Gli errori hanno il loro role="alert", fuori da qui.
+  return <><div className="toast-region" role="status">{message?.error?null:shown}</div>{message?.error?shown:null}</>; }
 function Empty({icon:Icon,title,body,action,button}) {return <div className="empty-state"><div className="empty-icon"><Icon size={24}/></div><h3>{title}</h3><p>{body}</p>{action&&<button className="btn btn-primary" onClick={action}><Plus size={16}/>{button}</button>}</div>;}
 
 // Esiti del ritorno da Google/Microsoft (app/api/mail/callback/route.js).
@@ -254,8 +260,11 @@ export default function MainApp({initialRecovery=false}) {
   const [ratePlan,setRatePlan]=useState(null), [ratePaste,setRatePaste]=useState(''), [rateUnit,setRateUnit]=useState(''), [rateSupplier,setRateSupplier]=useState('Condominio'), [billPaste,setBillPaste]=useState('');
 
   // {error:true}: il messaggio è un errore (non si perde sotto un «Salvato» che arriva subito dopo).
-  const notify = (txt,{error=false,action=null}={})=>{setToast(old=>{const next=nextToast(old,txt,{error});return action&&next?{...next,action}:next;});};
-  const homesSeq=useRef(0), dataSeq=useRef(0), dataHome=useRef(undefined);
+  const notify = (txt,{error=false,action=null}={})=>{
+    // Un salvataggio rifiutato: quello che c'è scritto nel modulo torna «da salvare» (lib/unsaved.mjs).
+    if(txt)(error?submitFailed:submitDone)();
+    setToast(old=>{const next=nextToast(old,txt,{error});return action&&next?{...next,action}:next;});};
+  const homesSeq=useRef(0), dataSeq=useRef(0), dataHome=useRef(undefined), leavingRef=useRef(false), homesRead=useRef(false);
   // Dati caricati almeno una volta: prima «Per cominciare» compariva per un attimo anche a chi ha già
   // bollette, mentre si caricavano.
   const [dataLoaded,setDataLoaded]=useState(false);
@@ -274,7 +283,12 @@ export default function MainApp({initialRecovery=false}) {
     if(error){if(error.code!=='42P01')notify(trNow('v32.flow.homesError',{error:friendlyError(error,trNow)}),{error:true});return;}
     const allowed=membership||[];
     setHomes(allowed);
-    setActiveHomeId(old=>old && !allowed.some(h=>h.home_id===old)?null:old);
+    // Si riapre lo spazio usato l'ultima volta su questo dispositivo, se la casa c'è ancora: prima si tornava sempre
+    // in «Privato», e quello che si aggiungeva non lo vedeva nessuno (audit del 25 dicembre 2026).
+    const last=homesRead.current?null:readLastSpace(uid);homesRead.current=true;
+    const opening=last&&allowed.some(h=>h.home_id===last)?last:null;
+    if(opening){setDataLoaded(false);setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
+    setActiveHomeId(old=>old?(allowed.some(h=>h.home_id===old)?old:null):opening);
   },[client,trNow]);
   const reload = useCallback(async()=>{
     if (!client) return;
@@ -361,7 +375,8 @@ export default function MainApp({initialRecovery=false}) {
       if(event==='SIGNED_IN'&&sameAccount)return;
       // Dopo un'uscita (anche per sessione scaduta) si ricarica la pagina: nello stato React
       // restano altrimenti chiave d'integrazione, testi incollati e moduli dell'account precedente.
-      if(event==='SIGNED_OUT'){window.location.replace('/');return;}
+      // Se non l'ha chiesto chi usa l'app, la pagina di accesso dice perché (sessione scaduta).
+      if(event==='SIGNED_OUT'){try{if(!leavingRef.current)sessionStorage.setItem('casa-session-ended','1');}catch{}window.location.replace('/');return;}
       // Ritorno dal link 'Password dimenticata?': si chiede subito la nuova password.
       if(event==='PASSWORD_RECOVERY')setRecovery(true);
       // Accesso con una password più corta della regola attuale: si chiede di sceglierne una nuova.
@@ -414,6 +429,7 @@ export default function MainApp({initialRecovery=false}) {
   },[dialogOpen]);
   async function signOut(){
     if(!(await confirmLeave()))return;
+    leavingRef.current=true;
     // Questo dispositivo smette di ricevere le notifiche dell'account che esce.
     try{
       const registration='serviceWorker' in navigator?await Promise.race([navigator.serviceWorker.ready,new Promise(done=>setTimeout(()=>done(null),1500))]):null;
@@ -440,7 +456,7 @@ export default function MainApp({initialRecovery=false}) {
   // diceva «un altro membro della casa l'ha cambiata», anche nello spazio personale (audit, 1° dicembre 2026).
   const savingRows=useRef(new Set());
   async function updateRow(table,id,patch,key=table,guard=q=>q) {
-    if(!canWrite){notify(tr('v32.feedback.1'));return false;}
+    if(!canWrite){notify(tr('v32.feedback.1'),{error:true});return false;}
     if (demo) {localUpdate(key,rows=>rows.map(x=>x.id===id?{...x,...patch}:x));return true;}
     const rowKey=`${table}:${id}`;
     if(savingRows.current.has(rowKey))return false;
@@ -449,12 +465,12 @@ export default function MainApp({initialRecovery=false}) {
       const {data,error} = await guard(client.from(table).update(patch).eq('id',id)).select('id');
       if(error) {notify(friendlyError(error,tr),{error:true});return false;}
       await reload();
-      if(!data?.length){notify(tr('v32.flow.changedByOther'));return false;}
+      if(!data?.length){notify(tr('v32.flow.changedByOther'),{error:true});return false;}
       return true;
     } finally { savingRows.current.delete(rowKey); }
   }
   async function deleteRow(table,id,key=table) {
-    if(!canWrite){notify(tr('v32.feedback.1'));return;}
+    if(!canWrite){notify(tr('v32.feedback.1'),{error:true});return;}
     if (!(await askConfirm(tr('v32.flow.deleteConfirm'),{danger:true}))) return;
     // «Annulla» per bollette, attività (migrate_v75) e utenze (v88): dal cestino, nella prova dal dispositivo.
     const row=(data[key]||[]).find(x=>x.id===id),title=row?.title||row?.supplier||'';
@@ -463,7 +479,7 @@ export default function MainApp({initialRecovery=false}) {
     const {data:gone,error}=await client.from(table).delete().eq('id',id).select('id');
     if(error){notify(friendlyError(error,tr),{error:true});return;}
     await reload();
-    if(!gone?.length){notify(tr('v32.flow.changedByOther'));return;}
+    if(!gone?.length){notify(tr('v32.flow.changedByOther'),{error:true});return;}
     let action=null;
     if(undoable){
       // Senza la v75 le bollette non vanno nel cestino: niente «Annulla», come prima.
@@ -494,14 +510,15 @@ export default function MainApp({initialRecovery=false}) {
     catch(err){notify(tr('extra.archive.unavailable',{error:friendlyError(err,tr)}),{error:true});}
   }
   async function saveBill(e) {
-    e.preventDefault();if(!canWrite)return notify(tr('v32.feedback.3'));
+    e.preventDefault();if(!canWrite)return notify(tr('v32.feedback.3'),{error:true});
+    if(form.editing)return saveEdited('bill');
     if(form.source==='document'&&['ricevuta','sollecito','nota_credito'].includes(form.import_document_type)){
       const label=form.import_document_type==='ricevuta'?tr('v32.flow.receiptLabel'):form.import_document_type==='nota_credito'?tr('v32.flow.creditNoteLabel'):tr('v32.flow.reminderLabel');
       if(!(await askConfirm(tr('v32.flow.documentConfirm',{kind:label}))))return;
     }
     setBusy(true);
     const amount=Number(form.amount);
-    if(!Number.isFinite(amount)||amount<0||!normalizeDate(form.due_date)){notify(tr('v32.feedback.4'));setBusy(false);return;}
+    if(!Number.isFinite(amount)||amount<0||!normalizeDate(form.due_date)){notify(tr('v32.feedback.4'),{error:true});setBusy(false);return;}
     const item={title:form.title.trim(),supplier:form.supplier.trim(),category:form.category,amount,due_date:form.due_date,paid_at:form.paid?new Date().toISOString():null,is_estimate:false,source:form.source==='document'?'document':'manual',...(form.source==='document'&&form.external_id?{external_id:form.external_id}:{})};
     if(item.source==='document'){
       // Periodo e consumo letti dal documento (e controllati nel modulo): solo se coerenti, come chiede il database.
@@ -509,7 +526,7 @@ export default function MainApp({initialRecovery=false}) {
       if(start&&end&&start<=end)Object.assign(item,{period_start:start,period_end:end});
       if(form.consumption_value!==''&&Number.isFinite(value)&&value>=0&&['kWh','Smc','m³'].includes(form.consumption_unit))Object.assign(item,{consumption_value:value,consumption_unit:form.consumption_unit});
     }
-    if(item.source==='document' && data.bills.some(b=>b.source==='document'&&b.external_id===item.external_id)){notify(tr('v32.feedback.5'));setBusy(false);return;}
+    if(item.source==='document' && data.bills.some(b=>b.source==='document'&&b.external_id===item.external_id)){notify(tr('v32.feedback.5'),{error:true});setBusy(false);return;}
     // Bollette doppie (lib/bill-duplicates.mjs): la stessa bolletta già registrata da un'altra strada
     // (a mano, documento, email, CSV) si segnala prima di salvare; si può salvare lo stesso.
     const twins=await import('../lib/bill-duplicates.mjs');
@@ -564,7 +581,7 @@ export default function MainApp({initialRecovery=false}) {
     if(demo){localUpdate('bills',x=>x.filter(b=>b.id!==estimate.id));notify(tr('duplicates.estimateRemoved'));return;}
     const {data:gone,error}=await client.from('bills').delete().eq('id',estimate.id).eq('is_estimate',true).is('paid_at',null).select('id');
     if(error){notify(friendlyError(error,tr),{error:true});return;}
-    await reload();notify(tr(gone?.length?'duplicates.estimateRemoved':'v32.flow.changedByOther'));
+    await reload();notify(tr(gone?.length?'duplicates.estimateRemoved':'v32.flow.changedByOther'),{error:!gone?.length});
   }
   // Togliere stime ancora aperte (solo se sono ancora stime non pagate: un altro membro può averle
   // cambiate). ask: conferma con il nome (una) o il numero (più di una).
@@ -576,7 +593,7 @@ export default function MainApp({initialRecovery=false}) {
     const {data:gone,error}=await client.from('bills').delete().in('id',ids).eq('is_estimate',true).is('paid_at',null).select('id');
     if(error){notify(friendlyError(error,tr),{error:true});return false;}
     await reload();
-    notify(gone?.length?tr('stale.removed',{count:gone.length}):tr('v32.flow.changedByOther'));
+    notify(gone?.length?tr('stale.removed',{count:gone.length}):tr('v32.flow.changedByOther'),{error:!gone?.length});
     return Boolean(gone?.length);
   }
   // Aprire la bolletta vera al posto di una stima: stessi dati, importo da scrivere.
@@ -586,9 +603,11 @@ export default function MainApp({initialRecovery=false}) {
     setModal('bill');
   }
   async function saveUtility(e) {
-    e.preventDefault();if(!canWrite)return notify(tr('v32.feedback.3'));setBusy(true);
+    e.preventDefault();if(!canWrite)return notify(tr('v32.feedback.3'),{error:true});
+    if(form.editing)return saveEdited('utility');
+    setBusy(true);
     const estimated_amount=Number(form.estimated_amount);
-    if(!Number.isFinite(estimated_amount)||estimated_amount<0||!normalizeDate(form.next_due_date)){notify(tr('v32.feedback.6'));setBusy(false);return;}
+    if(!Number.isFinite(estimated_amount)||estimated_amount<0||!normalizeDate(form.next_due_date)){notify(tr('v32.feedback.6'),{error:true});setBusy(false);return;}
     const billing_day=Number(form.next_due_date.split('-')[2]);
     const item={supplier:form.supplier.trim(),category:form.category,account_reference:form.account_reference.trim(),estimated_amount,frequency:form.frequency,next_due_date:form.next_due_date,billing_day,active:true};
     const initialBill={title:`${item.category} · ${item.supplier}`,supplier:item.supplier,category:item.category,amount:estimated_amount,due_date:item.next_due_date,is_estimate:true,paid_at:null,source:'recurring'};
@@ -604,13 +623,13 @@ export default function MainApp({initialRecovery=false}) {
       if(billError)warning=tr('v32.flow.utilityPartial',{error:friendlyError(billError,tr)});
       else if(following){const {error:nextError}=await client.from('utilities').update({next_due_date:following}).eq('id',created.id);if(nextError)warning=tr('v32.flow.utilityNextFailed',{error:friendlyError(nextError,tr)});}
       await reload();
-      if(warning){setModal(null);setBusy(false);notify(warning);return;}
+      if(warning){setModal(null);setBusy(false);notify(warning,{error:true});return;}
     }
     setModal(null);setBusy(false);notify(tr('v32.feedback.7'));
   }
   // Attività aggiunta da un'altra sezione (programma stagionale): titolo e scadenza già pronti.
   async function addTaskQuick({title,due_date}) {
-    if(!canWrite){notify(tr('v32.feedback.3'));return false;}
+    if(!canWrite){notify(tr('v32.feedback.3'),{error:true});return false;}
     const item={title:String(title||'').trim().slice(0,200),due_date:due_date||null,done_at:null};
     if(!item.title)return false;
     // La stessa attività ancora da fare (stesso titolo e scadenza): non si aggiunge una seconda volta.
@@ -627,7 +646,9 @@ export default function MainApp({initialRecovery=false}) {
     } finally { savingRows.current.delete(quickKey); }
   }
   async function saveTask(e) {
-    e.preventDefault();if(!canWrite)return notify(tr('v32.feedback.3'));setBusy(true);
+    e.preventDefault();if(!canWrite)return notify(tr('v32.feedback.3'),{error:true});
+    if(form.editing)return saveEdited('task');
+    setBusy(true);
     const item={title:form.title.trim(),due_date:form.due_date||null,done_at:null,...(activeHomeId?{assigned_to:form.assigned_to||null}:{})};
     if(demo)localUpdate('tasks',x=>[...x,{...item,id:uuid()}]);
     else {const {error}=await client.from('house_tasks').insert({...item,user_id:user.id,home_id:activeHomeId});if(error){notify(friendlyError(error,tr),{error:true});setBusy(false);return;}await reload();}
@@ -636,9 +657,9 @@ export default function MainApp({initialRecovery=false}) {
   async function addSupplier(e){
     e.preventDefault();
     const name=supplierForm.name.trim(), address=supplierForm.sender_email.trim().toLowerCase();
-    if(name.length<3||name.length>120){notify(tr('v32.feedback.9'));return;}
-    if(address&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)){notify(tr('v32.feedback.10'));return;}
-    if((data.suppliers||[]).some(s=>s.name.toLowerCase()===name.toLowerCase()&&s.category===supplierForm.category)){notify(tr('v32.feedback.11'));return;}
+    if(name.length<3||name.length>120){notify(tr('v32.feedback.9'),{error:true});return;}
+    if(address&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)){notify(tr('v32.feedback.10'),{error:true});return;}
+    if((data.suppliers||[]).some(s=>s.name.toLowerCase()===name.toLowerCase()&&s.category===supplierForm.category)){notify(tr('v32.feedback.11'),{error:true});return;}
     const item={name,category:supplierForm.category,sender_email:address||null};
     if(demo)localUpdate('suppliers',rows=>[...(rows||[]),{id:uuid(),...item}]);
     else {const {error}=await client.from('user_suppliers').insert({...item,user_id:user.id});if(error){notify(friendlyError(error,tr),{error:true});return;}await reload();}
@@ -647,18 +668,18 @@ export default function MainApp({initialRecovery=false}) {
   async function prepareRatePlan(text,source,partial=false){
     const {parseRatePlanText}=await import('../lib/rate-plan.mjs');
     const result=parseRatePlanText(text,{unitFilter:rateUnit,t:tr});
-    if(!result.rows.length){notify(tr('v32.flow.noRates'));return;}
+    if(!result.rows.length){notify(tr('v32.flow.noRates'),{error:true});return;}
     setRatePlan({rows:result.rows,warnings:[...result.warnings,...(partial?[tr('import.pdfTruncated')]:[])],source});
     notify(tr('v32.import.rateProposed',{count:result.rows.length}));
   }
   async function importBillFromText(){
-    if(billPaste.trim().length<25){notify(tr('v32.feedback.13'));return;}
-    if(billPaste.length>60000){notify(tr('v32.feedback.14'));return;}
+    if(billPaste.trim().length<25){notify(tr('v32.feedback.13'),{error:true});return;}
+    if(billPaste.length>60000){notify(tr('v32.feedback.14'),{error:true});return;}
     const {extractBillFields}=await import('../lib/document-import.mjs');
     const details=extractBillFields(billPaste);
     const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(billPaste));
     const fingerprint=Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('');
-    if(data.bills.some(b=>b.source==='document'&&b.external_id===fingerprint)){notify(tr('v32.feedback.15'));return;}
+    if(data.bills.some(b=>b.source==='document'&&b.external_id===fingerprint)){notify(tr('v32.feedback.15'),{error:true});return;}
     setForm({...billDefault,title:billTitle(tr,details),supplier:details.supplier,category:details.category,amount:details.amount??'',due_date:details.due_date||'',paid:false,source:'document',external_id:fingerprint,import_file:'Testo incollato',import_document_type:details.documentType,import_warnings:details.warnings.map(key=>tr(key)),ibanCandidate:details.ibanCandidate});
     setModal('bill');notify(tr('v32.feedback.16'));
   }
@@ -670,15 +691,15 @@ export default function MainApp({initialRecovery=false}) {
     finally{setDocumentState({busy:false,message:''});}
   }
   async function saveRatePlan(){
-    if(!canWrite)return notify(tr('v32.feedback.3'));
+    if(!canWrite)return notify(tr('v32.feedback.3'),{error:true});
     const selected=ratePlan?.rows.filter(r=>r.selected)||[];
-    if(!selected.length){notify(tr('v32.feedback.17'));return;}
-    if(selected.length>120){notify(tr('v32.feedback.18'));return;}
+    if(!selected.length){notify(tr('v32.feedback.17'),{error:true});return;}
+    if(selected.length>120){notify(tr('v32.feedback.18'),{error:true});return;}
     const supplier=rateSupplier.trim()||'Condominio';
-    if(selected.some(r=>!r.title.trim()||!normalizeDate(r.due_date)||!Number.isFinite(Number(r.amount))||Number(r.amount)<=0)){notify(tr('v32.feedback.19'));return;}
+    if(selected.some(r=>!r.title.trim()||!normalizeDate(r.due_date)||!Number.isFinite(Number(r.amount))||Number(r.amount)<=0)){notify(tr('v32.feedback.19'),{error:true});return;}
     // Only rows that are identical in everything (title, date, amount) are duplicates.
     const unique=new Set(selected.map(r=>`${r.title.trim().toLowerCase()}:${r.due_date}:${Number(r.amount)}`));
-    if(unique.size!==selected.length){notify(tr('v32.feedback.20'));return;}
+    if(unique.size!==selected.length){notify(tr('v32.feedback.20'),{error:true});return;}
     // A rate is identified by supplier + date + amount, plus its position among rates with the same
     // date and amount (e.g. 'Rata 1 ordinaria' and 'Rata 1 straordinaria'): both are saved, and
     // importing the same plan again stays idempotent.
@@ -688,7 +709,7 @@ export default function MainApp({initialRecovery=false}) {
     try{
       const existing=new Set((data.bills||[]).filter(b=>b.source==='document'&&b.external_id?.startsWith('rate:')).map(b=>b.external_id));
       const todo=items.filter(b=>!existing.has(b.external_id));
-      if(!todo.length){notify(tr('v32.feedback.21'));return;}
+      if(!todo.length){notify(tr('v32.feedback.21'),{error:true});return;}
       if(demo)localUpdate('bills',rows=>[...rows,...todo.map(row=>({...row,id:uuid()}))]);
       else {const {error}=await client.from('bills').upsert(todo.map(item=>({...item,user_id:user.id,home_id:activeHomeId})),{onConflict:'user_id,source,external_id',ignoreDuplicates:true});if(error)throw error;await reload();}
       setRatePlan(null);notify(tr('v32.import.rateSaved',{count:todo.length}));
@@ -728,7 +749,7 @@ export default function MainApp({initialRecovery=false}) {
     notify(tr('v32.import.bankSaved',{paid:plan.paid.length,added:added.length}));
   }
   async function csvImport(event) {
-    if(!canWrite)return notify(tr('v32.feedback.3'));
+    if(!canWrite)return notify(tr('v32.feedback.3'),{error:true});
     const file=event.target.files?.[0];if(!file)return;
     try {
       const [{parseBillsCsv},bank]=await Promise.all([import('../lib/csv.mjs'),import('../lib/bank-csv.mjs')]);
@@ -761,28 +782,28 @@ export default function MainApp({initialRecovery=false}) {
     finally{event.target.value='';}
   }
   async function documentImport(event) {
-    if(!canWrite)return notify(tr('v32.feedback.3'));
+    if(!canWrite)return notify(tr('v32.feedback.3'),{error:true});
     const original=event.target.files?.[0];
     event.target.value='';
     if(!original||documentState.busy)return;
     // Le foto pesanti si riducono prima di leggerle (lib/image-prepare.js): il limite di 15 MB vale per i PDF.
     const photo=/^image\//i.test(original.type)||/\.(heic|heif|jpe?g|png|webp)$/i.test(original.name);
-    if(original.size>(photo?60:15)*1024*1024){notify(tr(photo?'photo.tooLarge':'v32.feedback.22'));return;}
+    if(original.size>(photo?60:15)*1024*1024){notify(tr(photo?'photo.tooLarge':'v32.feedback.22'),{error:true});return;}
     setDocumentState({busy:true,message:tr('import.preparing')});
     try{
       const {readBillDocument,documentFingerprint}=await import('../lib/document-reader.js');
       // L'impronta è quella del file scelto, così lo stesso file si riconosce anche se va convertito.
       const fingerprint=await documentFingerprint(original);
       const already=data.bills.some(b=>b.source==='document'&&b.external_id===fingerprint);
-      if(already){notify(tr('v32.feedback.23'));return;}
+      if(already){notify(tr('v32.feedback.23'),{error:true});return;}
       if(!demo){
         const {data:existing,error}=await client.from('bills').select('id').eq('source','document').eq('external_id',fingerprint).maybeSingle();
         if(error)throw error;
-        if(existing){notify(tr('v32.feedback.23'));return;}
+        if(existing){notify(tr('v32.feedback.23'),{error:true});return;}
       }
       const {preparePhoto}=await import('../lib/image-prepare.js');
       const file=(await preparePhoto(original,{onProgress:progress=>setDocumentState({busy:true,message:tr(progress.key,progress.params)})})).file;
-      if(file.size>15*1024*1024){notify(tr('v32.feedback.22'));return;}
+      if(file.size>15*1024*1024){notify(tr('v32.feedback.22'),{error:true});return;}
       const extracted=await readBillDocument(file,progress=>setDocumentState({busy:true,message:tr(progress.key,progress.params)}));
       // Acquisizione unica (Fase 2): si propone dove salvarlo; decide la persona (finestra «capture»).
       const {captureProposal}=await import('../lib/capture.mjs');
@@ -812,11 +833,11 @@ export default function MainApp({initialRecovery=false}) {
       const {readBillDocument,documentFingerprint}=await import('../lib/document-reader.js');
       const fingerprint=await documentFingerprint(file);
       if(data.bills.some(b=>b.source==='document'&&b.external_id===fingerprint)){
-        notify(tr('v32.feedback.25'));return;
+        notify(tr('v32.feedback.25'),{error:true});return;
       }
       const {data:existing,error}=await client.from('bills').select('id').eq('source','document').eq('external_id',fingerprint).maybeSingle();
       if(error)throw error;
-      if(existing){notify(tr('v32.feedback.26'));return;}
+      if(existing){notify(tr('v32.feedback.26'),{error:true});return;}
       const extracted=await readBillDocument(file,progress=>setDocumentState({busy:true,message:tr(progress.key,progress.params)}));
       setDocumentFile({file,external_id:fingerprint});
       const suggested=document.suggestion||{};
@@ -826,7 +847,7 @@ export default function MainApp({initialRecovery=false}) {
         amount:extracted.amount??suggested.amount??'',due_date:extracted.due_date||suggested.due_date||'',
         paid:false,keep_file:keepFilePreference(),source:'document',external_id:fingerprint,mail_doc_id:document.id,import_file:file.name,
         import_document_type:extracted.documentType,ibanCandidate:extracted.ibanCandidate,mailSender:document.sender||'',mailSenderAuth:suggested.sender_auth==='reported_fail'?'fail':'unknown',import_warnings:[...(extracted.warnings||[]).map(key=>tr(key)),...(suggested.learned_supplier_hint?[tr(suggested.sender_match==='exact'?'import.senderHintExact':'import.senderHintDomain',{supplier:suggested.learned_supplier_hint})]:[]),...(suggested.sender_auth==='reported_fail'?[tr('import.senderAuthFailed')]:[])]});
-      setModal('bill');notify(tr('v32.feedback.27'));
+      setModal('bill');notify(tr('v32.feedback.27'),{error:true});
     }catch(e){notify(tr('v32.import.emailReadError',{detail:friendlyError(e,tr)}),{error:true});}
     finally{setDocumentState({busy:false,message:''});}
   }
@@ -867,7 +888,7 @@ export default function MainApp({initialRecovery=false}) {
   const loadIntegrationNow=useStableCallback(loadIntegration), signedInId=user?.id;
   useEffect(()=>{if(tab==='connect'&&!demo&&signedInId)loadIntegrationNow();},[tab,demo,signedInId,loadIntegrationNow]);
   useEffect(()=>{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(()=>{});},[]);
-  useEffect(()=>{if(new URLSearchParams(window.location.search).has('invite')||sessionStorage.getItem('pending_house_invite'))setTab('household');const mail=new URLSearchParams(window.location.search).get('mail');if(mail){setTab('connect');notify(mailStatusMessage(mail,trNow));window.history.replaceState({},'',window.location.pathname);}},[trNow]);
+  useEffect(()=>{if(new URLSearchParams(window.location.search).has('invite')||sessionStorage.getItem('pending_house_invite'))setTab('household');const mail=new URLSearchParams(window.location.search).get('mail');if(mail){setTab('connect');notify(mailStatusMessage(mail,trNow));window.history.replaceState(window.history.state,'',window.location.pathname);}},[trNow]);
 
   const today=todayRome(), soon=addDaysISO(today,7);
   // Nella prova senza account i dati di esempio si mostrano nella lingua scelta; quelli salvati restano invariati.
@@ -935,11 +956,39 @@ export default function MainApp({initialRecovery=false}) {
   // Nome nel saluto: quello del profilo; senza, dall'indirizzo email solo se sembra un nome
   // («mario.rossi82» → «Mario»; «info», «x7» o «casa.rossi» no). Prima «Buongiorno, mario.rossi82!».
   const displayName=(data.profile?.full_name||'').trim().split(/\s+/)[0]||nameFromEmail(user?.email);
-  function openModal(type){if(!canWrite){notify(tr('v32.feedback.30'));return;}setForm({...({bill:billDefault,utility:utilityDefault,task:taskDefault}[type])});setModal(type);}
+  // Correggere una bolletta, un'utenza o un'attività già salvata: prima si poteva solo eliminare e riscrivere (audit del
+  // 25 dicembre 2026). Si scrivono solo i campi cambiati (lib/changed-fields.mjs).
+  function openEdit(type,row){
+    if(!canWrite){notify(tr('v32.feedback.30'),{error:true});return;}
+    const fields={bill:['title','supplier','category','amount','due_date'],utility:['supplier','category','account_reference','estimated_amount','frequency','next_due_date'],task:['title','due_date','assigned_to']}[type];
+    setForm({...Object.fromEntries(fields.map(key=>[key,row[key]??''])),editing:row});setModal(type);
+  }
+  async function saveEdited(type){
+    if(savingRows.current.has('edit'))return;
+    const text=key=>String(form[key]??'').trim(),row=form.editing;
+    let value;
+    if(type==='task')value={title:text('title'),due_date:form.due_date||null,...(activeHomeId?{assigned_to:form.assigned_to||null}:{})};
+    else{
+      const amountKey=type==='bill'?'amount':'estimated_amount',dateKey=type==='bill'?'due_date':'next_due_date',amount=Number(form[amountKey]);
+      if(form[amountKey]===''||!Number.isFinite(amount)||amount<0||!normalizeDate(form[dateKey])){notify(tr(type==='bill'?'v32.feedback.4':'v32.feedback.6'),{error:true});return;}
+      value=type==='bill'?{title:text('title'),supplier:text('supplier'),category:form.category,amount,due_date:form.due_date}
+        :{supplier:text('supplier'),category:form.category,account_reference:text('account_reference'),estimated_amount:amount,frequency:form.frequency,next_due_date:form.next_due_date,...(form.next_due_date!==row.next_due_date?{billing_day:Number(form.next_due_date.split('-')[2])}:{})};
+    }
+    const patch=changedFields(row,value);
+    if(Object.keys(patch).length){
+      setBusy(true);savingRows.current.add('edit');
+      const [table,key]={bill:['bills','bills'],utility:['utilities','utilities'],task:['house_tasks','tasks']}[type];
+      const ok=await updateRow(table,row.id,patch,key);
+      savingRows.current.delete('edit');setBusy(false);
+      if(!ok)return;
+    }
+    setModal(null);notify(tr('form.changesSaved'));
+  }
+  function openModal(type){if(!canWrite){notify(tr('v32.feedback.30'),{error:true});return;}setForm({...({bill:billDefault,utility:utilityDefault,task:taskDefault}[type])});setModal(type);}
   // Aggiunta rapida (app/QuickAdd.jsx): dalla Home e dalla ricerca. quickVersion rilegge la Home e la sezione
   // aperta che ha ricevuto la voce nuova, se non c'è un modulo cominciato.
   const [quick,setQuick]=useState(null),[quickVersion,setQuickVersion]=useState(0);
-  function openQuick(text=''){if(!canWrite){notify(tr('v32.feedback.30'));return;}setQuick({text});}
+  function openQuick(text=''){if(!canWrite){notify(tr('v32.feedback.30'),{error:true});return;}setQuick({text});}
   // Una scadenza non capita resta vuota, da scrivere: mai quella proposta di solito (fra sette giorni).
   function quickBill(values){setForm({...billDefault,...values});setModal('bill');}
   function quickAdded(target){if(target!==tab||!dirtyForms(document.querySelector('main')).length)setQuickVersion(v=>v+1);}
@@ -960,7 +1009,46 @@ export default function MainApp({initialRecovery=false}) {
     if(ok)clearDirty();else focusFirstDirty();
     return ok;
   }
-  async function changePage(id){if(id!==tab&&!(await confirmLeave()))return;setTab(id);setMobile(false);setBellOpen(false);}
+  async function changePage(id){
+    if(id!==tab&&!(await confirmLeave()))return false;
+    setTab(id);setMobile(false);setBellOpen(false);
+    // Un avviso di prima non resta sopra la pagina nuova; uno appena comparso sì.
+    if(id!==tab)setToast(old=>old&&Date.now()-old.at>4000?null:old);
+    return true;
+  }
+  // Indietro (app/use-back.js): le finestre, il menu del telefono, poi la sezione di prima.
+  const signedIn=Boolean(demo||user)&&!initializing;
+  useBackPage(tab,changePage,signedIn);
+  useBackLayer(Boolean(dialogOpen),()=>{if(capture)setCapture(null);else if(ratePlan)setRatePlan(null);else return closeModal();return undefined;});
+  useBackLayer(mobile,()=>setMobile(false));
+  // Una sezione nuova si apre dall'inizio, dà il suo nome alla scheda e riceve il fuoco (chi non vede lo schermo
+  // sente dove è arrivato). Prima restava lo scorrimento di quella di prima.
+  const shownTab=useRef(null),content=useRef(null);
+  useEffect(()=>{
+    if(!signedIn)return undefined;
+    document.title=tab==='dashboard'?'Casa in Ordine':`${tr('nav.'+tab)} | Casa in Ordine`;
+    if(shownTab.current===null||shownTab.current===tab){shownTab.current=tab;return undefined;}
+    shownTab.current=tab;window.scrollTo(0,0);
+    const timer=setTimeout(()=>{const at=document.activeElement;if(!document.querySelector('dialog[open],.modal-overlay')&&!content.current?.contains(at))content.current?.focus({preventScroll:true});},40);
+    return ()=>clearTimeout(timer);
+  },[tab,signedIn,tr]);
+  useEffect(()=>signedIn?installFormFocus(content.current):undefined,[signedIn]);
+  // Menu del telefono: il fuoco entra nel menu e il resto della pagina non si raggiunge finché è aperto; Esc chiude.
+  const sidebar=useRef(null),burger=useRef(null);
+  useEffect(()=>{
+    if(!mobile)return undefined;
+    const menu=sidebar.current,release=inertOutside(menu),back=burger.current;
+    (menu?.querySelector('[aria-current="page"]')||menu?.querySelector('nav button'))?.focus({preventScroll:true});
+    const onKey=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')){e.preventDefault();setMobile(false);}};
+    document.addEventListener('keydown',onKey);
+    return ()=>{document.removeEventListener('keydown',onKey);release();if(!document.activeElement||document.activeElement===document.body||menu?.contains(document.activeElement))back?.focus();};
+  },[mobile]);
+  useEffect(()=>{
+    if(!bellOpen)return undefined;
+    const onKey=e=>{if(e.key==='Escape'){e.preventDefault();setBellOpen(false);document.querySelector('.bell-button')?.focus();}};
+    document.addEventListener('keydown',onKey);
+    return ()=>document.removeEventListener('keydown',onKey);
+  },[bellOpen]);
   // Menu in gruppi: quelli aperti si ricordano su questo dispositivo; il gruppo della pagina aperta
   // si apre da solo, anche quando ci si arriva da un pulsante della pagina.
   const [openGroups,setOpenGroups]=useState([]);
@@ -974,7 +1062,7 @@ export default function MainApp({initialRecovery=false}) {
   function navButton(id){const Icon=menuIcons[id]||House;return <button key={id} className={`nav-item ${tab===id?'active':''}`} aria-current={tab===id?'page':undefined} onClick={()=>changePage(id)}><Icon size={19}/><span>{tr('nav.'+id)}</span>{tab===id&&<span className="nav-active-indicator"/>}</button>;}
   // Fino ai dati del nuovo spazio la Home non è «caricata»: prima per mezzo secondo compariva il pannello
   // «Per cominciare» di uno spazio vuoto (audit, 1° dicembre 2026).
-  async function switchHome(id){if(!(await confirmLeave()))return;setActiveHomeId(id||null);setTab(id?'dashboard':'household');setDataLoaded(false);setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
+  async function switchHome(id){if(!(await confirmLeave()))return;if(user?.id)saveLastSpace(user.id,id);setActiveHomeId(id||null);setTab(id?'dashboard':'household');setDataLoaded(false);setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
   // QR codes contain only the asset UUID. Resolve its home via RLS after login.
   // Never bypass the user's membership permissions or infer an inaccessible home.
   const assetHandled=useRef(false);
@@ -1004,17 +1092,17 @@ export default function MainApp({initialRecovery=false}) {
     {/* Primo tasto Tab: salta le voci del menu (WCAG 2.4.1). */}
     <a className="skip-link" href="#contenuto">{tr('ui.skipToContent')}</a>
     {mobile&&<button className="mobile-backdrop" onClick={()=>setMobile(false)} aria-label={tr('ui.closeMenu')}/>}
-    <aside className={`sidebar ${mobile?'sidebar-show':''}`}>
+    <aside id="menu" ref={sidebar} className={`sidebar ${mobile?'sidebar-show':''}`}>
       <div className="brand"><span className="brand-icon"><House size={22}/></span><b>Casa<span>inOrdine</span></b></div>
       <div className="sidebar-label">{activeHomeId?homeMembership?.homes?.name||tr('v32.overview.sharedHome').toUpperCase():tr('v32.overview.personalSpace').toUpperCase()}</div><nav className="nav" aria-label={tr('ui.mainMenu')}>{navigation.home.map(navButton)}{navigation.favorites.length>0&&<div className="nav-group nav-favorites" role="group" aria-labelledby="nav-favorites"><div id="nav-favorites" className="nav-group-label"><span>{tr('nav.group.favorites')}</span><Star size={13} aria-hidden="true"/></div>{navigation.favorites.map(navButton)}</div>}{navigation.top.map(navButton)}{navigation.groups.map(group=>{const open=openGroups.includes(group.id);return <div key={group.id} className="nav-group"><button type="button" className="nav-group-head" aria-expanded={open} aria-controls={`nav-group-${group.id}`} onClick={()=>changeGroups(toggleGroup(openGroups,group.id))}><span>{tr('nav.group.'+group.id)}</span><ChevronRight size={15} aria-hidden="true"/></button><div id={`nav-group-${group.id}`} className="nav-group-items" hidden={!open}>{group.items.map(navButton)}</div></div>;})}{navigation.bottom.map(navButton)}<button type="button" className="nav-customize" onClick={customizeMenu}><SlidersHorizontal size={15} aria-hidden="true"/><span>{navigation.hiddenCount?tr('nav.hiddenCount',{count:navigation.hiddenCount}):tr('nav.customize')}</span></button></nav>
       <div className="sidebar-spacer"/><div className="sidebar-info"><div className="sidebar-info-icon"><Bell size={18}/></div><b>{tr('v32.shell.reminderTitle')}</b><p>{tr('v32.shell.reminderHelp')}</p></div>
       <div className="sidebar-profile"><span className="avatar"><UserRound size={18}/></span><div className="profile-copy"><b>{demo?tr('v32.overview.demoMode'):user?.email?.split('@')[0]}</b><small>{demo?tr('v32.overview.localData'):tr('v32.overview.privateSpace')}</small></div>{!demo&&<button title={tr('ui.signOut')} className="icon-button" onClick={signOut}><LogOut size={17}/></button>}</div>
     </aside>
     <main className="main">
-      <header className="topbar"><button className="icon-button burger" onClick={()=>setMobile(true)} aria-label={tr('ui.openMenu')}><Menu size={23}/></button><div className="crumb"><span>{activeHomeId?homeMembership?.homes?.name||tr('v32.overview.sharedHome'):tr('v32.overview.personalSpace')}</span><ChevronRight size={15}/><b>{tr('nav.'+tab)}</b></div>
-        <div className="topbar-right"><UniversalSearch client={client} userId={user?.id} homeId={activeHomeId} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} demoData={demo?{bills:shown.bills,tasks:shown.tasks,utilities:shown.utilities}:null} localData={{bills:shown.bills,tasks:shown.tasks,utilities:shown.utilities}} onOpen={changePage} onQuickAdd={canWrite?openQuick:null}/><LanguageSelector id="topbar-language" className="topbar-language" label={false}/><select className="house-switch" aria-label={tr('ui.selectSpace')} value={activeHomeId||''} onChange={e=>switchHome(e.target.value||null)}><option value="">{tr('general.private')}</option>{homes.map(h=><option key={h.home_id} value={h.home_id}>{h.homes?.name||tr('general.house')}</option>)}</select><span className="today-label"><CalendarDays size={16}/> <TodayText iso={today}/></span><div className="bell-parent"><button className="icon-button bell-button" onClick={()=>setBellOpen(!bellOpen)} aria-label={tr('ui.reminders')}><Bell size={20}/>{(data.reminders.length>0||highOpen.length>0||duplicates.length>0)&&<span className="notification-dot"/>}</button>{bellOpen&&<div className="bell-popover"><b>{tr('v32.notifications.reminderHeading')}</b>{shown.reminders.length?shown.reminders.slice(0,6).map(r=><div className="bell-entry" key={r.id}><p><Bell size={14}/> <span><strong>{tr('v32.notifications.reminderQuestion')}</strong><span>{r.bills?.title||tr('v32.notifications.billFallback')} · {tr('v32.notifications.dueOn')} <DateText iso={r.bills?.due_date||r.reminder_date}/></span></span></p>{r.bills&&!r.bills.paid_at&&<button className="text-link" onClick={()=>{const b=bills.find(x=>x.id===r.bills.id);if(b)pay(b);setBellOpen(false);}}>{tr('v32.notifications.markPaid')} <Check size={13}/></button>}</div>):<p>{tr('v32.notifications.noReminders')}</p>}{highOpen.length>0&&<><b className="bell-subhead">{tr('bill.high.heading')}</b>{highOpen.slice(0,4).map(b=><div className="bell-entry" key={'high-'+b.id}><p><AlertCircle size={14} aria-hidden="true"/> <span><strong>{b.title}</strong><span>{highBillDetail(high.get(b.id),tr,formatDay)} · {money(b.amount)}</span></span></p><button className="text-link" onClick={()=>{setBellOpen(false);changePage('bills');}}>{tr('bill.high.open')} <ChevronRight size={13}/></button></div>)}</>}{duplicates.length>0&&<><b className="bell-subhead">{tr('duplicates.title',{count:duplicates.length})}</b>{duplicates.slice(0,3).map(pair=><div className="bell-entry" key={'dup-'+pair.key}><p><Files size={14} aria-hidden="true"/> <span><strong>{pair.first.title||pair.first.supplier}</strong><span>{tr(pair.kind==='estimate'?'duplicates.bellEstimate':'duplicates.bellSame',{other:pair.second.title||pair.second.supplier})}</span></span></p><button className="text-link" onClick={()=>{setBellOpen(false);changePage('bills');}}>{tr('duplicates.bellOpen')} <ChevronRight size={13}/></button></div>)}</>}</div>}</div><span className="top-avatar"><UserRound size={18}/></span></div>
+      <header className="topbar"><button ref={burger} className="icon-button burger" onClick={()=>setMobile(true)} aria-label={tr('ui.openMenu')} aria-expanded={mobile} aria-controls="menu"><Menu size={23}/></button><div className="crumb"><span>{activeHomeId?homeMembership?.homes?.name||tr('v32.overview.sharedHome'):tr('v32.overview.personalSpace')}</span><ChevronRight size={15}/><b>{tr('nav.'+tab)}</b></div>
+        <div className="topbar-right"><UniversalSearch onNotify={notify} client={client} userId={user?.id} homeId={activeHomeId} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} demoData={demo?{bills:shown.bills,tasks:shown.tasks,utilities:shown.utilities}:null} localData={{bills:shown.bills,tasks:shown.tasks,utilities:shown.utilities}} onOpen={changePage} onQuickAdd={canWrite?openQuick:null}/><LanguageSelector id="topbar-language" className="topbar-language" label={false}/><select className="house-switch" aria-label={tr('ui.selectSpace')} value={activeHomeId||''} onChange={e=>switchHome(e.target.value||null)}><option value="">{tr('general.private')}</option>{homes.map(h=><option key={h.home_id} value={h.home_id}>{h.homes?.name||tr('general.house')}</option>)}</select><span className="today-label"><CalendarDays size={16}/> <TodayText iso={today}/></span><div className="bell-parent"><button className="icon-button bell-button" onClick={()=>setBellOpen(!bellOpen)} aria-label={tr('ui.reminders')} aria-expanded={bellOpen}><Bell size={20}/>{(data.reminders.length>0||highOpen.length>0||duplicates.length>0)&&<span className="notification-dot"/>}</button>{bellOpen&&<div className="bell-popover"><b>{tr('v32.notifications.reminderHeading')}</b>{shown.reminders.length?shown.reminders.slice(0,6).map(r=><div className="bell-entry" key={r.id}><p><Bell size={14}/> <span><strong>{tr('v32.notifications.reminderQuestion')}</strong><span>{r.bills?.title||tr('v32.notifications.billFallback')} · {tr('v32.notifications.dueOn')} <DateText iso={r.bills?.due_date||r.reminder_date}/></span></span></p>{r.bills&&!r.bills.paid_at&&<button className="text-link" onClick={()=>{const b=bills.find(x=>x.id===r.bills.id);if(b)pay(b);setBellOpen(false);}}>{tr('v32.notifications.markPaid')} <Check size={13}/></button>}</div>):<p>{tr('v32.notifications.noReminders')}</p>}{highOpen.length>0&&<><b className="bell-subhead">{tr('bill.high.heading')}</b>{highOpen.slice(0,4).map(b=><div className="bell-entry" key={'high-'+b.id}><p><AlertCircle size={14} aria-hidden="true"/> <span><strong>{b.title}</strong><span>{highBillDetail(high.get(b.id),tr,formatDay)} · {money(b.amount)}</span></span></p><button className="text-link" onClick={()=>{setBellOpen(false);changePage('bills');}}>{tr('bill.high.open')} <ChevronRight size={13}/></button></div>)}</>}{duplicates.length>0&&<><b className="bell-subhead">{tr('duplicates.title',{count:duplicates.length})}</b>{duplicates.slice(0,3).map(pair=><div className="bell-entry" key={'dup-'+pair.key}><p><Files size={14} aria-hidden="true"/> <span><strong>{pair.first.title||pair.first.supplier}</strong><span>{tr(pair.kind==='estimate'?'duplicates.bellEstimate':'duplicates.bellSame',{other:pair.second.title||pair.second.supplier})}</span></span></p><button className="text-link" onClick={()=>{setBellOpen(false);changePage('bills');}}>{tr('duplicates.bellOpen')} <ChevronRight size={13}/></button></div>)}</>}</div>}</div><span className="top-avatar"><UserRound size={18}/></span></div>
       </header>
-      <div className="content" id="contenuto" tabIndex={-1}>
+      <div className="content" id="contenuto" ref={content} tabIndex={-1} role="region" aria-label={tr('nav.'+tab)}><SectionBoundary resetKey={tab}>
         {activeHomeId&&!canWrite&&<div className="informative"><ShieldCheck size={17}/><p>{tr('v32.shell.readOnly')}</p></div>}
         {demo&&<div className="demo-banner"><Info size={17}/><div><b>{tr('v32.batch.demoTitle')}</b> {tr('v32.batch.demoHelp')}</div><button onClick={()=>{localStorage.removeItem('casainordine-demo-v1');setData(fakeData());notify(tr('v32.batch.demoResetDone'));}} >{tr('v32.batch.demoReset')}</button></div>}
         {['insights','archive','properties','maintenance','contracts','payments','alerts'].includes(tab)&&<HomeExtra client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} bills={bills} utilities={utilities} tab={tab} onNotify={notify} onRefresh={reload} intent={captureIntent} onIntentUsed={()=>setCaptureIntent(null)}/>}
@@ -1057,12 +1145,12 @@ export default function MainApp({initialRecovery=false}) {
           {!suppliers.length&&<section className="panel quick-panel setup-suppliers"><div className="quick-icon"><Mail size={21}/></div><div><b>{tr('overview.suppliers')}</b><p>{tr('overview.suppliersHelp')}</p></div><button className="btn btn-soft" onClick={()=>changePage('utilities')}>{tr('overview.configure')} <ChevronRight size={16}/></button></section>}
           {overdue.length>0&&<div className="overdue-notice"><AlertCircle size={19}/><p>{tr(overdue.length===1?'v32.overview.overdueSingle':'v32.overview.overduePlural',{count:overdue.length})}</p><button onClick={()=>{setBillFilter('unpaid');changePage('bills');}}>{tr('v32.batch.viewBills')} <ChevronRight size={15}/></button></div>}
           <div className="dashboard-columns"><section className="panel"><div className="panel-header"><div><h2>{tr('overview.nextDue')}</h2><p>{tr('overview.nextDueHelp')}</p></div><button className="text-link" onClick={()=>changePage('bills')}>{tr('v32.batch.viewAll')} <ArrowUpRight size={16}/></button></div>
-            <div className="mini-bills">{open.length?open.slice().sort((a,b)=>a.due_date.localeCompare(b.due_date)).slice(0,5).map(b=><div className="mini-bill" key={b.id}><CategoryIcon value={b.category}/><div className="mini-bill-info"><b>{b.title}</b><small>{b.supplier||tr('billCategory.'+b.category)} · <DateText iso={b.due_date}/></small></div><div className="mini-end"><b>{money(b.amount)}</b><Status bill={b}/></div><button className="mini-pay" title={tr('ui.markPaid')} onClick={()=>pay(b)}><Check size={17}/></button></div>):<Empty icon={ReceiptText} title={tr('ui.noBillsDue')} body={tr('v32.batch.noBillsHelp')} action={()=>openModal('bill')} button={tr('v32.batch.addBill')}/>}</div>
+            <div className="mini-bills">{open.length?open.slice().sort((a,b)=>a.due_date.localeCompare(b.due_date)).slice(0,5).map(b=><div className="mini-bill" key={b.id}><CategoryIcon value={b.category}/><div className="mini-bill-info"><b>{b.title}</b><small>{b.supplier||tr('billCategory.'+b.category)} · <DateText iso={b.due_date}/></small></div><div className="mini-end"><b>{money(b.amount)}</b><Status bill={b}/></div>{canWrite&&<button className="mini-pay" title={tr('ui.markPaid')} onClick={()=>pay(b)}><Check size={17}/></button>}</div>):<Empty icon={ReceiptText} title={tr('ui.noBillsDue')} body={tr('v32.batch.noBillsHelp')} action={()=>openModal('bill')} button={tr('v32.batch.addBill')}/>}</div>
           </section><section className="panel chart-panel"><div className="panel-header"><div><h2>{tr('overview.spending')}</h2><p>{tr('overview.spendingHelp')}</p></div><span className="chart-pill"><TrendingDown size={15}/> {tr('v32.batch.homeSpending')}</span></div><div className="chart-total">{money(monthly.reduce((s,x)=>s+x.total,0))}<small>{tr('overview.totalPeriod')}</small></div><div className="bars">{monthly.map((m,i)=><div className="bar-col" key={i}><div className="bar-track"><span className="bar-fill" style={{height:`${Math.max(m.total/maxMonthly*100,m.total?5:2)}%`}} title={money(m.total)}/></div><small>{m.label}</small></div>)}</div></section></div>
           {!!data.summaries?.length&&<section className="panel recap-home"><b><CalendarDays size={18}/> {tr('v32.batch.lastSummary')}</b><p><DateText iso={data.summaries[0].summary_date}/> · {tr('v32.overview.summaryDue',{count:data.summaries[0].bill_count,amount:money(data.summaries[0].total_amount)})}</p></section>}
           <div className="home-bottom"><div className="quick-panel"><div className="quick-icon"><PlugZap size={21}/></div><div><b>{tr('v32.batch.addRecurring')}</b><p>{tr('v32.batch.recurringHelp')}</p></div><button className="btn btn-soft" onClick={()=>openModal('utility')}>{tr('v32.overview.add')} <Plus size={16}/></button></div><div className="quick-panel"><div className="quick-icon lavender"><House size={21}/></div><div><b>{tr('v32.batch.tasksTitle')}</b><p>{tr('v32.batch.tasksHelp')}</p></div><button className="btn btn-soft" onClick={()=>changePage('tasks')}>{tr('v32.overview.open')} <ChevronRight size={16}/></button></div></div>
         </>}
-        {tab==='bills'&&<><div className="page-heading"><div><div className="eyebrow">{tr('bills.eyebrow')}</div><h1>{tr('bills.heading')}</h1><p>{tr('bills.help')}</p></div><div className="heading-actions"><label className="btn btn-soft upload-label"><FileImage size={17}/> {tr('bills.upload')}<input type="file" accept=".pdf,application/pdf,.jpg,.jpeg,image/jpeg,.png,image/png,.webp,image/webp,.heic,.heif,image/heic,image/heif" onChange={documentImport} disabled={documentState.busy} hidden/></label><button className="btn btn-primary" onClick={()=>openModal('bill')}><Plus size={18}/> {tr('bills.add')}</button></div></div>
+        {tab==='bills'&&<><div className="page-heading"><div><div className="eyebrow">{tr('bills.eyebrow')}</div><h1>{tr('bills.heading')}</h1><p>{tr('bills.help')}</p></div>{canWrite&&<div className="heading-actions"><label className="btn btn-soft upload-label"><FileImage size={17}/> {tr('bills.upload')}<input type="file" accept=".pdf,application/pdf,.jpg,.jpeg,image/jpeg,.png,image/png,.webp,image/webp,.heic,.heif,image/heic,image/heif" onChange={documentImport} disabled={documentState.busy} hidden/></label><button className="btn btn-primary" onClick={()=>openModal('bill')}><Plus size={18}/> {tr('bills.add')}</button></div>}</div>
           {duplicates.length>0&&<section className="panel duplicates-panel" aria-labelledby="duplicates-title"><div className="panel-header"><div><h2 id="duplicates-title"><Files size={17} aria-hidden="true"/> {tr('duplicates.title',{count:duplicates.length})}</h2><p>{tr('duplicates.help')}</p></div></div>
             <ul className="duplicate-list">{duplicates.slice(0,10).map(pair=><DuplicatePair key={pair.key} pair={pair} canWrite={canWrite} onDelete={b=>deleteRow('bills',b.id)} onDismiss={notDuplicates}/>)}</ul>
             {duplicates.length>10&&<p className="helper-text duplicate-more">{tr('duplicates.more',{count:duplicates.length-10})}</p>}</section>}
@@ -1071,9 +1159,9 @@ export default function MainApp({initialRecovery=false}) {
               {canWrite&&<div className="stale-actions"><button type="button" className="btn btn-soft" onClick={()=>dropEstimates([e.id],{title:e.title})} aria-label={tr('stale.removeNamed',{title:e.title})}>{tr('stale.remove')}</button>{!r&&<><button type="button" className="btn btn-soft" onClick={()=>replaceEstimate(e)} aria-label={tr('stale.replaceNamed',{title:e.title})}>{tr('stale.replace')}</button><button type="button" className="btn btn-soft" onClick={()=>pay(e)} aria-label={tr('stale.paidNamed',{title:e.title,amount:money(e.amount)})}>{tr('stale.paid')}</button></>}</div>}</li>)}</ul>
             {stale.length>10&&<p className="helper-text stale-more">{tr('stale.more',{count:stale.length-10})}</p>}</section>}
           <section className="panel padded"><div className="table-controls"><div className="searchbox"><Search size={18} aria-hidden="true"/><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder={tr('bills.search')} aria-label={tr('bills.search')}/></div><div className="filter-tabs">{[['all',tr('general.all')],['unpaid',tr('bills.filter.unpaid')],['soon',tr('bills.filter.soon')],['paid',tr('bills.filter.paid')]].map(([k,label])=><button key={k} onClick={()=>setBillFilter(k)} className={billFilter===k?'selected':''} aria-pressed={billFilter===k}>{label}</button>)}</div></div>
-            {filteredBills.length?<div className="table-scroll"><table className="bills-table"><thead><tr><th>{tr('bills.column.bill')}</th><th>{tr('bills.column.due')}</th><th>{tr('bills.column.amount')}</th><th>{tr('bills.column.status')}</th><th>{tr('bills.column.actions')}</th></tr></thead><tbody>{visibleBills.map(b=><tr key={b.id}><td><div className="table-identity"><CategoryIcon value={b.category}/><div><b>{b.title}</b><small>{b.supplier||tr('billCategory.'+b.category)} {b.is_estimate?' · '+tr('bills.estimated'):''}</small></div></div></td><td><DateText iso={b.due_date}/></td><td className="amount-cell">{money(b.amount)}</td><td><Status bill={b}/>{high.has(b.id)&&<HighBillTag info={high.get(b.id)}/>}</td><td><div className="actions"><button className={`action-btn ${b.paid_at?'muted-action':'pay-action'}`} title={b.paid_at?tr('demo.bill.reopen'):tr('demo.bill.markPaid')} onClick={()=>pay(b)}>{b.paid_at?<RefreshCcw size={16}/>:<Check size={17}/>}</button>{billFiles.has(b.id)&&<button className="action-btn muted-action" title={tr('bill.downloadFile',{name:billFiles.get(b.id).name})} aria-label={tr('bill.downloadFile',{name:billFiles.get(b.id).name})} onClick={()=>downloadBillFile(b)}><Download size={16}/></button>}<button className="action-btn muted-action" title={tr('ui.delete')} onClick={()=>deleteRow('bills',b.id)}><Trash2 size={16}/></button></div></td></tr>)}</tbody></table>{filteredBills.length>visibleBills.length&&<div className="bills-more"><button type="button" className="btn btn-soft" onClick={()=>setBillRows(n=>n+BILL_PAGE)}>{tr('bills.showMore',{count:Math.min(BILL_PAGE,filteredBills.length-visibleBills.length)})}</button><small className="muted">{tr('bills.shownOf',{shown:visibleBills.length,total:filteredBills.length})}</small></div>}</div>:<Empty icon={Filter} title={tr('bills.empty.title')} body={tr('bills.empty.help')} action={()=>openModal('bill')} button={tr('form.addBill')}/>}</section>
+            {filteredBills.length?<div className="table-scroll"><table className="bills-table bills-cards" role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader">{tr('bills.column.bill')}</th><th role="columnheader">{tr('bills.column.due')}</th><th role="columnheader">{tr('bills.column.amount')}</th><th role="columnheader">{tr('bills.column.status')}</th><th role="columnheader">{tr('bills.column.actions')}</th></tr></thead><tbody role="rowgroup">{visibleBills.map(b=><tr key={b.id} role="row"><td role="cell"><div className="table-identity"><CategoryIcon value={b.category}/><div><b>{b.title}</b><small>{b.supplier||tr('billCategory.'+b.category)} {b.is_estimate?' · '+tr('bills.estimated'):''}</small></div></div></td><td role="cell" className="due-cell"><DateText iso={b.due_date}/></td><td role="cell" className="amount-cell">{money(b.amount)}</td><td role="cell" className="status-cell"><Status bill={b}/>{high.has(b.id)&&<HighBillTag info={high.get(b.id)}/>}</td><td role="cell" className="actions-cell"><div className="actions">{canWrite&&<button className={`action-btn ${b.paid_at?'muted-action':'pay-action'}`} title={b.paid_at?tr('demo.bill.reopen'):tr('demo.bill.markPaid')} onClick={()=>pay(b)}>{b.paid_at?<RefreshCcw size={16}/>:<Check size={17}/>}<span className="pay-word">{tr(b.paid_at?'demo.bill.reopen':'demo.bill.markPaid')}</span></button>}{billFiles.has(b.id)&&<button className="action-btn muted-action" title={tr('bill.downloadFile',{name:billFiles.get(b.id).name})} aria-label={tr('bill.downloadFile',{name:billFiles.get(b.id).name})} onClick={()=>downloadBillFile(b)}><Download size={16}/></button>}{canWrite&&<><button className="action-btn muted-action" title={tr('ui.editNamed',{title:b.title})} aria-label={tr('ui.editNamed',{title:b.title})} onClick={()=>openEdit('bill',b)}><Pencil size={15}/></button><button className="action-btn muted-action" title={tr('ui.delete')} onClick={()=>deleteRow('bills',b.id)}><Trash2 size={16}/></button></>}</div></td></tr>)}</tbody></table>{filteredBills.length>visibleBills.length&&<div className="bills-more"><button type="button" className="btn btn-soft" onClick={()=>setBillRows(n=>n+BILL_PAGE)}>{tr('bills.showMore',{count:Math.min(BILL_PAGE,filteredBills.length-visibleBills.length)})}</button><small className="muted">{tr('bills.shownOf',{shown:visibleBills.length,total:filteredBills.length})}</small></div>}</div>:<Empty icon={Filter} title={tr('bills.empty.title')} body={tr('bills.empty.help')} action={canWrite?()=>openModal('bill'):null} button={tr('form.addBill')}/>}</section>
         </>}
-        {tab==='utilities'&&<><div className="page-heading"><div><div className="eyebrow">{tr('utilities.eyebrow')}</div><h1>{tr('utilities.heading')}</h1><p>{tr('utilities.help')}</p></div><button className="btn btn-primary" onClick={()=>openModal('utility')}><Plus size={18}/> {tr('utilities.new')}</button></div>
+        {tab==='utilities'&&<><div className="page-heading"><div><div className="eyebrow">{tr('utilities.eyebrow')}</div><h1>{tr('utilities.heading')}</h1><p>{tr('utilities.help')}</p></div>{canWrite&&<button className="btn btn-primary" onClick={()=>openModal('utility')}><Plus size={18}/> {tr('utilities.new')}</button>}</div>
           <section className="panel supplier-panel"><div className="panel-header"><div><h2>{tr('utilities.supplierHeading')}</h2><p>{tr('utilities.supplierHelp')}</p></div></div>
             <form className="supplier-form" onSubmit={addSupplier}><label>{tr('utilities.supplier')}<input required maxLength={120} placeholder={tr('utilities.supplierExample')} value={supplierForm.name} onChange={e=>setSupplierForm({...supplierForm,name:e.target.value})}/></label>
             <label>{tr('utilities.service')}<select value={supplierForm.category} onChange={e=>setSupplierForm({...supplierForm,category:e.target.value})}>{categories.map(cat=><option key={cat} value={cat}>{tr('billCategory.'+cat)}</option>)}</select></label>
@@ -1081,10 +1169,10 @@ export default function MainApp({initialRecovery=false}) {
             <div className="supplier-list">{suppliers.map(sp=><div className="supplier-row" key={sp.id}><span><b>{sp.name}</b><small>{tr('billCategory.'+sp.category)}{sp.sender_email?` · ${sp.sender_email}`:''}</small></span><button className="icon-button danger" title={tr('ui.deleteSupplier')} onClick={()=>deleteRow('user_suppliers',sp.id,'suppliers')}><Trash2 size={16}/></button></div>)}{!suppliers.length&&<p className="muted" style={{padding:'0 20px 16px'}}>{tr('utilities.noSuppliers')}</p>}</div>
             <p className="helper-text" style={{padding:'0 20px 18px'}}>{tr('utilities.supplierPrivacy')}</p>
           </section>
-          {utilities.length?<div className="utility-grid">{utilities.map(u=><div className="utility-card" key={u.id}><div className="utility-card-head"><CategoryIcon value={u.category}/><span><Tag tone={u.active?'green':'neutral'}>{u.active?tr('utilities.active'):tr('utilities.paused')}</Tag></span></div><h3>{u.supplier}</h3><p>{tr('billCategory.'+u.category)} {u.account_reference&&`· ${u.account_reference}`}</p><div className="utility-detail"><span>{tr('utilities.estimated')}</span><strong>{money(u.estimated_amount)}</strong></div><div className="utility-detail"><span>{tr('utilities.frequency')}</span><strong>{frequencies.some(x=>x.value===u.frequency)?tr('billFrequency.'+u.frequency):'—'}</strong></div><div className="utility-detail"><span>{tr('utilities.next')}</span><strong><DateText iso={u.next_due_date}/></strong></div><div className="utility-footer"><button className="btn btn-soft" onClick={()=>updateRow('utilities',u.id,{active:!u.active})}>{u.active?tr('utilities.pause'):tr('utilities.resume')}</button><button className="icon-button danger" aria-label={tr('ui.deleteUtilityNamed',{name:u.supplier})} title={tr('ui.deleteUtility')} onClick={()=>deleteRow('utilities',u.id)}><Trash2 size={17}/></button></div></div>)}</div>:<div className="panel"><Empty icon={PlugZap} title={tr('ui.addFirstUtility')} body={tr('utilities.empty')} action={()=>openModal('utility')} button={tr('utilities.addUtility')}/></div>}
+          {utilities.length?<div className="utility-grid">{utilities.map(u=><div className="utility-card" key={u.id}><div className="utility-card-head"><CategoryIcon value={u.category}/><span><Tag tone={u.active?'green':'neutral'}>{u.active?tr('utilities.active'):tr('utilities.paused')}</Tag></span></div><h3>{u.supplier}</h3><p>{tr('billCategory.'+u.category)} {u.account_reference&&`· ${u.account_reference}`}</p><div className="utility-detail"><span>{tr('utilities.estimated')}</span><strong>{money(u.estimated_amount)}</strong></div><div className="utility-detail"><span>{tr('utilities.frequency')}</span><strong>{frequencies.some(x=>x.value===u.frequency)?tr('billFrequency.'+u.frequency):'—'}</strong></div><div className="utility-detail"><span>{tr('utilities.next')}</span><strong><DateText iso={u.next_due_date}/></strong></div>{canWrite&&<div className="utility-footer"><button className="btn btn-soft" onClick={()=>updateRow('utilities',u.id,{active:!u.active})}>{u.active?tr('utilities.pause'):tr('utilities.resume')}</button><button className="icon-button" title={tr('ui.editNamed',{title:u.supplier})} aria-label={tr('ui.editNamed',{title:u.supplier})} onClick={()=>openEdit('utility',u)}><Pencil size={16}/></button><button className="icon-button danger" aria-label={tr('ui.deleteUtilityNamed',{name:u.supplier})} title={tr('ui.deleteUtility')} onClick={()=>deleteRow('utilities',u.id)}><Trash2 size={17}/></button></div>}</div>)}</div>:<div className="panel"><Empty icon={PlugZap} title={tr('ui.addFirstUtility')} body={tr('utilities.empty')} action={canWrite?()=>openModal('utility'):null} button={tr('utilities.addUtility')}/></div>}
           <div className="informative"><Info size={19}/><p>{tr('utilities.disclaimer')}</p></div>
         </>}
-        {tab==='tasks'&&<><div className="page-heading"><div><div className="eyebrow">{tr('tasks.eyebrow')}</div><h1>{tr('tasks.heading')}</h1><p>{tr('tasks.help')}</p></div><button className="btn btn-primary" onClick={()=>openModal('task')}><Plus size={18}/> {tr('home.widget.tasks.new')}</button></div><section className="panel tasks-panel">{tasks.length?tasks.slice().sort((a,b)=>(a.done_at?1:0)-(b.done_at?1:0)).map(t=><div className="task-row" key={t.id}><button className={`task-check ${t.done_at?'done':''}`} onClick={()=>toggleTask(t)} role="checkbox" aria-checked={Boolean(t.done_at)} aria-label={tr('tasks.completeNamed',{title:t.title})}>{t.done_at&&<Check size={16}/>}</button><div className={`task-title ${t.done_at?'completed':''}`}><b>{t.title}</b><small>{t.due_date?<>{tr('tasks.due')} <DateText iso={t.due_date}/></>:tr('home.task.noDate')}{t.assigned_to?' · '+tr('tasks.assignedTo',{name:homeMembers.find(m=>m.user_id===t.assigned_to)?.email||memberName(t.assigned_to,{former:formerMembers,formerLabel:tr('family.formerMember')})}):''}</small></div>{t.done_at?<Tag tone="green">{tr('tasks.done')}</Tag>:t.due_date<today?<Tag tone="red">{tr('tasks.late')}</Tag>:<Tag>{tr('tasks.todo')}</Tag>}<button className="icon-button danger" onClick={()=>deleteRow('house_tasks',t.id,'tasks')} title={tr('ui.delete')}><Trash2 size={17}/></button></div>):<Empty icon={House} title={tr('tasks.empty.title')} body={tr('tasks.empty.help')} action={()=>openModal('task')} button={tr('home.widget.tasks.new')}/>}</section><Chores client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/></>}
+        {tab==='tasks'&&<><div className="page-heading"><div><div className="eyebrow">{tr('tasks.eyebrow')}</div><h1>{tr('tasks.heading')}</h1><p>{tr('tasks.help')}</p></div>{canWrite&&<button className="btn btn-primary" onClick={()=>openModal('task')}><Plus size={18}/> {tr('home.widget.tasks.new')}</button>}</div><section className="panel tasks-panel">{tasks.length?tasks.slice().sort((a,b)=>(a.done_at?1:0)-(b.done_at?1:0)).map(t=><div className="task-row" key={t.id}><button className={`task-check ${t.done_at?'done':''}`} disabled={!canWrite} onClick={()=>toggleTask(t)} role="checkbox" aria-checked={Boolean(t.done_at)} aria-label={tr('tasks.completeNamed',{title:t.title})}>{t.done_at&&<Check size={16}/>}</button><div className={`task-title ${t.done_at?'completed':''}`}><b>{t.title}</b><small>{t.due_date?<>{tr('tasks.due')} <DateText iso={t.due_date}/></>:tr('home.task.noDate')}{t.assigned_to?' · '+tr('tasks.assignedTo',{name:homeMembers.find(m=>m.user_id===t.assigned_to)?.email||memberName(t.assigned_to,{former:formerMembers,formerLabel:tr('family.formerMember')})}):''}</small></div>{t.done_at?<Tag tone="green">{tr('tasks.done')}</Tag>:t.due_date<today?<Tag tone="red">{tr('tasks.late')}</Tag>:<Tag>{tr('tasks.todo')}</Tag>}{canWrite&&<><button className="icon-button" title={tr('ui.editNamed',{title:t.title})} aria-label={tr('ui.editNamed',{title:t.title})} onClick={()=>openEdit('task',t)}><Pencil size={16}/></button><button className="icon-button danger" onClick={()=>deleteRow('house_tasks',t.id,'tasks')} title={tr('ui.delete')}><Trash2 size={17}/></button></>}</div>):<Empty icon={House} title={tr('tasks.empty.title')} body={tr('tasks.empty.help')} action={canWrite?()=>openModal('task'):null} button={tr('home.widget.tasks.new')}/>}</section><Chores client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/></>}
         {tab==='connect'&&<><div className="page-heading"><div><div className="eyebrow">{tr('connect.eyebrow')}</div><h1>{tr('connect.title')}</h1><p>{tr('connect.help')}</p></div></div>
           {!demo?<MailImporter client={client} notify={notify} onReview={reviewEmailDocument} onPaymentsChanged={reload} bills={bills} refresh={mailRefresh}/>:<section className="panel mail-panel"><h2>{tr('connect.demoMailTitle')}</h2><p>{tr('connect.demoMailHelp')}</p></section>}
           <div className="connect-grid"><section className="panel connect-card document-card"><span className="connect-icon"><FileImage size={25}/></span><Tag tone="green">{tr('connect.recommended')}</Tag><h2>{tr('connect.uploadTitle')}</h2><p>{tr('connect.uploadHelp')}</p><label className="btn btn-primary upload-label"><UploadCloud size={17}/> {documentState.busy?tr('connect.analyzing'):tr('connect.selectImage')}<input type="file" accept=".pdf,application/pdf,.jpg,.jpeg,image/jpeg,.png,image/png,.webp,image/webp,.heic,.heif,image/heic,image/heif" onChange={documentImport} disabled={documentState.busy} hidden/></label>{documentState.busy&&<div className="import-progress" role="status"><RefreshCcw size={15} className="spin"/>{documentState.message}</div>}<p className="document-privacy"><ShieldCheck size={16}/> {tr('connect.privacy')}</p></section>
@@ -1114,7 +1202,7 @@ export default function MainApp({initialRecovery=false}) {
             <small>{tr('settings.summaryNote')}</small></div>
             {!demo&&<><PushSettings client={client} onNotify={notify}/><CalendarFeed client={client} onNotify={notify}/></>}<div className="summary-settings"><h3>{tr('settings.phoneCalendar')}</h3><p>{tr('settings.exportHelp')}</p><button className="btn btn-soft" onClick={()=>downloadCalendar(bills.filter(b=>!b.paid_at),activeHomeId?'scadenze-casa':'scadenze-personali',tr)}><CalendarDays size={16}/> {tr('settings.exportCalendar')}</button></div><div className="setting-row"><div><b>{tr('settings.autoPayment')}</b><small>{tr('settings.autoPaymentHelp')}</small></div><button className={`toggle ${data.profile?.auto_confirm_payments?'on':''}`} onClick={toggleAutoPayment} aria-label={tr('settings.autoPaymentToggle')} aria-pressed={!!data.profile?.auto_confirm_payments}><span/></button></div></section>
           <section className="panel settings-panel"><div className="settings-heading"><span className="settings-icon"><LockKeyhole size={20}/></span><div><h2>{tr('settings.privacyHeading')}</h2><p>{tr('settings.privacyHelp')}</p></div></div><div className="setting-row"><div><b>{tr('settings.account')}</b><small>{demo?tr('settings.demoLocal'):user?.email||tr('settings.personalAccount')}</small></div><ShieldCheck size={20} className="subtle-green"/></div><div className="setting-row"><div><b>{tr('settings.sharing')}</b><small>{tr('settings.sharingHelp')}</small></div><button className="btn btn-soft" onClick={()=>changePage('household')}>{tr('settings.manageHomes')}</button></div>{!demo&&<button className="btn btn-soft" onClick={signOut}><LogOut size={17}/> {tr('settings.signout')}</button>}</section></div>{!demo&&user&&<ConfigStatus client={client} onNotify={notify}/>}{!demo&&user&&<DeleteAccountPanel client={client} user={user} t={tr} onNotify={notify}/>}</>}
-      </div>
+      </SectionBoundary></div>
     </main>
     {recovery&&<PasswordRecoveryDialog client={client} t={tr} reason={recovery==='upgrade'?'upgrade':'recovery'} onDone={message=>{clearPasswordUpgrade(sessionStorage);setRecovery(false);notify(message);}}/>}
     {capture&&<div className="modal-overlay"><div className="modal capture-modal" role="dialog" aria-modal="true" aria-labelledby="capture-title" tabIndex={-1} ref={dialogRef}>
@@ -1133,12 +1221,12 @@ export default function MainApp({initialRecovery=false}) {
       <div className="table-scroll"><table className="bills-table"><thead><tr><th>{tr('rates.use')}</th><th>{tr('rates.description')}</th><th>{tr('rates.due')}</th><th>{tr('rates.amount')}</th></tr></thead><tbody>{ratePlan.rows.map((r,i)=><tr key={i}><td><input type="checkbox" checked={r.selected} onChange={e=>setRatePlan({...ratePlan,rows:ratePlan.rows.map((x,j)=>j===i?{...x,selected:e.target.checked}:x)})}/></td><td><input aria-label={tr('rates.itemDescription',{number:i+1})} value={r.title} onChange={e=>setRatePlan({...ratePlan,rows:ratePlan.rows.map((x,j)=>j===i?{...x,title:e.target.value}:x)})}/></td><td><input type="date" aria-label={tr('rates.itemDate',{number:i+1})} value={r.due_date} onChange={e=>setRatePlan({...ratePlan,rows:ratePlan.rows.map((x,j)=>j===i?{...x,due_date:e.target.value}:x)})}/></td><td><DecimalInput min="0.01" aria-label={tr('rates.itemAmount',{number:i+1})} value={r.amount} onChange={e=>setRatePlan({...ratePlan,rows:ratePlan.rows.map((x,j)=>j===i?{...x,amount:e.target.value}:x)})}/></td></tr>)}</tbody></table></div>
       <div className="modal-actions"><button className="btn btn-soft" onClick={()=>setRatePlan(null)}>{tr('general.cancel')}</button><button className="btn btn-primary" disabled={busy} onClick={saveRatePlan}>{busy?tr('form.saving'):tr('rates.saveSelected')} <Check size={16}/></button></div></div></div></div>}
     {quick&&<QuickAdd client={client} demo={demo} user={user} homeId={activeHomeId} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} initial={quick.text} onClose={()=>setQuick(null)} onTask={addTaskQuick} onBill={quickBill} onAdded={quickAdded} onNotify={notify} onOpen={changePage}/>}
-    {modal&&<div className="modal-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&form.source!=='document')closeModal();}}><div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabIndex={-1} ref={dialogRef}><div className="modal-head"><div><div className="eyebrow">{tr(modal==='bill'?(form.source==='document'?'form.eyebrowDocument':'form.eyebrowBill'):modal==='utility'?'form.eyebrowUtility':'form.eyebrowTask')}</div><h2 id="modal-title">{tr(modal==='bill'?(form.source==='document'?'form.reviewBill':'form.addBill'):modal==='utility'?'form.connectUtility':'form.addTask')}</h2></div><button className="icon-button" onClick={closeModal} aria-label={tr('ui.close')}><X size={21}/></button></div>
+    {modal&&<div className="modal-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&form.source!=='document')closeModal();}}><div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabIndex={-1} ref={dialogRef}><div className="modal-head"><div><div className="eyebrow">{tr(form.editing?'form.eyebrowEdit':modal==='bill'?(form.source==='document'?'form.eyebrowDocument':'form.eyebrowBill'):modal==='utility'?'form.eyebrowUtility':'form.eyebrowTask')}</div><h2 id="modal-title">{tr(form.editing?(modal==='bill'?'form.editBill':modal==='utility'?'form.editUtility':'form.editTask'):modal==='bill'?(form.source==='document'?'form.reviewBill':'form.addBill'):modal==='utility'?'form.connectUtility':'form.addTask')}</h2></div><button className="icon-button" onClick={closeModal} aria-label={tr('ui.close')}><X size={21}/></button></div>
       <form onSubmit={modal==='bill'?saveBill:modal==='utility'?saveUtility:saveTask} className="modal-form">
-        {modal==='bill'&&<>{form.source==='document'&&<div className="document-review"><div className="document-review-head"><FileText size={19}/><div><b>{tr('form.documentRead',{name:form.import_file})}</b><small>{tr('form.ocrHelp')}</small></div></div>{form.import_warnings?.length>0&&<ul>{form.import_warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul>}</div>}<label>{tr('form.description')} <input required maxLength={180} autoFocus value={form.title||''} onChange={e=>setForm({...form,title:e.target.value})} placeholder={tr('form.billPlaceholder')}/></label><label>{tr('form.supplier')} <input maxLength={120} value={form.supplier||''} onChange={e=>setForm({...form,supplier:e.target.value})} placeholder={tr('form.supplierPlaceholder')}/></label><div className="form-row"><label>{tr('form.category')} <select value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{categories.map(c=><option key={c} value={c}>{tr('billCategory.'+c)}</option>)}</select></label><label>{tr('form.amount')} <DecimalInput required min="0" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})} placeholder={new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2}).format(0)}/></label></div><label>{tr('form.dueDate')} <input type="date" required value={form.due_date} onChange={e=>setForm({...form,due_date:e.target.value})}/></label>{form.source==='document'&&<><div className="form-row"><label>{tr('extra.insights.periodFrom')} <input type="date" value={form.period_start||''} onChange={e=>setForm({...form,period_start:e.target.value})}/></label><label>{tr('extra.insights.periodTo')} <input type="date" value={form.period_end||''} onChange={e=>setForm({...form,period_end:e.target.value})}/></label></div><div className="form-row"><label>{tr('extra.backup.csv.consumption')} <DecimalInput decimals={3} min="0" value={form.consumption_value??''} onChange={e=>setForm({...form,consumption_value:e.target.value,consumption_unit:form.consumption_unit||(form.category==='Gas'?'Smc':form.category==='Acqua'?'m³':'kWh')})}/></label><label>{tr('form.consumptionUnit')} <select value={form.consumption_unit||''} onChange={e=>setForm({...form,consumption_unit:e.target.value})}><option value="">—</option>{['kWh','Smc','m³'].map(u=><option key={u} value={u}>{u}</option>)}</select></label></div>{(form.import_pod||form.import_pdr)&&<p className="muted"><small>{tr('form.supplyCode',{code:form.import_pod||form.import_pdr})}</small></p>}{!demo&&documentFile?.external_id===form.external_id&&<label className="checkbox-label"><input type="checkbox" checked={form.keep_file!==false} onChange={e=>setForm({...form,keep_file:e.target.checked})}/> {tr('bill.keepFile')}</label>}</>}<label className="checkbox-label"><input type="checkbox" checked={!!form.paid} onChange={e=>setForm({...form,paid:e.target.checked})}/> {tr('form.paid')}</label></>}
+        {modal==='bill'&&<>{form.source==='document'&&<div className="document-review"><div className="document-review-head"><FileText size={19}/><div><b>{tr('form.documentRead',{name:form.import_file})}</b><small>{tr('form.ocrHelp')}</small></div></div>{form.import_warnings?.length>0&&<ul>{form.import_warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul>}</div>}<label>{tr('form.description')} <input required maxLength={180} autoFocus value={form.title||''} onChange={e=>setForm({...form,title:e.target.value})} placeholder={tr('form.billPlaceholder')}/></label><label>{tr('form.supplier')} <input maxLength={120} value={form.supplier||''} onChange={e=>setForm({...form,supplier:e.target.value})} placeholder={tr('form.supplierPlaceholder')}/></label><div className="form-row"><label>{tr('form.category')} <select value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{categories.map(c=><option key={c} value={c}>{tr('billCategory.'+c)}</option>)}</select></label><label>{tr('form.amount')} <DecimalInput required min="0" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})} placeholder={new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2}).format(0)}/></label></div><label>{tr('form.dueDate')} <input type="date" required value={form.due_date} onChange={e=>setForm({...form,due_date:e.target.value})}/></label>{form.source==='document'&&<><div className="form-row"><label>{tr('extra.insights.periodFrom')} <input type="date" value={form.period_start||''} onChange={e=>setForm({...form,period_start:e.target.value})}/></label><label>{tr('extra.insights.periodTo')} <input type="date" value={form.period_end||''} onChange={e=>setForm({...form,period_end:e.target.value})}/></label></div><div className="form-row"><label>{tr('extra.backup.csv.consumption')} <DecimalInput decimals={3} min="0" value={form.consumption_value??''} onChange={e=>setForm({...form,consumption_value:e.target.value,consumption_unit:form.consumption_unit||(form.category==='Gas'?'Smc':form.category==='Acqua'?'m³':'kWh')})}/></label><label>{tr('form.consumptionUnit')} <select value={form.consumption_unit||''} onChange={e=>setForm({...form,consumption_unit:e.target.value})}><option value="">—</option>{['kWh','Smc','m³'].map(u=><option key={u} value={u}>{u}</option>)}</select></label></div>{(form.import_pod||form.import_pdr)&&<p className="muted"><small>{tr('form.supplyCode',{code:form.import_pod||form.import_pdr})}</small></p>}{!demo&&documentFile?.external_id===form.external_id&&<label className="checkbox-label"><input type="checkbox" checked={form.keep_file!==false} onChange={e=>setForm({...form,keep_file:e.target.checked})}/> {tr('bill.keepFile')}</label>}</>}{!form.editing&&<label className="checkbox-label"><input type="checkbox" checked={!!form.paid} onChange={e=>setForm({...form,paid:e.target.checked})}/> {tr('form.paid')}</label>}</>}
         {modal==='utility'&&<><label>{tr('form.supplierName')} <input autoFocus required maxLength={120} value={form.supplier||''} onChange={e=>setForm({...form,supplier:e.target.value})} placeholder={tr('form.internetPlaceholder')}/></label><div className="form-row"><label>{tr('form.category')}<select value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{categories.map(c=><option key={c} value={c}>{tr('billCategory.'+c)}</option>)}</select></label><label>{tr('form.estimatedAmount')}<DecimalInput required min="0" value={form.estimated_amount} onChange={e=>setForm({...form,estimated_amount:e.target.value})} placeholder={new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2}).format(0)}/></label></div><label>{tr('form.accountReference')}<input maxLength={120} value={form.account_reference||''} onChange={e=>setForm({...form,account_reference:e.target.value})} placeholder={tr('form.passwordWarning')}/></label><div className="form-row"><label>{tr('form.frequency')}<select value={form.frequency} onChange={e=>setForm({...form,frequency:e.target.value})}>{frequencies.map(f=><option key={f.value} value={f.value}>{tr('billFrequency.'+f.value)}</option>)}</select></label><label>{tr('form.firstDue')}<input type="date" required value={form.next_due_date} onChange={e=>setForm({...form,next_due_date:e.target.value})}/></label></div><p className="helper-text"><Info size={15}/> {tr('form.estimateHelp')}</p></>}
         {modal==='task'&&<><label>{tr('form.task')}<input autoFocus required maxLength={180} value={form.title||''} onChange={e=>setForm({...form,title:e.target.value})} placeholder={tr('form.taskPlaceholder')}/></label><label>{tr('form.taskDate')}<input type="date" value={form.due_date||''} onChange={e=>setForm({...form,due_date:e.target.value})}/></label>{activeHomeId&&<label>{tr('form.assignTo')}<select value={form.assigned_to||''} onChange={e=>setForm({...form,assigned_to:e.target.value})}><option value="">{tr('form.unassigned')}</option>{homeMembers.map(m=><option key={m.user_id} value={m.user_id}>{m.email}</option>)}</select></label>}</>}
-        <div className="modal-actions"><button type="button" className="btn btn-soft" onClick={()=>setModal(null)}>{tr('general.cancel')}</button><button className="btn btn-primary" type="submit" disabled={busy}>{tr(busy?'form.saving':modal==='bill'?'form.confirmSave':modal==='utility'?'form.addUtility':'form.saveTask')}<Check size={17}/></button></div>
+        <div className="modal-actions"><button type="button" className="btn btn-soft" onClick={()=>setModal(null)}>{tr('general.cancel')}</button><button className="btn btn-primary" type="submit" disabled={busy}>{tr(busy?'form.saving':form.editing?'form.saveChanges':modal==='bill'?'form.confirmSave':modal==='utility'?'form.addUtility':'form.saveTask')}<Check size={17}/></button></div>
       </form></div></div>}
     <Toast message={toast} onClose={()=>setToast(null)}/>
   </div>;

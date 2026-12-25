@@ -3,7 +3,8 @@
 // da segnare come fatte (una volta per stagione) o aggiungere alle attività con la scadenza della stagione.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SunSnow, Check, ListPlus, Undo2, Info } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { CLIMATES, HOME_TYPES, FEATURES, DEFAULT_PROFILE, normalizeProfile, seasonalPlan } from '../lib/seasonal.mjs';
@@ -22,7 +23,7 @@ function SeasonalSection({ client, demo, user, homeId, canWrite, onNotify = () =
   const monthName = iso => date(iso, { month: 'long' });
   const [profile, setProfile] = useState(normalizeProfile(DEFAULT_PROFILE)), [saved, setSaved] = useState(null);
   const [done, setDone] = useState([]);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const today = todayRome();
   const writable = demo || canWrite;
   const canSave = writable && !missing;
@@ -40,7 +41,7 @@ function SeasonalSection({ client, demo, user, homeId, canWrite, onNotify = () =
     setLoading(false);
     const error = settings.error || marks.error;
     if (error) {
-      if (MISSING_TABLE.has(error.code)) setMissing(true); else notifyNow(friendlyError(error, trNow),{error:true});
+      if (MISSING_TABLE.has(error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(error, trNow),{error:true}); }
       return;
     }
     setMissing(false);
@@ -48,7 +49,7 @@ function SeasonalSection({ client, demo, user, homeId, canWrite, onNotify = () =
     setProfile(normalizeProfile(settings.data || DEFAULT_PROFILE));
     setDone(marks.data || []);
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setDone([]); setSaved(null); setProfile(normalizeProfile(DEFAULT_PROFILE)); load(); }, [load]);
+  useEffect(() => { setMissing(null); setDone([]); setSaved(null); setProfile(normalizeProfile(DEFAULT_PROFILE)); load(); }, [load]);
 
   const plan = useMemo(() => seasonalPlan(profile, done, today), [profile, done, today]);
   const changed = JSON.stringify(normalizeProfile(saved || DEFAULT_PROFILE)) !== JSON.stringify(profile);
@@ -123,7 +124,8 @@ function SeasonalSection({ client, demo, user, homeId, canWrite, onNotify = () =
   const nothingSoon = GROUPS.every(group => !plan[group].length);
   return <div className="extra-main seasonal">
     <div className="page-heading"><div><div className="eyebrow">{tr('seasonal.eyebrow')}</div><h1>{tr('nav.seasonal')}</h1><p>{tr('seasonal.help')}</p></div></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('seasonal.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('seasonal.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('seasonal.demo')}</p></div>}
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('seasonal.readOnly')}</p></div>}
     <div className="extra-layout">

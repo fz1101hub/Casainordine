@@ -96,7 +96,7 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
 
   function checked() {
     const result = normalizeAutomation(form);
-    if (result.error) { onNotify(tr(result.error)); return null; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return null; }
     if (!homeId) result.value.notify_all = false;
     return result.value;
   }

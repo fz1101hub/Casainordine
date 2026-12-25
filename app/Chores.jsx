@@ -6,7 +6,8 @@
 // mattino lo manda il lavoro giornaliero (lib/chore-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Repeat, Check, ArrowLeftRight, Pencil, Trash2, Plus, Info, ArrowUp, X } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -29,7 +30,7 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
   const { t: tr, date, money } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [chores, setChores] = useState([]), [log, setLog] = useState([]);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const today = todayRome();
   const [form, setForm] = useState(null), [guest, setGuest] = useState(''), [swap, setSwap] = useState(null);
   const writable = demo || canWrite;
@@ -48,7 +49,7 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
     if (!fresh()) return;
     if (list.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow), { error: true });
+      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(list.error, trNow), { error: true }); }
       return;
     }
     const ids = (list.data || []).map(c => c.id);
@@ -59,7 +60,7 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
     if (done.error) { notifyNow(friendlyError(done.error, trNow), { error: true }); return; }
     setMissing(false); setChores(list.data || []); setLog(done.data || []);
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setChores([]); setLog([]); setForm(null); setSwap(null); load(); }, [load]);
+  useEffect(() => { setMissing(null); setChores([]); setLog([]); setForm(null); setSwap(null); load(); }, [load]);
 
   const sorted = useMemo(() => [...chores].sort((a, b) => a.next_on.localeCompare(b.next_on) || a.title.localeCompare(b.title)), [chores]);
   const everyLabel = n => (CHORE_EVERY.includes(Number(n)) ? tr(`chores.every.${n}`) : tr('chores.everyDays', { days: Number(n) }));
@@ -180,7 +181,8 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
   return <section className="panel extra-panel chores">
     <h2><Repeat size={19} /> {tr('chores.title')}</h2>
     <p className="muted">{tr('chores.help')}</p>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('chores.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('chores.migration')}</p></div>}
     {!missing && <>
       {loading ? <p className="muted">{tr('general.loading')}</p> : !sorted.length ? <p className="muted">{tr('chores.empty')}</p> :
       <ul className="chore-list">{sorted.map(chore => {

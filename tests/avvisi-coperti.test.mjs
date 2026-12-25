@@ -23,7 +23,10 @@ test('«salvato» e poi l’errore: anche così insieme', () => {
 test('oltre la finestra, due errori, due messaggi normali, testo uguale o vuoto: come prima', () => {
   const failed = nextToast(null, 'Errore.', { error: true, now: 0 });
   assert.equal(TOAST_PAIR_MS, 15000, 'copre i tentativi di supabase-js (1 + 2 + 4 secondi)');
-  assert.equal(nextToast(failed, 'Salvato.', { now: 8000 }).text, 'Salvato. Errore.', 'errore arrivato dopo i tentativi');
+  const saved = nextToast(null, 'Salvato.', { now: 0 });
+  assert.equal(nextToast(saved, 'Errore.', { error: true, now: 8000 }).text, 'Salvato. Errore.', 'errore arrivato dopo i tentativi');
+  // Si sbaglia, si corregge, si salva: la riuscita non porta con sé l'errore di prima (audit del 25 dicembre 2026).
+  assert.deepEqual(nextToast(failed, 'Salvato.', { now: 3000 }), { text: 'Salvato.', error: false, at: 3000 });
   assert.deepEqual(nextToast(failed, 'Salvato.', { now: TOAST_PAIR_MS + 1 }), { text: 'Salvato.', error: false, at: TOAST_PAIR_MS + 1 });
   assert.deepEqual(nextToast(failed, 'Altro errore.', { error: true, now: 10 }), { text: 'Altro errore.', error: true, at: 10 });
   assert.deepEqual(nextToast(nextToast(null, 'Uno.', { now: 0 }), 'Due.', { now: 10 }), { text: 'Due.', error: false, at: 10 });

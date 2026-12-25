@@ -5,7 +5,8 @@
 // lib/event-alerts.mjs e lib/note-alerts.mjs.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarHeart, Check, Info, MapPin, MessageSquareText, Pencil, Pin, PinOff, Plus, Repeat, Trash2, Users } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
@@ -26,7 +27,7 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [], former = [], onOpen = () => {}, onNotify = () => {} }) {
   const { t: tr, date, locale } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
-  const [data, setData] = useState(EMPTY), [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [data, setData] = useState(EMPTY), [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [draft, setDraft] = useState(blankNote), [editing, setEditing] = useState(null), [form, setForm] = useState(null);
   const today = todayRome(), writable = demo || canWrite, me = user?.id || 'demo';
   const day = iso => date(iso, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -42,10 +43,10 @@ function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [
     if (!fresh()) return;
     setLoading(false);
     const error = events.error || notes.error || reads.error;
-    if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else notifyNow(friendlyError(error, trNow), { error: true }); return; }
+    if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(error, trNow), { error: true }); } return; }
     setMissing(false); setData({ events: events.data || [], notes: notes.data || [], reads: reads.data || [] });
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setData(EMPTY); setForm(null); setEditing(null); setDraft(blankNote()); load(); }, [load]);
+  useEffect(() => { setMissing(null); setData(EMPTY); setForm(null); setEditing(null); setDraft(blankNote()); load(); }, [load]);
 
   const notes = useMemo(() => sortNotes(data.notes), [data.notes]), shown = notes.filter(n => noteShown(n, today)), expired = notes.filter(n => !noteShown(n, today));
   const events = useMemo(() => eventLists(data.events, today), [data.events, today]);
@@ -85,7 +86,7 @@ function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [
   });
   async function remove(table, key, row, title, question) {
     if (!(await askConfirm(question, { danger: true, confirmLabel: tr('board.delete') }))) return;
-    if (!demo) { const { data: gone, error } = await client.from(table).delete().eq('id', row.id).select('id'); if (failed(error)) return; if (!gone?.length) { onNotify(tr('v32.flow.changedByOther')); load(); return; } }
+    if (!demo) { const { data: gone, error } = await client.from(table).delete().eq('id', row.id).select('id'); if (failed(error)) return; if (!gone?.length) { onNotify(tr('v32.flow.changedByOther'),{error:true}); load(); return; } }
     const before = data;
     setData(d => ({ ...d, [key]: d[key].filter(x => x.id !== row.id), reads: d.reads.filter(r => r.note_id !== row.id) })); setForm(null); setEditing(null);
     await notifyDeleted({ client, demo, table, id: row.id, title, message: tr('board.deleted', { title }), tr, onNotify, reload: load, restore: () => setData(before) });
@@ -143,7 +144,8 @@ function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [
 
   return <div className="extra-main board">
     <div className="page-heading"><div><div className="eyebrow">{tr('board.eyebrow')}</div><h1>{tr('nav.board')}</h1><p>{tr('board.help')}</p></div></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('board.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('board.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('board.demo')}</p></div>}
     {!missing && (loading ? <p className="muted">{tr('general.loading')}</p> : <div className="extra-layout">
       <section className="panel extra-panel" aria-labelledby="board-notes"><h2 id="board-notes"><MessageSquareText size={19} /> {tr('board.notesTitle')}</h2>

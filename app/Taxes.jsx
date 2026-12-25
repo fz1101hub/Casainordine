@@ -5,7 +5,8 @@
 // commercialista. Non calcola il rimborso: mostra le regole principali e rimanda al commercialista.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Receipt, Plus, Pencil, Trash2, Info, Download, Printer, AlertTriangle, FileText, Inbox, FileSpreadsheet } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { readFailed } from './read-state';
 import ShowMore from './ShowMore';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -36,7 +37,7 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest(), beginSources = useLatestRequest();
   const today = todayRome();
   const [items, setItems] = useState([]), [docs, setDocs] = useState({}), [sources, setSources] = useState({});
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [year, setYear] = useState(Number(today.slice(0, 4)));
   const [form, setForm] = useState(null), [showCandidates, setShowCandidates] = useState(false), [picked, setPicked] = useState({});
   // Elenchi lunghi a pagine (prova con tanti dati): si riparte da capo cambiando anno.
@@ -61,7 +62,7 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     const firstYear = Number(todayRome().slice(0, 4)) - 2;
     const list = await selectAll(count => scope(client.from('home_tax_items').select('*', count ? { count: 'exact' } : undefined)).gte('tax_year', firstYear).order('paid_on', { ascending: false }).order('id'));
     if (!fresh()) return;
-    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow),{error:true}); return; }
+    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(list.error, trNow),{error:true}); } return; }
     setMissing(false); setItems(list.data || []); setOlderYear(firstYear);
     await loadDocs(list.data || []);
     if (!fresh()) return;
@@ -77,7 +78,7 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     setOlderYear(null);
     if (!(older.data || []).length) onNotify(tr('older.none'));
   }
-  useEffect(() => { setItems([]); setDocs({}); setSources({}); setForm(null); setShowCandidates(false); load(); }, [load]);
+  useEffect(() => { setMissing(null); setItems([]); setDocs({}); setSources({}); setForm(null); setShowCandidates(false); load(); }, [load]);
 
   // Spese dell'anno da cui partire: lette quando si apre l'elenco. Se una sezione manca, si salta.
   const loadSources = useCallback(async () => {
@@ -133,7 +134,7 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     event.preventDefault();
     const { id, file, ...input } = form;
     const result = normalizeTaxItem({ ...input, tax_year: year, document_id: form.document_id || null });
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     if (!id && items.length >= TAX_LIMITS.perSpace) { onNotify(tr('taxes.error.limit'),{error:true}); return; }
     setWorking(true);
     try {
@@ -169,7 +170,7 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     // parlante» si vede. Prima si metteva quello richiesto dalla detrazione e l'avviso spariva.
     const payment = candidate.source === 'health_expense' ? candidate.payment_method : candidate.source === 'bill' ? 'traceable' : null;
     const result = normalizeTaxItem({ ...candidate, category, tax_year: year, payment_method: payment });
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     setWorking(true);
     try {
       const made = await insert({ ...result.value, source: candidate.source, source_id: candidate.source_id });
@@ -213,7 +214,8 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   return <div className="extra-main taxes">
     <div className="page-heading"><div><div className="eyebrow">{tr('taxes.eyebrow')}</div><h1>{tr('nav.taxes')}</h1><p>{tr('taxes.help')}</p></div></div>
     <div className="informative taxes-disclaimer"><Info size={17} /><p>{tr('taxes.disclaimer')}</p></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('taxes.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('taxes.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('taxes.demo')}</p></div>}
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('taxes.readOnly')}</p></div>}
     {!missing && <TaxCalendar client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} items={items} onNotify={onNotify} onSettings={setCalSettings} />}

@@ -3,7 +3,8 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {History,House,MailWarning,ShieldAlert,Trash2,WifiOff,RefreshCw,Wallet,ScanLine} from 'lucide-react';
 import {todayRome} from '../lib/dates.mjs';
 import {formatV20Date, formatTimestampForDevice} from '../lib/v20-timestamp.mjs';
-import {useLanguage,useSection} from './LanguageProvider';
+import {useLanguage,useSection,LoadProblem} from './LanguageProvider';
+import {keepUnread} from './read-state';
 import {textGroup} from '../lib/i18n-core.mjs';
 import {friendlyError} from '../lib/friendly-error.mjs';
 import {v21LoadErrorKind} from '../lib/v21-load-errors.mjs';
@@ -55,7 +56,8 @@ function V20Hub({client,user,homeId,canWrite,demo,bills=[],utilities=[],tab,wast
  const [riskPreview,setRiskPreview]=useState(null),[drafts,setDrafts]=useState([]),[offlineError,setOfflineError]=useState('');
  const scope=useCallback(q=>homeId?q.eq('home_id',homeId):q.eq('user_id',user?.id).is('home_id',null),[homeId,user?.id]);
  // Mutations must stay within the current home/account, independently of RLS.
- const loadSeq=useRef(0);
+ const loadSeq=useRef(0),readScope=useRef('');
+ const [unread,setUnread]=useState(false);
  const draftSeq=useRef(0);
  const activeAccount=useRef(user?.id);
  activeAccount.current=user?.id;
@@ -94,7 +96,8 @@ function V20Hub({client,user,homeId,canWrite,demo,bills=[],utilities=[],tab,wast
   const next={};for(let i=0;i<specs.length;i++)next[specs[i][0]]=res[i].data||[];next.recycle=next.recycle.map(binRow);
   next.alerts=res[specs.length].data||[];next.connections=res[specs.length+1].data||[];next.preferences=res[specs.length+2].data||null;
   next.people=res[specs.length+3].data||[];next.former=res[specs.length+4].data||[];
-  setRows(next);setLoading(false);
+  const scopeKey=`${accountId}:${homeId}`,same=readScope.current===scopeKey;readScope.current=scopeKey;
+  setUnread(Boolean(errorKind)&&errorKind!=='migrationRequired');setRows(old=>keepUnread(old,next,Object.fromEntries(specs.map((spec,i)=>[spec[0],res[i]])),same));setLoading(false);
  },[client,homeId,user?.id,scope,t,ui,notifyNow]);
  // Invalidate pending reads when the component unmounts or its language/context changes.
  useEffect(()=>{load();return ()=>{loadSeq.current+=1;draftSeq.current+=1;}},[load]);
@@ -228,7 +231,7 @@ function V20Hub({client,user,homeId,canWrite,demo,bills=[],utilities=[],tab,wast
   }catch(e){if(sameContext())onNotify(ui.syncFailed+friendlyError(e,t),{error:true})}finally{if(sameContext())setWorking(false)}}
  function downloadDraft(d){const url=URL.createObjectURL(d.file);const a=document.createElement('a');a.href=url;a.download=d.title||ui.documentLabel;a.click();setTimeout(()=>URL.revokeObjectURL(url),6000)}
  if(demo)return <section className="panel extra-panel"><h2>{ui.v20Name}</h2><p>{ui.demoSetupNotice}</p></section>;
- return <div className="extra-hub v20-hub">
+ return <div className="extra-hub v20-hub">{unread&&<LoadProblem text="general.readPartial" onRetry={load}/>}
  {tab==='monitor'&&<><header className="page-heading"><div><div className="eyebrow">{ui.dailyCheck}</div><h1>{ui.monitorTitle}</h1><p>{ui.monitorDescription}</p></div></header>
  <div className="extra-layout"><section className="panel extra-panel"><h2><MailWarning size={19}/> {ui.missingBills}</h2><p>{ui.missingBillsCaveat}</p>
  {missing.map(m=><Item key={m.utility_id+'-'+m.expected_on}><b>{m.supplier}</b><small>{ui.expectedAround}{formatDate(m.expected_on)} · {formatCount(m.days_late)}{ui.daysOverdue}</small></Item>)}

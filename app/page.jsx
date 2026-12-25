@@ -4,14 +4,15 @@
 // sessione, oppure prima, appena si comincia a scrivere email e password. Prima arrivava tutto alla
 // prima visita e il JavaScript era quasi al limite (296 KB su 300, scripts/prove-telefono-lento.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import dynamic from 'next/dynamic';
 import { db } from '../lib/supabase-browser';
 import { useLocalizedTitle } from './LocalizedTitle';
 import { useMainTexts, preloadMainTexts } from './LanguageProvider';
 import Auth, { AppLoading } from './AuthScreen';
+import { LoadProblem } from './LanguageProvider';
+import { lazyPart } from './lazy-part';
 
 const loadMain = () => import('./MainApp');
-const MainApp = dynamic(loadMain, { ssr: false, loading: () => <AppLoading/> });
+const MainApp = lazyPart(loadMain, { loading: AppLoading });
 
 // Sessione già salvata su questo dispositivo (supabase-js la tiene in localStorage come
 // «sb-<progetto>-auth-token»): l'app si comincia a scaricare subito, senza aspettare di disegnare la
@@ -24,7 +25,7 @@ if (typeof window !== 'undefined' && storedSession()) { loadMain().catch(() => {
 export default function Page() {
   useLocalizedTitle('meta.title', 'meta.description');
   const client = useMemo(() => db(), []);
-  const { ready: textsReady, start: startTexts } = useMainTexts();
+  const { ready: textsReady, start: startTexts, failed: textsFailed } = useMainTexts();
   // Scaricare in anticipo il resto dell'app e dei testi (import() ricorda il risultato).
   const preload = useCallback(() => { startTexts(); loadMain().catch(() => {}); }, [startTexts]);
   // Senza Supabase (prova sul dispositivo) si va dritti all'app.
@@ -48,6 +49,7 @@ export default function Page() {
   }, [client]);
   useEffect(() => { if (view === 'app') preload(); }, [view, preload]);
   if (view === 'auth') return <Auth client={client} onStart={preload}/>;
+  if (view === 'app' && !textsReady && textsFailed) return <div className="loading"><LoadProblem/></div>;
   if (view === 'checking' || !textsReady) return <AppLoading/>;
   return <MainApp initialRecovery={recovery}/>;
 }

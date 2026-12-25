@@ -4,7 +4,8 @@
 // disegnano nel telefono (lib/barcode.mjs, qrcode); l'avviso lo manda lib/voucher-alerts.mjs.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Check, CreditCard, Info, Pencil, Plus, QrCode, RotateCcw, Ticket, Trash2, X } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
 import { inertOutside } from './inert-outside';
@@ -57,7 +58,7 @@ function CodeDialog({ card, tr, onClose }) {
 function CardsSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, date, money } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
-  const [data, setData] = useState(EMPTY), [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [data, setData] = useState(EMPTY), [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [form, setForm] = useState(null), [use, setUse] = useState(null), [open, setOpen] = useState(null), [canScan, setCanScan] = useState(false);
   const today = todayRome(), writable = demo || canWrite, euro = value => money((Number(value) || 0) / 100);
   const day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -73,10 +74,10 @@ function CardsSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     if (!fresh()) return;
     setLoading(false);
     const error = cards.error || uses.error;
-    if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else notifyNow(friendlyError(error, trNow), { error: true }); return; }
+    if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(error, trNow), { error: true }); } return; }
     setMissing(false); setData({ cards: cards.data || [], uses: uses.data || [] });
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setData(EMPTY); setForm(null); setUse(null); setOpen(null); load(); }, [load]);
+  useEffect(() => { setMissing(null); setData(EMPTY); setForm(null); setUse(null); setOpen(null); load(); }, [load]);
 
   const groups = useMemo(() => cardGroups(data.cards, data.uses, today), [data, today]);
   const failed = error => { if (error) onNotify(friendlyError(error, tr), { error: true }); return Boolean(error); };
@@ -169,7 +170,8 @@ function CardsSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 
   return <div className="extra-main cards">
     <div className="page-heading"><div><div className="eyebrow">{tr('cards.eyebrow')}</div><h1>{tr('nav.cards')}</h1><p>{tr('cards.help')}</p></div></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('cards.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('cards.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('cards.demo')}</p></div>}
     {!missing && (loading ? <p className="muted">{tr('general.loading')}</p> : <div className="extra-layout">
       <section className="panel extra-panel" aria-labelledby="cards-loyalty"><h2 id="cards-loyalty"><CreditCard size={19} /> {tr('cards.loyalty')}</h2>

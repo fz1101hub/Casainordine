@@ -59,13 +59,14 @@ export function DeleteAccountPanel({ client, user, t, onNotify }) {
     setPending(true);
     try {
       const { data: { session } } = await client.auth.getSession();
-      if (!session?.access_token || session.user?.id !== user?.id) { onNotify(t('account.deleteFailed')); setPending(false); return; }
+      if (!session?.access_token || session.user?.id !== user?.id) { onNotify(t('account.deleteFailed'),{error:true}); setPending(false); return; }
       const response = await fetch('/api/account/delete', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm_email: confirm.trim() }) });
       const body = await response.json().catch(() => ({}));
       if (response.ok) {
         // L'account non esiste più: si tolgono dal dispositivo bozze, copie SOS e notifiche
         // dell'account, si esce solo da questo dispositivo e si ricarica.
         await forgetAccountOnDevice(user.id).catch(() => null);
+        try { sessionStorage.setItem('casa-leaving', '1'); } catch {} // Non è una sessione scaduta (app/AuthScreen.jsx).
         await client.auth.signOut({ scope: 'local' }).catch(() => null);
         try { Object.keys(localStorage).filter(k => /^sb-.+-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch {}
         window.location.replace('/');
@@ -75,8 +76,8 @@ export function DeleteAccountPanel({ client, user, t, onNotify }) {
         ? t('account.deleteOwner', { homes: (body.homes || []).join(', ') })
         : body.error === 'accountLease'
           ? t('account.deleteLease', { leases: (body.leases || []).join(', ') })
-          : t('account.deleteFailed'));
-    } catch { onNotify(t('account.deleteFailed')); }
+          : t('account.deleteFailed'), { error: true });
+    } catch { onNotify(t('account.deleteFailed'),{error:true}); }
     setPending(false);
   }
   return <section className="panel settings-panel danger-panel"><div className="settings-heading"><span className="settings-icon"><Trash2 size={20}/></span><div><h2>{t('account.deleteTitle')}</h2><p>{t('account.deleteHelp')}</p></div></div>

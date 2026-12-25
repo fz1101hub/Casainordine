@@ -66,7 +66,7 @@ export default function HomeToday({ client, demo, user, homeId, canWrite, refres
       onNotify([tr('home.today.choreDone', { title: item.title, date: day(data.next_on) }), data.reward ? tr('home.today.reward', { name: data.reward.name, amount: money(data.reward.cents / 100) }) : ''].filter(Boolean).join(' '), { action: { text: tr('undo.action'), label: tr('undo.actionNamed', { title: item.title }), run: async () => {
         const back = await undoChoreDone(client, item.chore.id, data);
         if (back.error) { onNotify(friendlyError(back.error, tr), { error: true }); return; }
-        if (back.late) { onNotify(tr('v32.flow.changedByOther')); load(); return; }
+        if (back.late) { onNotify(tr('v32.flow.changedByOther'),{error:true}); load(); return; }
         patch({ turn: data.previous_turn, next_on: data.previous_next_on });
         onNotify(tr('undo.done'));
       } } });

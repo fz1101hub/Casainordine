@@ -4,7 +4,8 @@
 // regali e budget sono nascosti a lei: lo fa il database, qui glielo si dice soltanto.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Cake, Gift, Heart, PartyPopper, Sparkles, Pencil, Trash2, Plus, Info, Check, Undo2, ExternalLink, EyeOff } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -27,7 +28,7 @@ function OccasionsSection({ client, demo, user, homeId, canWrite, members = [], 
   const { t: tr, date, locale } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [occasions, setOccasions] = useState([]), [gifts, setGifts] = useState([]), [budgets, setBudgets] = useState([]), [people, setPeople] = useState([]);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [form, setForm] = useState(blank()), [open, setOpen] = useState(null), [gift, setGift] = useState(blankGift()), [budget, setBudget] = useState('');
   const today = todayRome();
   const writable = demo || canWrite;
@@ -48,7 +49,7 @@ function OccasionsSection({ client, demo, user, homeId, canWrite, members = [], 
       scope(client.from('health_people').select('id,name,birth_on')).order('name').limit(200),
     ]);
     if (!fresh()) return;
-    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow), { error: true }); return; }
+    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(list.error, trNow), { error: true }); } return; }
     const ids = (list.data || []).map(o => o.id);
     try {
       const [g, b] = ids.length ? await Promise.all([
@@ -61,7 +62,7 @@ function OccasionsSection({ client, demo, user, homeId, canWrite, members = [], 
     } catch (error) { if (fresh()) notifyNow(friendlyError(error, trNow), { error: true }); }
     setMissing(false); setOccasions(list.data || []); setPeople(known.error ? [] : known.data || []); setLoading(false);
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setOccasions([]); setGifts([]); setBudgets([]); setPeople([]); setForm(blank()); setOpen(null); load(); }, [load]);
+  useEffect(() => { setMissing(null); setOccasions([]); setGifts([]); setBudgets([]); setPeople([]); setForm(blank()); setOpen(null); load(); }, [load]);
 
   const upcoming = useMemo(() => upcomingOccasions(occasions, today), [occasions, today]);
   const soon = upcoming.filter(x => x.days <= OCCASION_LIMITS.soonDays), later = upcoming.filter(x => x.days > OCCASION_LIMITS.soonDays);
@@ -247,7 +248,8 @@ function OccasionsSection({ client, demo, user, homeId, canWrite, members = [], 
   const editingMine = Boolean(form.id) && aboutMe(occasions.find(o => o.id === form.id) || {});
   return <div className="extra-main occasions">
     <div className="page-heading"><div><div className="eyebrow">{tr('occasions.eyebrow')}</div><h1>{tr('nav.occasions')}</h1><p>{tr('occasions.help')}</p></div></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('occasions.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('occasions.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('occasions.demo')}</p></div>}
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('occasions.readOnly')}</p></div>}
     {!missing && <div className="extra-layout">

@@ -4,7 +4,8 @@
 import { selectIn } from '../lib/select-all.mjs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Hammer, Plus, Trash2, Pencil, FileText, Camera, Info, Check } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { notifyDeleted } from './use-undo-delete';
@@ -34,7 +35,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
   const [selectedId, setSelectedId] = useState(null), [form, setForm] = useState(blankProject()), [showForm, setShowForm] = useState(false);
   const [phase, setPhase] = useState({ title: '', due_on: '' }), [quote, setQuote] = useState(blankQuote()), [expense, setExpense] = useState({ description: '', amount: '', paid_on: today, quote_id: '' });
   const [photoKind, setPhotoKind] = useState('before');
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [busy, setBusy] = useState('');
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [busy, setBusy] = useState('');
   const writable = demo || canWrite;
   const scope = useCallback(query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user?.id).is('home_id', null)), [homeId, user?.id]);
 
@@ -56,7 +57,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
     if (!fresh()) return;
     if (list.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow),{error:true});
+      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(list.error, trNow),{error:true}); }
       return;
     }
     const ids = (list.data || []).map(p => p.id);
@@ -74,7 +75,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
     setProjects(list.data || []); setItems(next); setDocs(documents); setPros(professionals.error ? [] : professionals.data || []);
     setSelectedId(current => (current && ids.includes(current) ? current : ids[0] || null));
   }, [client, demo, user?.id, scope, attachDocuments, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setProjects([]); setItems(EMPTY); setDocs({}); setSelectedId(null); setShowForm(false); load(); }, [load]);
+  useEffect(() => { setMissing(null); setProjects([]); setItems(EMPTY); setDocs({}); setSelectedId(null); setShowForm(false); load(); }, [load]);
 
   const project = projects.find(p => p.id === selectedId) || null;
   const own = useMemo(() => Object.fromEntries(Object.keys(TABLES).map(key => [key, items[key].filter(row => row.project_id === selectedId)])), [items, selectedId]);
@@ -107,7 +108,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
   async function saveProject(event) {
     event.preventDefault();
     const result = normalizeProject(form);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     if (!form.id && projects.length >= PROJECT_LIMITS.perSpace) { onNotify(tr('project.error.limit'),{error:true}); return; }
     const value = result.value;
     if (demo) {
@@ -147,7 +148,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
   async function addPhase(event) {
     event.preventDefault();
     const result = normalizePhase(phase);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     if (await insertItem('phases', { ...result.value, project_id: project.id, position: own.phases.length })) setPhase({ title: '', due_on: '' });
   }
 
@@ -168,7 +169,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
   async function addQuote(event) {
     event.preventDefault();
     const result = normalizeQuote(quote);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     setBusy('quote');
     const document_id = quote.file ? await upload(quote.file, 'preventivo') : null;
     if (quote.file && !document_id) { setBusy(''); return; }
@@ -180,7 +181,7 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
   async function addExpense(event) {
     event.preventDefault();
     const result = normalizeExpense(expense);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     if (await insertItem('expenses', { ...result.value, project_id: project.id })) { setExpense({ description: '', amount: '', paid_on: today, quote_id: '' }); onNotify(tr('project.expenseSaved')); }
   }
 
@@ -232,7 +233,8 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
   return <div className="extra-main projects">
     <div className="page-heading"><div><div className="eyebrow">{tr('project.eyebrow')}</div><h1>{tr('nav.projects')}</h1><p>{tr('project.help')}</p></div>
       {writable && !missing && !showForm && <button className="btn btn-primary" onClick={() => { setForm(blankProject()); setShowForm(true); }}><Plus size={18} /> {tr('project.new')}</button>}</div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('project.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('project.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('project.demo')}</p></div>}
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('project.readOnly')}</p></div>}
     {!missing && <div className="project-layout">

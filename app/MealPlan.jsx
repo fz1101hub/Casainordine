@@ -5,7 +5,8 @@
 // le Scorte: quelli da comprare si aggiungono alla lista solo dopo la conferma (lib/meals.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { UtensilsCrossed, CalendarClock, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Copy, ShoppingBasket, X, Info } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
@@ -27,7 +28,7 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
   const today = todayRome();
   const [monday, setMonday] = useState(() => weekStart(todayRome()));
   const [meals, setMeals] = useState([]), [stock, setStock] = useState([]);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [form, setForm] = useState(null), [skip, setSkip] = useState({});
   const writable = demo || canWrite;
   const days = useMemo(() => weekDays(monday), [monday]);
@@ -46,10 +47,10 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
     ]);
     if (!fresh()) return;
     setLoading(false);
-    if (m.error) { if (MISSING_TABLE.has(m.error.code)) setMissing(true); else notifyNow(friendlyError(m.error, trNow), { error: true }); return; }
+    if (m.error) { if (MISSING_TABLE.has(m.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(m.error, trNow), { error: true }); } return; }
     setMissing(false); setMeals(m.data || []); setStock(s.error ? [] : s.data || []);
   }, [client, demo, homeId, user?.id, monday, beginLoad, notifyNow, trNow]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { setMissing(null); load(); }, [load]);
   useEffect(() => { setForm(null); setSkip({}); }, [homeId]);
 
   const weekMeals = useMemo(() => meals.filter(m => days.includes(m.on_date)), [meals, days]);
@@ -155,7 +156,8 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
   return <section className="panel hub-panel meal-plan">
     <h2><UtensilsCrossed size={19} /> {tr('meals.title')}</h2>
     <p className="muted">{tr('meals.help')}</p>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('meals.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('meals.migration')}</p></div>}
     {!missing && <>
       <div className="meal-week">
         <button type="button" className="icon-button" aria-label={tr('meals.previousWeek')} title={tr('meals.previousWeek')} onClick={() => setMonday(m => addDaysISO(m, -7))}><ChevronLeft size={18} /></button>

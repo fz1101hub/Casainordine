@@ -4,7 +4,8 @@
 // gite e chiusure. I figli non hanno bisogno di un account. L'avviso lo manda lib/school-alerts.mjs.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { GraduationCap, CalendarDays, CalendarClock, Dumbbell, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Check, RotateCcw, Info, Backpack, Car } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
@@ -25,7 +26,7 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 function SchoolSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, date } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
-  const [data, setData] = useState(EMPTY), [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [data, setData] = useState(EMPTY), [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [who, setWho] = useState(''), [form, setForm] = useState(null);
   const today = todayRome(), [week, setWeek] = useState(() => mondayOf(todayRome()));
   const writable = demo || canWrite;
@@ -42,10 +43,10 @@ function SchoolSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!fresh()) return;
     setLoading(false);
     const error = kids.error || slots.error || rides.error || events.error;
-    if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else notifyNow(friendlyError(error, trNow), { error: true }); return; }
+    if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(error, trNow), { error: true }); } return; }
     setMissing(false); setData({ students: kids.data || [], slots: slots.data || [], rides: rides.data || [], events: events.data || [] });
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setData(EMPTY); setForm(null); setWho(''); load(); }, [load]);
+  useEffect(() => { setMissing(null); setData(EMPTY); setForm(null); setWho(''); load(); }, [load]);
 
   const students = useMemo(() => [...data.students].sort((a, b) => a.name.localeCompare(b.name)), [data.students]);
   const shown = useMemo(() => (who ? students.filter(s => s.id === who) : students), [students, who]);
@@ -223,7 +224,8 @@ function SchoolSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 
   return <div className="extra-main school">
     <div className="page-heading"><div><div className="eyebrow">{tr('school.eyebrow')}</div><h1>{tr('nav.school')}</h1><p>{tr('school.help')}</p></div></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('school.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('school.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('school.demo')}</p></div>}
     <datalist id="school-people">{people.map(p => <option key={p} value={p} />)}</datalist>
     {!missing && (loading ? <p className="muted">{tr('general.loading')}</p> : <>

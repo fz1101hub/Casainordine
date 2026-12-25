@@ -5,7 +5,8 @@ import {Trash2,Download,Share2} from 'lucide-react';
 import {todayRome} from '../lib/dates.mjs';
 import {formatCount as formatLocalizedCount,textGroup} from '../lib/i18n-core.mjs';
 import {formatTimestampForDevice} from '../lib/v20-timestamp.mjs';
-import { useLanguage, withSection } from './LanguageProvider';
+import { useLanguage, withSection, LoadProblem } from './LanguageProvider';
+import { keepUnread } from './read-state';
 import {v21LoadErrorKind} from '../lib/v21-load-errors.mjs';
 import {detectBillingInconsistencies,simulateScenario,VACATION_CHECKLIST,tallyVotes,inventorySummary,safePropertyPassport,buildFiveMinuteBriefing,assetQrUrl,v21ExportName} from '../lib/v21-core.mjs';
 import {clearSos,hasSos} from '../lib/sos-private.js';
@@ -69,7 +70,8 @@ function V21Hub({client,user,homeId,homeName='',canWrite,demo,bills=[],tasks=[],
  const [propertyId,setPropertyId]=useState(''),[address,setAddress]=useState(false),[serials,setSerials]=useState(false);
  const [selectedAsset,setSelectedAsset]=useState(()=>typeof window!=='undefined'?new URLSearchParams(location.search).get('asset')||'':'');
  const scope=useCallback(q=>homeId?q.eq('home_id',homeId):q.eq('user_id',user?.id).is('home_id',null),[homeId,user?.id]);
- const loadSeq=useRef(0);
+ const loadSeq=useRef(0),readScope=useRef('');
+ const [unread,setUnread]=useState(false);
  const load=useCallback(async()=>{
   const seq=++loadSeq.current;
   if(!client||!user?.id){setRows({...initial});setLoading(false);return;}setRows({...initial});setLoading(true);
@@ -88,10 +90,12 @@ function V21Hub({client,user,homeId,homeName='',canWrite,demo,bills=[],tasks=[],
    if(s.data)s.data=s.data.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).slice(0,100);newRows.shares=s.data||[];if(s.error)errors.push(s);}
   // Cambiando casa in fretta può arrivare per ultima la risposta della casa precedente: si scarta.
   if(seq!==loadSeq.current)return;
-  setRows(newRows);setLoading(false);
+  const scopeKey=`${user?.id}:${homeId}`,same=readScope.current===scopeKey;readScope.current=scopeKey;
+  setRows(old=>keepUnread(old,newRows,Object.fromEntries(keys.map((k,i)=>[k,results[i]])),same));setLoading(false);
   const errorKind=v21LoadErrorKind(errors);
-  if(errorKind)notifyNow(briefingCopy[errorKind]);
- },[client,user?.id,scope,briefingCopy,notifyNow]);
+  if(errorKind)notifyNow(briefingCopy[errorKind],{error:true});
+  setUnread(Boolean(errorKind)&&errorKind!=='migrationRequired');
+ },[client,user?.id,homeId,scope,briefingCopy,notifyNow]);
  // Invalidate in-flight requests on unmount or before a new load effect.
  useEffect(()=>{load();return ()=>{loadSeq.current+=1;}},[load]);
  // Schede SOS cifrate con la frase della casa (migrate_v40_sos_cifrate.sql).
@@ -197,7 +201,7 @@ function V21Hub({client,user,homeId,homeName='',canWrite,demo,bills=[],tasks=[],
  },briefingCopy.voteSaved);}
  const title={tags:briefingCopy.tabTags,sos:briefingCopy.tabSos,radar:briefingCopy.tabRadar,simulator:briefingCopy.tabSimulator,passport:briefingCopy.tabPassport,vacation:briefingCopy.tabVacation,inventory:briefingCopy.tabInventory,decisions:briefingCopy.tabDecisions,briefing:briefingCopy.tabBriefing}[tab];
  const asDate=d=>formatDate(d);
- return <div className="extra-main">
+ return <div className="extra-main">{unread&&<LoadProblem text="general.readPartial" onRetry={load}/>}
   <div className="page-heading"><div><div className="eyebrow">{briefingCopy.eyebrow}</div><h1>{title}</h1><p>{homeId?briefingCopy.sharedHomeInfo:briefingCopy.personalInfo} · {briefingCopy.permissionNotice}</p></div></div>
   {loading&&<p>{briefingCopy.loadingData}</p>}
   {!client&&<div className="extra-alert">{briefingCopy.demoMode}</div>}

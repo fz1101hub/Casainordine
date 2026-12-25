@@ -8,7 +8,8 @@
 // nel 730 (HealthExpenses.jsx) e bilanci di salute del pediatra accanto al calendario vaccinale.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ShieldCheck, HeartPulse, Pill, Stethoscope, Plus, Pencil, Trash2, Info, Check, X, Undo2, UserPlus, ShoppingBasket, BellRing, CalendarClock, Syringe, Printer, Receipt, ClipboardCheck } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { notifyDeleted } from './use-undo-delete';
@@ -45,7 +46,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [people, setPeople] = useState([]), [therapies, setTherapies] = useState([]), [appointments, setAppointments] = useState([]), [doses, setDoses] = useState([]);
   const [stock, setStock] = useState([]), [shopping, setShopping] = useState([]), [details, setDetails] = useState(false), [prefsRow, setPrefsRow] = useState(null);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [selected, setSelected] = useState(null), [personForm, setPersonForm] = useState(null), [therapyForm, setTherapyForm] = useState(null), [appointmentForm, setAppointmentForm] = useState(null), [showDone, setShowDone] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [doneForm, setDoneForm] = useState(null);
@@ -69,7 +70,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     setLoading(true);
     const list = await selectAll(count => scope(client.from('health_people').select('*', count ? { count: 'exact' } : undefined)).order('name').order('id'));
     if (!fresh()) return;
-    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow),{error:true}); return; }
+    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(list.error, trNow),{error:true}); } return; }
     const ids = (list.data || []).map(p => p.id);
     // Storico dall'inizio dell'anno scorso; tappe dei piani e visite da fare sempre tutte (lib/history-window.mjs).
     const from = historyStart(todayRome());
@@ -110,7 +111,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     setOlderFrom(null);
     if (!(visits.data || []).length && !(spent.data || []).length) onNotify(tr('older.none'));
   }
-  useEffect(() => { setPeople([]); setTherapies([]); setAppointments([]); setDoses([]); setExpenses([]); setTaxLinks(new Map()); setPersonForm(null); setTherapyForm(null); setAppointmentForm(null); setExpenseForm(null); setCardFor(null); load(); }, [load]);
+  useEffect(() => { setMissing(null); setPeople([]); setTherapies([]); setAppointments([]); setDoses([]); setExpenses([]); setTaxLinks(new Map()); setPersonForm(null); setTherapyForm(null); setAppointmentForm(null); setExpenseForm(null); setCardFor(null); load(); }, [load]);
 
   const peopleById = useMemo(() => new Map(people.map(p => [p.id, p])), [people]);
   const stockById = useMemo(() => new Map(stock.map(s => [s.id, s])), [stock]);
@@ -140,7 +141,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   async function savePerson(event) {
     event.preventDefault();
     const result = normalizePerson(personForm, today);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     if (!personForm.id && people.length >= HEALTH_LIMITS.peoplePerSpace) { onNotify(tr('health.error.peopleLimit'),{error:true}); return; }
     setWorking(true);
     try {
@@ -182,7 +183,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     event.preventDefault();
     const { id, personId, useWeekdays, ...input } = therapyForm;
     const result = normalizeTherapy({ ...input, weekdays: useWeekdays ? input.weekdays : [] });
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     if (!id && personTherapies.length >= HEALTH_LIMITS.therapiesPerPerson) { onNotify(tr('health.error.therapyLimit'),{error:true}); return; }
     setWorking(true);
     try {
@@ -251,7 +252,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     // Screening: la chiave porta l'anno dell'appuntamento (uno l'anno al massimo).
     if (screeningOf(input.schedule_key)) input.schedule_key = screeningKey(screeningOf(input.schedule_key), input.on_date);
     const result = normalizeAppointment(input);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     if (!id && personAppointments.length >= HEALTH_LIMITS.appointmentsPerPerson) { onNotify(tr('health.error.appointmentLimit'),{error:true}); return; }
     setWorking(true);
     try {
@@ -279,7 +280,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   // «Fatto»: se si ripete, il prossimo appuntamento è già in agenda con gli stessi promemoria.
   async function appointmentDone(a) {
     // Solo se è ancora da fare: segnata da due telefoni, la visita che si ripete ne creava due uguali.
-    if (!demo) { const { data, error } = await client.from('health_appointments').update({ done_on: today }).eq('id', a.id).is('done_on', null).select('id'); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } if (!data?.length) { onNotify(tr('v32.flow.changedByOther')); await load(); return; } }
+    if (!demo) { const { data, error } = await client.from('health_appointments').update({ done_on: today }).eq('id', a.id).is('done_on', null).select('id'); if (error) { onNotify(friendlyError(error, tr),{error:true}); return; } if (!data?.length) { onNotify(tr('v32.flow.changedByOther'),{error:true}); await load(); return; } }
     setAppointments(list => list.map(x => (x.id === a.id ? { ...x, done_on: today } : x)));
     if (Number(a.repeat_months) > 0) {
       const next = await insertAppointment({ person_id: a.person_id, kind: a.kind, title: a.title, on_date: addMonths(a.on_date, Number(a.repeat_months)), at_time: a.at_time || null,
@@ -391,7 +392,8 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     <div className="page-heading"><div><div className="eyebrow">{tr('health.eyebrow')}</div><h1>{tr('nav.health')}</h1><p>{tr('health.help')}</p></div>
       {people.length > 0 && !cardFor && <div className="heading-actions"><button className="btn btn-soft" onClick={() => setCardFor('all')}><Printer size={15} /> {tr('health.card.open')}</button></div>}</div>
     <div className="informative health-privacy"><Info size={17} /><p>{tr(homeId ? 'health.privacyHome' : 'health.privacyPersonal')} {tr('health.notMedical')}</p></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('health.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('health.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('health.demo')}</p></div>}
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('health.readOnly')}</p></div>}
     {cardFor && people.length > 0 && <HealthCards key={cardFor} people={people} therapies={therapies} appointments={appointments} today={today} initial={cardFor === 'all' ? null : cardFor} onClose={() => setCardFor(null)} />}

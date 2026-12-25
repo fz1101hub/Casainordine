@@ -52,7 +52,7 @@ export default function HealthExpenses({ client, demo, user, homeId, person, app
     event.preventDefault();
     const { id, in730, ...input } = form;
     const result = normalizeExpense({ ...input, appointment_id: input.appointment_id || null }, today);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     if (!id && mine.length >= HEALTH_LIMITS.expensesPerPerson) { onNotify(tr('health.error.expenseLimit'),{error:true}); return; }
     setWorking(true);
     try {
