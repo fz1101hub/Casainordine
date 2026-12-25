@@ -97,6 +97,7 @@
     "test:undo-all": "node scripts/prove-annulla-dappertutto.mjs",
     "test:allowance": "node scripts/prove-paghetta.mjs",
     "test:loans": "node scripts/prove-prestiti-chiavi.mjs",
+    "test:menu": "node scripts/prove-menu-su-misura.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",
     "test:supabase-local": "bash scripts/supabase-locale.sh"

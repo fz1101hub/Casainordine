@@ -205,7 +205,7 @@ test('avviso: festivo per tutti, ritiro spostato a domani, tabelle mancanti ed e
 });
 
 test('collegamenti: menu, notifiche, lavoro di ogni ora, backup e ripristino', () => {
-  assert.equal(menuGroupOf('waste'), 'home');
+  assert.equal(menuGroupOf('waste'), 'daily');
   assert.equal(menuGroupOf('tags'), 'tools', 'i QR degli oggetti tra gli strumenti, per fare posto');
   for (const g of MENU_GROUPS) assert.ok(g.items.length <= 12, g.id);
   assert.match(read('app/MainApp.jsx'), /\{tab==='waste'&&<Waste client=\{client\} demo=\{demo\}/);
