@@ -12,8 +12,11 @@ self.addEventListener('fetch',event=>{
  if(STATIC.includes(url.pathname)){event.respondWith(caches.match(r).then(hit=>hit||fetch(r)));}
 });
 self.addEventListener('push',event=>{let data={};try{data=event.data?.json()||{}}catch{};
- const title=typeof data.title==='string'&&data.title.length<100?data.title:'Casa in Ordine';
- const body=typeof data.body==='string'&&data.body.length<200?data.body:'Controlla le scadenze';
+ // Un testo troppo lungo si accorcia: prima si sostituiva con una frase fissa, e l'avviso della sera con cinque
+ // o sei cose non ne diceva nessuna (audit del 25 dicembre 2026).
+ const cut=(text,max)=>text.length>max?text.slice(0,max-1).trimEnd()+'…':text;
+ const title=typeof data.title==='string'&&data.title?cut(data.title,100):'Casa in Ordine';
+ const body=typeof data.body==='string'&&data.body?cut(data.body,600):'Controlla le scadenze';
  // Un'etichetta per avviso: con la stessa per tutte, ogni notifica sostituiva la precedente (tre avvisi
  // del giro del mattino → ne restava uno). Due notifiche uguali restano una.
  let h=0;for(const ch of title+'\n'+body){h=Math.imul(h^ch.codePointAt(0),16777619)>>>0;}

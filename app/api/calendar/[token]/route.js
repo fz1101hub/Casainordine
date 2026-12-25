@@ -8,6 +8,7 @@ import {healthCalendarEvents} from '../../../../lib/health.mjs';
 import {taxAgenda} from '../../../../lib/tax-calendar.mjs';
 import {wasteEvents,choreEvents,staffEvents,mealEvents,bySpace} from '../../../../lib/household-events.mjs';
 import {foodEvents} from '../../../../lib/food.mjs';
+import {hiddenMedicines} from '../../../../lib/medicines.mjs';
 import {occasionEvents} from '../../../../lib/occasions.mjs';
 import {condoEvents} from '../../../../lib/condo.mjs';
 import {allowanceEvents} from '../../../../lib/allowance.mjs';
@@ -129,7 +130,9 @@ async function householdEvents(admin,userId,homes,today){
    out.push({uid:`staff-${e.id}`,date:e.date,key:e.sub==='inps'?'staffInps':'staffThirteenth',params:{name:e.name,quarter:e.quarter,year:e.year}});
  }
  for(const e of mealEvents(meals,today,addDaysISO(today,60)))out.push({uid:`meal-${e.id}`,date:e.date,key:'meal',params:{title:e.title,mealSlot:e.slot}});
- for(const e of foodEvents(food,today,addDaysISO(today,365)))out.push({uid:`food-${e.id}`,date:e.date,key:'food',params:{name:e.name}});
+ // Il nome di una medicina solo a chi può vederlo (lib/medicines.mjs).
+ const foods=foodEvents(food,today,addDaysISO(today,365)),hidden=await hiddenMedicines(admin,foods.map(e=>e.item.id));
+ for(const e of foods)out.push({uid:`food-${e.id}`,date:e.date,key:'food',params:hidden(e.item.id,userId)?{medicine:true}:{name:e.name}});
  for(const e of occasionEvents(occasions,today,addDaysISO(today,365)))out.push({uid:`occasion-${e.id}`,date:e.date,key:e.years?'occasionYears':'occasion',params:{occasionKind:e.kind,name:e.name,count:e.years||0}});
  for(const e of condoEvents({condos,meetings:condoMeetings,decisions:condoDecisions},today,addDaysISO(today,365)))
   out.push({uid:`condo-${e.id}`,date:e.date,key:'condo',params:{condoSub:e.sub,name:e.title||e.condo,where:[e.time,e.place].filter(Boolean).join(', ')}});

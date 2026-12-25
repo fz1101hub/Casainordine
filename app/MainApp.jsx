@@ -35,6 +35,7 @@ import { UNDOABLE_TABLES, findBinEntry, restoreFromBin } from '../lib/undo.mjs';
 import { installUnsavedTracking, dirtyForms, clearDirty, focusFirstDirty } from '../lib/unsaved.mjs';
 import DecimalInput from './DecimalInput';
 import { inertOutside } from './inert-outside';
+import { dropForeignPush } from '../lib/push-owner.mjs';
 import ThemeSelector from './ThemeSelector';
 import HighBillTag,{highBillDetail} from './HighBillTag';
 import { useStableCallback } from './use-stable';
@@ -373,6 +374,17 @@ export default function MainApp({initialRecovery=false}) {
     });
     return ()=>subscription.unsubscribe();
   },[demo,client]);
+
+  // Le notifiche rimaste accese da un altro account si spengono (lib/push-owner.mjs).
+  const pushUser=demo?null:user?.id||null;
+  useEffect(()=>{
+    if(!pushUser||!('serviceWorker' in navigator))return;
+    dropForeignPush({serviceWorker:navigator.serviceWorker,userId:pushUser,endpoints:async()=>{
+      const {data:{session}}=await client.auth.getSession();if(session?.user?.id!==pushUser)return null;
+      const answer=await fetch('/api/push/subscribe',{headers:{Authorization:`Bearer ${session.access_token}`}});
+      return answer.ok?((await answer.json()).subscriptions||[]).map(x=>x.endpoint):null;
+    }}).catch(()=>{});
+  },[pushUser,client]);
 
   // Finestre: il focus entra nella finestra all'apertura e torna dov'era alla chiusura; Esc chiude.
   // Una bolletta letta da un documento non si chiude con Esc o col tocco sullo sfondo: si perderebbe
