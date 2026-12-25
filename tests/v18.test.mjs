@@ -25,7 +25,7 @@ test('calendar contains distinct dates and 3-day local alarm',()=>{
  const text=calendarText([{id:'x',title:'Bollo; auto',supplier:'Nome, azienda',due_date:'2026-11-20',amount:155,paid_at:null},{id:'paid',title:'Paid',due_date:'2026-11-12',paid_at:'2026-11-05'}]);
  assert.match(text,/DTSTART;VALUE=DATE:20261120/);
  assert.match(text,/DTEND;VALUE=DATE:20261121/);
- assert.match(text,/TRIGGER:-P3D/);
+ assert.match(text,/TRIGGER:-P2DT15H/); // le 9 del mattino, tre giorni prima
  assert.match(text,/Bollo\\; auto/);
  assert.doesNotMatch(text,/UID:bill-paid/);
 });

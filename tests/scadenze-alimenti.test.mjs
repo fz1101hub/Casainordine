@@ -74,15 +74,14 @@ test('Agenda e riepilogo', async () => {
   assert.equal(summaryExtraCount(extras.get('anna')), 0, 'da soli non fanno partire il riepilogo');
 });
 
-test('avviso: uno per spazio e giorno di preavviso, con tutti gli alimenti', async () => {
+test('avviso: uno per alimento e scadenza, dal preavviso alla scadenza; una notifica sola per giro', async () => {
   const items = [
     food('y', 'Yogurt', 2, [{ on: '2026-12-27', qty: 2 }]), food('l', 'Latte', 1, [{ on: '2026-12-25', qty: 1 }], { expiry_remind_days: 1 }),
-    food('p', 'Prosciutto', 1, [{ on: '2026-12-25', qty: 1 }], { expiry_remind_days: 2 }), // preavviso di ieri: recuperato
+    food('p', 'Prosciutto', 1, [{ on: '2026-12-25', qty: 1 }], { expiry_remind_days: 9 }), // comprato già dentro il preavviso
     food('f', 'Formaggio', 1, [{ on: '2026-12-30', qty: 1 }]), food('n', 'Senza avviso', 1, [{ on: '2026-12-25', qty: 1 }], { expiry_remind_days: null }),
     food('x', 'Scaduto', 1, [{ on: '2026-12-23', qty: 1 }]), food('mio', 'Tonno', 1, [{ on: '2026-12-27', qty: 1 }], { home_id: null }),
   ];
-  const groups = pendingFood(items, TODAY);
-  assert.deepEqual(groups.map(g => [g.sample.home_id || 'personale', g.day, g.foods.map(f => f.name)]), [['h1', TODAY, ['Latte', 'Yogurt']], ['h1', '2026-12-23', ['Prosciutto']], ['personale', TODAY, ['Tonno']]]);
+  assert.deepEqual(pendingFood(items, TODAY).map(p => [p.item.name, p.on]), [['Latte', '2026-12-25'], ['Prosciutto', '2026-12-25'], ['Tonno', '2026-12-27'], ['Yogurt', '2026-12-27']]);
   for (const lang of LANGS) {
     const one = foodAlertCopy({ foods: [{ name: 'Yogurt', on: '2026-12-27' }] }, lang), many = foodAlertCopy({ foods: Array.from({ length: 7 }, (_, i) => ({ name: `Cibo ${i}`, on: '2026-12-27' })) }, lang);
     assert.ok(one.title.includes('Yogurt') && many.title.includes('7') && many.body.includes('Cibo 4') && !many.body.includes('Cibo 5') && /2/.test(many.body), lang);
@@ -102,9 +101,12 @@ test('avviso: uno per spazio e giorno di preavviso, con tutti gli alimenti', asy
   const counts = { errors: [] };
   await processFoodAlerts(admin, TODAY, counts);
   assert.deepEqual(counts.errors, []);
-  assert.deepEqual(alerts.map(a => [a.user_id, a.reference_id, a.event_date]).sort().map(x => x.join('|')), ['anna|anna|2026-12-24', 'anna|h1|2026-12-23', 'anna|h1|2026-12-24', 'bruno|h1|2026-12-23', 'bruno|h1|2026-12-24']);
+  assert.deepEqual(alerts.map(a => [a.user_id, a.reference_id, a.event_date]).sort().map(x => x.join('|')), ['anna|l|2026-12-25', 'anna|mio|2026-12-27', 'anna|p|2026-12-25', 'anna|y|2026-12-27', 'bruno|l|2026-12-25', 'bruno|p|2026-12-25', 'bruno|y|2026-12-27']);
   await processFoodAlerts(admin, TODAY, { errors: [] });
-  assert.equal(alerts.length, 5, 'rilanciato non duplica');
+  assert.equal(alerts.length, 7, 'rilanciato non duplica');
+  // Aggiunto dopo il giro del mattino, con la stessa scadenza del latte: l'avviso arriva lo stesso, da solo.
+  items.push(food('b', 'Burro', 1, [{ on: '2026-12-25', qty: 1 }]));
+  await processFoodAlerts(admin, TODAY, { errors: [] }); assert.deepEqual(alerts.slice(7).map(a => [a.user_id, a.title]), [['anna', 'Da usare presto: Burro'], ['bruno', 'Da usare presto: Burro']]);
   const missing = { errors: [] };
   await processFoodAlerts({ from: () => { const b = { select: () => b, not: () => b, lte: () => b, order: () => b, range: () => b, then: ok => Promise.resolve({ data: null, error: { code: '42703', message: 'column does not exist' } }).then(ok) }; return b; } }, TODAY, missing);
   assert.deepEqual(missing.errors, [], 'senza la migrazione: niente');

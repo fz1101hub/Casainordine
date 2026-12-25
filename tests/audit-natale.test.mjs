@@ -42,8 +42,8 @@ test('avviso degli alimenti, email, calendario e avviso della sera non dicono il
   await processFoodAlerts(admin, '2027-01-08', counts, { configuredPush: () => false, sendPush: async () => {} });
   assert.deepEqual(counts.errors, []);
   for (const a of fake.rows('user_alerts')) pushed.push([a.user_id, a.title + ' ' + a.body]);
-  assert.equal(pushed.length, 2);
-  assert.match(pushed.find(p => p[0] === 'anna')[1], /Xeplion/); assert.doesNotMatch(pushed.find(p => p[0] === 'bruno')[1], /Xeplion/); assert.match(pushed.find(p => p[0] === 'bruno')[1], /Medicina.*Yogurt|Yogurt.*Medicina/);
+  const said = who => pushed.filter(p => p[0] === who).map(p => p[1]).join(' ');
+  assert.match(said('anna'), /Xeplion/); assert.doesNotMatch(said('bruno'), /Xeplion/); assert.match(said('bruno'), /Medicina/); assert.match(said('bruno'), /Yogurt/);
   const extras = await loadSummaryExtras(admin, { ids: ['anna', 'bruno'], memberships: new Map([['anna', [{ home_id: 'h1' }]], ['bruno', [{ home_id: 'h1' }]]]), today: '2027-01-08' });
   const mail = who => JSON.stringify(summaryExtrasCopy({ language: 'it', extra: extras.get(who) }));
   assert.match(mail('anna'), /Xeplion/); assert.doesNotMatch(mail('bruno'), /Xeplion/); assert.match(mail('bruno'), /Medicina: scade/);

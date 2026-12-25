@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createECDH, randomBytes } from 'node:crypto';
 import { generateVAPIDKeys, generateRequestDetails } from 'web-push';
-import { pushTarget, pushOptions, configuredPush } from '../lib/push.mjs';
+import { pushTarget, pushLife, pushOptions, configuredPush } from '../lib/push.mjs';
 
 // Una richiesta push completa (cifratura e firma VAPID) preparata con web-push 4, senza rete.
 test('web-push 4: richiesta cifrata e firmata con le nostre opzioni', () => {
   const vapid = generateVAPIDKeys();
   const browser = createECDH('prime256v1'); browser.generateKeys();
   const subscription = { endpoint: 'https://push.example.org/abc', p256dh: browser.getPublicKey('base64url'), auth_secret: randomBytes(16).toString('base64url') };
-  const options = pushOptions({ VAPID_SUBJECT: 'mailto:avvisi@example.org', NEXT_PUBLIC_VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey });
+  const options = pushOptions({ VAPID_SUBJECT: 'mailto:avvisi@example.org', NEXT_PUBLIC_VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey }, { kind: 'note' });
   const request = generateRequestDetails(pushTarget(subscription), JSON.stringify({ title: 'Prova' }), options);
   assert.equal(request.endpoint, subscription.endpoint);
   assert.equal(request.method, 'POST');
@@ -26,4 +26,12 @@ test('senza chiavi VAPID le push non partono', () => {
   delete process.env.VAPID_PRIVATE_KEY;
   assert.equal(configuredPush(), false);
   Object.assign(process.env, saved);
+});
+
+test('quanto vale una notifica per un telefono spento, e quanto è urgente', () => {
+  // Alle 21 di Roma mancano tre ore a mezzanotte: «Domani: …» non arriva il giorno dopo.
+  assert.deepEqual(pushLife('evening', new Date('2027-01-10T20:00:00Z')), { TTL: 10800, urgency: 'normal' });
+  assert.deepEqual(pushLife('bill', new Date('2027-07-10T06:00:00Z')), { TTL: 57600, urgency: 'normal' });
+  assert.equal(pushLife('evening', new Date('2027-01-10T22:50:00Z')).TTL, 1800, 'mai meno di mezz\'ora');
+  assert.deepEqual(pushLife('health'), { TTL: 3600, urgency: 'high' }); assert.equal(pushLife('note').TTL, 86400);
 });

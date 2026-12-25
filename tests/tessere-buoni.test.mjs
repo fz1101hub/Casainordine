@@ -52,7 +52,7 @@ test('Agenda, «Oggi in casa» e avvisi: solo quello che si può ancora usare', 
   assert.deepEqual(agendaItems({ cards, cardUses: spent }, { from: TODAY, to: '2027-01-31', today: TODAY }).map(i => [i.kind, i.tab, i.title]), [['voucher', 'cards', 'Sconto'], ['voucher', 'cards', 'Libreria']]);
   assert.deepEqual(homeToday({ cards, cardUses: spent }, TODAY).map(i => i.title), ['Sconto'], 'entro sette giorni');
   const on = day => pendingCards(cards, spent, day).map(p => [p.card.id, p.event_date, p.days]);
-  assert.deepEqual(on('2027-01-12'), [['v', '2027-01-01', 3]], 'inserito tardi: si avvisa subito'); assert.deepEqual(on('2027-01-14'), [['g', '2027-01-13', 6], ['v', '2027-01-14', 1]]);
+  assert.deepEqual(on('2027-01-12'), [['v', '2027-01-15', 3]], 'inserito tardi: si avvisa subito'); assert.deepEqual(on('2027-01-14'), [['g', '2027-01-20', 6], ['v', '2027-01-14', 1]]);
   assert.deepEqual(on('2027-01-21'), []); assert.deepEqual(pendingCards([card({ expires_on: TODAY, remind_days: null })], [], TODAY), []);
   assert.deepEqual(voucherAlertCopy({ kind: 'gift', title: 'Libreria', expires_on: '2027-01-12', days: 1, cents: 2000 }).title, 'Scade domani: Libreria');
   assert.match(voucherAlertCopy({ kind: 'gift', title: 'Libreria', expires_on: '2027-01-12', days: 1, cents: 2000 }).body, /^Carta regalo · restano 20,00\s€$/);
