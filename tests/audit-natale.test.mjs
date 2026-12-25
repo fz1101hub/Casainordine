@@ -27,13 +27,13 @@ const MEDICINES = {
   home_stock_items: [{ id: 's1', user_id: 'anna', home_id: 'h1', name: 'Xeplion 100 mg', quantity: 1, unit: 'pz', expiries: [{ on: '2027-01-11', qty: 1 }], next_expiry: '2027-01-11', expiry_remind_days: 3 },
     { id: 's2', user_id: 'anna', home_id: 'h1', name: 'Yogurt', quantity: 1, unit: 'pz', expiries: [{ on: '2027-01-11', qty: 1 }], next_expiry: '2027-01-11', expiry_remind_days: 3 }],
 };
-const seed = () => { for (const [table, rows] of Object.entries({ ...MEDICINES, user_alerts: [], user_language_preferences: [], push_subscriptions: [] })) fake.seed(table, rows.map(r => ({ ...r }))); };
+const seed = () => { for (const [table, rows] of Object.entries({ ...MEDICINES, user_alerts: [], user_language_preferences: [], push_subscriptions: [] })) { fake.rows(table).length = 0; fake.seed(table, rows); } };
 beforeEach(seed);
 
 test('nome delle medicine: solo chi ha inserito la persona e ha acceso i dettagli', async () => {
   const hidden = await hiddenMedicines(admin, ['s1', 's2']);
   assert.deepEqual([hidden('s1', 'anna'), hidden('s1', 'bruno'), hidden('s2', 'bruno')], [false, true, false]);
-  fake.seed('user_alert_preferences', []);
+  fake.rows('user_alert_preferences').length = 0;
   assert.equal((await hiddenMedicines(admin, ['s1']))('s1', 'anna'), true, 'dettagli spenti: nascosto anche a chi l\'ha scritta');
 });
 

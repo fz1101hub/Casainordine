@@ -1,0 +1,169 @@
+latte, pane e burro|shopping|-|-|-
+comprare latte e uova|shopping|-|-|-
+prendi il pane|shopping|-|-|-
+due litri di latte|shopping|-|-|-
+una dozzina di uova|shopping|-|-|-
+carta igienica e detersivo piatti|shopping|-|-|-
+sale e pepe|shopping|-|-|-
+pasta riso passata di pomodoro|shopping|-|-|-
+6 birre e patatine per sabato|shopping|03-13|-|-
+comprare il latte domani|shopping|03-11|-|-
+1 kg di zucchine, 2 melanzane, basilico|shopping|-|-|-
+mezzo chilo di carne macinata|shopping|-|-|-
+pagare la bolletta della luce entro il 20|bill|03-20|-|-
+bolletta gas 87,30 euro scade il 15 aprile|bill|04-15|-|87.3
+bolletta acqua 45 euro e 50 entro fine mese|bill|03-31|-|45.5
+bolletta luce 120 euro scadenza 5/4|bill|04-05|-|120
+bolletta luce 120€ scadenza 05/04/2027|bill|04-05|-|120
+enel 63,20€ il 18|bill|03-18|-|63.2
+tari 156 euro 30 aprile|bill|04-30|-|156
+rata mutuo 780 euro il primo del mese|bill|04-01|-|780
+affitto 700 euro entro il 5|bill|04-05|-|700
+f24 1.250,00 euro 16 giugno|bill|06-16|-|1250
+assicurazione auto 412€ 1 giugno|bill|06-01|-|412
+bollo auto 210 euro entro il 31 maggio|bill|05-31|-|210
+mensa scolastica 60 euro domani|bill|03-11|-|60
+50 euro a Marco per la pizza|bill|-|-|50
+spesa 45 euro al supermercato|bill|-|-|45
+pagare 30 euro al giardiniere venerdì|bill|03-12|-|30
+condominio 250 euro entro il 1° aprile|bill|04-01|-|250
+condominio 250 euro entro il primo aprile|bill|04-01|-|250
+bolletta internet 29,90 al mese|bill|-|-|29.9
+bolletta 1200 euro il 10 maggio|bill|05-10|-|1200
+cena da Paola venerdì alle 20|event|03-12|20:00|-
+cena da Paola venerdì alle 8 di sera|event|03-12|20:00|-
+cena venerdì alle otto|event|03-12|20:00|-
+cena venerdì sera alle otto e mezza|event|03-12|20:30|-
+pranzo dai nonni domenica alle 12 e 30|event|03-14|12:30|-
+pranzo dai nonni domenica alle 12:30|event|03-14|12:30|-
+pranzo domenica a mezzogiorno|event|03-14|12:00|-
+dentista martedì 16 alle 15|event|03-16|15:00|-
+dentista martedì 16 marzo alle 15|event|03-16|15:00|-
+dentista martedì 23 alle 15|event|03-23|15:00|-
+dentista il 23 alle 15|event|03-23|15:00|-
+dentista giovedì 1 aprile ore 10|event|04-01|10:00|-
+visita pediatra giovedì 25 marzo ore 16.30|event|03-25|16:30|-
+visita oculistica 22/3 ore 9|event|03-22|09:00|-
+visita oculistica 22-3 alle 9|event|03-22|09:00|-
+visita dal cardiologo lunedì 22 alle 11|event|03-22|11:00|-
+calcetto domani alle 21|event|03-11|21:00|-
+calcetto mercoledì alle 21|event|?|21:00|-
+calcetto mercoledì prossimo alle 21|event|03-17|21:00|-
+calcetto stasera alle 21|event|03-10|21:00|-
+calcetto oggi alle 7 di sera|event|03-10|19:00|-
+riunione genitori lunedì prossimo alle 17|event|03-15|17:00|-
+riunione genitori la settimana prossima|event|?|-|-
+riunione di condominio il 7 aprile alle 20:45|event|04-07|20:45|-
+compleanno di Luca il 3 aprile|event|04-03|-|-
+compleanno Giulia 2 marzo|event|2028-03-02|-|-
+compleanno della nonna tra due settimane|event|03-24|-|-
+matrimonio Anna e Paolo 12 giugno 2027|event|06-12|-|-
+matrimonio Anna e Paolo 12/6/27 ore 11|event|06-12|11:00|-
+concerto il 9 luglio alle 21|event|07-09|21:00|-
+gita scolastica 14 aprile|event|04-14|-|-
+gita dal 14 al 16 aprile|event|04-14|-|-
+vacanze dal 7 al 21 agosto|event|08-07|-|-
+vacanza al mare dal 1 al 15 luglio|event|07-01|-|-
+nuoto domani dalle 17 alle 18|event|03-11|17:00-18:00|-
+nuoto domani dalle 17.00 alle 18.30|event|03-11|17:00-18:30|-
+nuoto domani 17-18|event|03-11|17:00-18:00|-
+nuoto domani 17:00-18:00|event|03-11|17:00-18:00|-
+nuoto domani dalle 5 alle 6 del pomeriggio|event|03-11|17:00-18:00|-
+colloquio con la maestra venerdì 19 dalle 16 alle 16:20|event|03-19|16:00-16:20|-
+teatro sabato 20 marzo ore 21|event|03-20|21:00|-
+cinema sabato sera|event|03-13|-|-
+aperitivo giovedì alle 18 e 30|event|03-11|18:30|-
+aperitivo giovedì alle sette|event|03-11|19:00|-
+festa di classe venerdi alle 16|event|03-12|16:00|-
+partita di Tommaso domenica ore 10:15|event|03-14|10:15|-
+treno per Milano domani alle 7:40|event|03-11|07:40|-
+volo per Parigi 2 maggio 14:25|event|05-02|14:25|-
+parrucchiere sabato alle 10|event|03-13|10:00|-
+estetista il 18 alle 18|event|03-18|18:00|-
+ricordami di chiamare il dentista domani|task|03-11|-|-
+ricordami di chiamare il dentista domani alle 9|task|03-11|09:00|-
+ricordami che giovedì passa il tecnico della caldaia|?|03-11|-|-
+ricordati di pagare il bollo entro il 31|task|03-31|-|-
+ricordarsi di spegnere il gas|task|-|-|-
+chiamare l'idraulico|task|-|-|-
+chiamare l'idraulico lunedì mattina|task|03-15|-|-
+chiamare la scuola dopodomani|task|03-12|-|-
+chiamare la scuola dopo domani|task|03-12|-|-
+chiamare il commercialista entro venerdì|task|03-12|-|-
+chiamare il commercialista entro martedì prossimo|task|03-16|-|-
+portare la macchina dal meccanico fra tre giorni|task|03-13|-|-
+portare l'auto a fare la revisione entro aprile|task|04-30|-|-
+portare il cane dal veterinario tra una settimana|task|03-17|-|-
+portare il cane dal veterinario fra dieci giorni|task|03-20|-|-
+portare il cane dal veterinario fra 15 giorni|task|03-25|-|-
+cambiare le lenzuola domenica|task|03-14|-|-
+innaffiare le piante ogni lunedì|task|03-15|-|-
+lavare la macchina sabato mattina|task|03-13|-|-
+ritirare la raccomandata in posta entro il 17|task|03-17|-|-
+ritirare le analisi il 12|task|03-12|-|-
+rinnovare la patente entro il 30 settembre 2027|task|09-30|-|-
+rinnovare il passaporto tra sei mesi|task|09-10|-|-
+disdire palestra entro fine marzo|task|03-31|-|-
+disdire abbonamento prima del 28 marzo|task|03-28|-|-
+prenotare visita dal dermatologo|task|-|-|-
+prenotare le vacanze|task|-|-|-
+comprare regalo per Marta entro il 24|shopping|03-24|-|-
+regalo di Marta|shopping|-|-|-
+mandare il modulo alla scuola entro domani|task|03-11|-|-
+firmare il diario|task|-|-|-
+firmare autorizzazione gita entro il 22 marzo|task|03-22|-|-
+montare la mensola|task|-|-|-
+buttare la carta giovedì sera|task|03-11|-|-
+mettere fuori il vetro stasera|task|03-10|-|-
+stendere i panni|task|-|-|-
+fare il cambio degli armadi|task|-|-|-
+fare la spesa sabato|task|03-13|-|-
+bisogna aggiustare il rubinetto|task|-|-|-
+devo aggiustare il rubinetto del bagno|task|-|-|-
+da fare: sistemare la cantina|task|-|-|-
+tagliare il prato il 1 maggio|task|05-01|-|-
+tagliare il prato il primo maggio|task|05-01|-|-
+mercoledì 17 consegna mobili|?|03-17|-|-
+venerdì 26 marzo sciopero dei mezzi|?|03-26|-|-
+lunedì 29 marzo scuola chiusa|?|03-29|-|-
+sabato 27 marzo cena di classe ore 20|event|03-27|20:00|-
+oggi pomeriggio alle 4 merenda da Giulia|event|03-10|16:00|-
+domani mattina alle 8 prelievo del sangue|event|03-11|08:00|-
+domani alle 3 del pomeriggio dentista|event|03-11|15:00|-
+domani a mezzanotte|event|03-11|00:00|-
+alle 9 e un quarto dal notaio giovedì|event|03-11|09:15|-
+alle 9 meno un quarto dal notaio giovedì|event|03-11|08:45|-
+alle 18 catechismo|event|03-10|18:00|-
+10 aprile battesimo di Leo|event|04-10|-|-
+il 10 aprile alle 11 battesimo di Leo|event|04-10|11:00|-
+10/4 battesimo di Leo|event|04-10|-|-
+31/12 cenone|event|12-31|-|-
+capodanno 31 dicembre cena alle 20|event|12-31|20:00|-
+29 febbraio compleanno di Bea|event|2028-02-29|-|-
+vaccino il 5/4 alle 15.45|event|04-05|15:45|-
+pagare 3 rate da 50 euro|bill|-|-|50
+telefonare a zia Maria entro 2 giorni|task|03-12|-|-
+esame di guida il 6 aprile 2027 alle 8.30|event|04-06|08:30|-
+recita di Natale 18 dicembre ore 17|event|12-18|17:00|-
+bacheca: stasera torno tardi|note|-|-|-
+messaggio: chi ha le chiavi della cantina?|note|-|-|-
+nota: il codice del cancello è 4521|note|-|-|-
+avvisa tutti: domani manca l'acqua dalle 9 alle 13|note|-|-|-
+lista: mele, pere, banane|shopping|-|-|-
+spesa: latte, 6 uova|shopping|-|-|-
+scade la garanzia della lavatrice il 12 novembre 2028|?|2028-11-12|-|-
+cambiare filtro acqua a maggio|task|05-01/05-31|-|-
+2 pizze margherita e una birra|shopping|-|-|-
+sette mele|shopping|-|-|-
+latte senza lattosio 1 litro|shopping|-|-|-
+visita ortopedico il 22 ore 14 e 15|event|03-22|14:15|-
+appuntamento banca lunedì h 10|event|03-15|10:00|-
+appuntamento banca lunedì h10|event|03-15|10:00|-
+appuntamento banca lunedì 15 marzo 2027 alle ore 10:00|event|03-15|10:00|-
+appuntamento banca lunedì alle ore 10|event|03-15|10:00|-
+bolletta telefono € 25,99 scadenza 28/03|bill|03-28|-|25.99
+bolletta luce 45,5 euro il 28|bill|03-28|-|45.5
+bolletta luce euro 45|bill|-|-|45
+rimborso Anna 12 euro e 50|bill|-|-|12.5
+pagare 1000 euro caparra entro il 1 settembre|bill|09-01|-|1000
+pagare 1.000 euro caparra entro il 1 settembre|bill|09-01|-|1000

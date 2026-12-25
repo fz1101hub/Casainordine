@@ -1,0 +1,152 @@
+leite, pão e manteiga|shopping|-|-|-
+comprar leite e ovos|shopping|-|-|-
+comprar pão|shopping|-|-|-
+dois litros de leite|shopping|-|-|-
+uma dúzia de ovos|shopping|-|-|-
+papel higiénico e detergente|shopping|-|-|-
+6 cervejas e batatas fritas para sábado|shopping|03-13|-|-
+comprar leite amanhã|shopping|03-11|-|-
+1 kg de tomates, 2 cebolas, salsa|shopping|-|-|-
+meio quilo de carne picada|shopping|-|-|-
+sal e pimenta|shopping|-|-|-
+compras: maçãs, peras, bananas|shopping|-|-|-
+lista: leite, 6 ovos|shopping|-|-|-
+pagar a conta da luz até dia 20|bill|03-20|-|-
+pagar a conta da luz até ao dia 20|bill|03-20|-|-
+fatura do gás 87,30 euros até 15 de abril|bill|04-15|-|87.3
+fatura da água 45 euros até ao fim do mês|bill|03-31|-|45
+fatura da luz 120 € vence 5/4|bill|04-05|-|120
+fatura da luz 120 € vencimento 05/04/2027|bill|04-05|-|120
+fatura do telefone 25,99 € dia 28|bill|03-28|-|25.99
+renda 700 euros dia 1|bill|04-01|-|700
+renda 700 euros 1 de abril|bill|04-01|-|700
+renda 1.200 € dia 1 de abril|bill|04-01|-|1200
+prestação da casa 780 euros no dia 2|bill|04-02|-|780
+seguro do carro 412 € 1 de junho|bill|06-01|-|412
+imi 156 euros 30 de abril|bill|04-30|-|156
+cantina 60 euros amanhã|bill|03-11|-|60
+20 euros ao Marco pela pizza|bill|-|-|20
+pagar 30 euros ao jardineiro sexta|bill|03-12|-|30
+internet 29,90 por mês|bill|-|-|29.9
+jantar em casa da Paula sexta às 20h|event|03-12|20:00|-
+jantar em casa da Paula sexta às 20|event|03-12|20:00|-
+jantar em casa da Paula sexta-feira às 20h30|event|03-12|20:30|-
+jantar na sexta às 8 da noite|event|03-12|20:00|-
+jantar na sexta às oito|event|03-12|20:00|-
+jantar na sexta às 20 e 30|event|03-12|20:30|-
+jantar na sexta às 8 e meia da noite|event|03-12|20:30|-
+almoço com os avós domingo às 12:30|event|03-14|12:30|-
+almoço domingo ao meio-dia|event|03-14|12:00|-
+almoço domingo à 1|event|03-14|13:00|-
+almoço domingo às 13h|event|03-14|13:00|-
+dentista terça 16 às 15h|event|03-16|15:00|-
+dentista terça 23 às 15h|event|03-23|15:00|-
+dentista terça-feira 23 às 15h|event|03-23|15:00|-
+dentista terça, 23 de março às 15h|event|03-23|15:00|-
+dentista dia 23 às 15h|event|03-23|15:00|-
+dentista dia 23 às 3 da tarde|event|03-23|15:00|-
+consulta dentista 23/3 às 15h|event|03-23|15:00|-
+consulta quinta 1 de abril às 10h|event|04-01|10:00|-
+consulta médica segunda 22 às 11h|event|03-22|11:00|-
+pediatra quinta 25 de março 16h30|event|03-25|16:30|-
+futebol amanhã às 21h|event|03-11|21:00|-
+futebol hoje à noite às 21h|event|03-10|21:00|-
+futebol hoje às 7 da tarde|event|03-10|19:00|-
+futebol na próxima quarta às 21h|event|03-17|21:00|-
+futebol quarta que vem às 21h|event|03-17|21:00|-
+reunião de pais segunda às 17h|event|03-15|17:00|-
+reunião de pais na próxima segunda-feira às 17h|event|03-15|17:00|-
+reunião de pais na próxima semana|event|?|-|-
+segunda reunião de pais amanhã|event|03-11|-|-
+aniversário do Lucas a 3 de abril|event|04-03|-|-
+aniversário da Júlia 2 de março|event|2028-03-02|-|-
+aniversário da avó daqui a duas semanas|event|03-24|-|-
+casamento da Ana e do Paulo 12 de junho de 2027|event|06-12|-|-
+casamento da Ana e do Paulo 12/6/27 às 11h|event|06-12|11:00|-
+concerto a 9 de julho às 21h|event|07-09|21:00|-
+passeio da escola 14 de abril|event|04-14|-|-
+viagem de 14 a 16 de abril|event|04-14|-|-
+férias de 7 a 21 de agosto|event|08-07|-|-
+natação amanhã das 17 às 18|event|03-11|17:00-18:00|-
+natação amanhã das 17h às 18h30|event|03-11|17:00-18:30|-
+natação amanhã 17:00-18:00|event|03-11|17:00-18:00|-
+reunião com a professora sexta 19 das 16h às 16h20|event|03-19|16:00-16:20|-
+teatro sábado 20 de março 21h|event|03-20|21:00|-
+cinema sábado à noite|event|03-13|-|-
+festa da turma sexta às 16h|event|03-12|16:00|-
+jogo do Tomás domingo 10h15|event|03-14|10:15|-
+comboio para o Porto amanhã às 7h40|event|03-11|07:40|-
+voo para Roma 2 de maio 14h25|event|05-02|14:25|-
+cabeleireiro sábado às 10h|event|03-13|10:00|-
+aula de piano quinta às 17h|event|03-11|17:00|-
+lembrar de ligar ao dentista amanhã|task|03-11|-|-
+lembra-me de ligar ao dentista amanhã|task|03-11|-|-
+ligar ao canalizador|task|-|-|-
+ligar ao canalizador segunda de manhã|task|03-15|-|-
+ligar para a escola depois de amanhã|task|03-12|-|-
+ligar ao contabilista até sexta|task|03-12|-|-
+ligar ao contabilista na próxima terça|task|03-16|-|-
+levar o carro à oficina daqui a três dias|task|03-13|-|-
+levar o carro à inspeção em abril|task|04-01/04-30|-|-
+levar o cão ao veterinário daqui a uma semana|task|03-17|-|-
+levar o cão ao veterinário daqui a 10 dias|task|03-20|-|-
+levar o cão ao veterinário daqui a dez dias|task|03-20|-|-
+mudar os lençóis domingo|task|03-14|-|-
+regar as plantas todas as segundas|task|03-15|-|-
+lavar o carro sábado de manhã|task|03-13|-|-
+levantar a encomenda até dia 17|task|03-17|-|-
+levantar as análises dia 12|task|03-12|-|-
+renovar a carta até 30 de setembro de 2027|task|09-30|-|-
+renovar o passaporte daqui a seis meses|task|09-10|-|-
+cancelar o ginásio até ao fim de março|task|03-31|-|-
+marcar consulta no dermatologista|task|-|-|-
+marcar as férias|task|-|-|-
+comprar uma prenda para a Marta até dia 24|shopping|03-24|-|-
+enviar o formulário à escola amanhã|task|03-11|-|-
+assinar a autorização até 22 de março|task|03-22|-|-
+levar o lixo hoje à noite|task|03-10|-|-
+levar o vidro quinta à noite|task|03-11|-|-
+estender a roupa|task|-|-|-
+fazer as compras sábado|task|03-13|-|-
+tenho de arranjar a torneira|task|-|-|-
+tarefa: arrumar a cave|task|-|-|-
+cortar a relva dia 1 de maio|task|05-01|-|-
+cortar a relva no primeiro de maio|task|05-01|-|-
+quarta 17 entrega dos móveis|?|03-17|-|-
+sexta 26 de março greve|?|03-26|-|-
+segunda 29 não há escola|?|03-29|-|-
+sábado 27 de março jantar da turma 20h|event|03-27|20:00|-
+hoje às 4 da tarde lanche em casa da Júlia|event|03-10|16:00|-
+amanhã às 8 da manhã análises ao sangue|event|03-11|08:00|-
+amanhã às 3 da tarde dentista|event|03-11|15:00|-
+notário quinta às 9 e um quarto|event|03-11|09:15|-
+às 18h catequese|event|03-10|18:00|-
+10 de abril batizado do Leo|event|04-10|-|-
+31/12 jantar de fim de ano|event|12-31|-|-
+vacina 5/4 às 15h45|event|04-05|15:45|-
+exame a 6 de abril de 2027 às 8h30|event|04-06|08:30|-
+mural: hoje chego tarde|note|-|-|-
+mensagem: quem tem as chaves da cave?|note|-|-|-
+nota: o código do portão é 4521|note|-|-|-
+banco segunda às 10h|event|03-15|10:00|-
+duas pizzas e uma cerveja|shopping|-|-|-
+garantia da máquina 12 de novembro de 2028|?|2028-11-12|-|-
+fatura da luz 45,5 euros dia 28|bill|03-28|-|45.5
+sinal 1000 euros até 1 de setembro|bill|09-01|-|1000
+pagar 1.234,56 € a 3 de maio|bill|05-03|-|1234.56
+aniversário a 29 de fevereiro|event|2028-02-29|-|-
+técnico sexta 19 entre as 9 e as 12|event|03-19|09:00-12:00|-
+fisioterapia quarta 24 de março das 17h às 17h30|event|03-24|17:00-17:30|-
+revisão da caldeira daqui a um mês|?|04-10|-|-
+encontro com a Ana a 13 de março às 15h|event|03-13|15:00|-
+quinta da regaleira domingo às 11h|event|03-14|11:00|-
+segunda dose da vacina dia 15|event|03-15|-|-
+segunda dose da vacina 15 de abril|event|04-15|-|-
+aspirar a casa sábado|task|03-13|-|-
+ligar à avó hoje|task|03-10|-|-
+uma sopa e duas sandes|shopping|-|-|-
+passear o cão às 7 da manhã|event|03-10|07:00|-
+conta da água 32,10€ dia 5|bill|04-05|-|32.1
+quarta de manhã limpeza|?|03-17|-|-
+jantar de sexta|event|03-12|-|-
+conta 20 euros quarta|bill|03-17|-|20

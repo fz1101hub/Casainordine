@@ -1,0 +1,156 @@
+Milch, Brot und Butter|shopping|-|-|-
+Milch und Eier kaufen|shopping|-|-|-
+Brot kaufen|shopping|-|-|-
+zwei Liter Milch|shopping|-|-|-
+ein Dutzend Eier|shopping|-|-|-
+Klopapier und Spülmittel|shopping|-|-|-
+6 Bier und Chips für Samstag|shopping|03-13|-|-
+morgen Milch kaufen|shopping|03-11|-|-
+1 kg Tomaten, 2 Zwiebeln, Petersilie|shopping|-|-|-
+500 g Hackfleisch|shopping|-|-|-
+Salz und Pfeffer|shopping|-|-|-
+Einkauf: Äpfel, Birnen, Bananen|shopping|-|-|-
+Liste: Milch, 6 Eier|shopping|-|-|-
+Einkaufsliste: Milch, 6 Eier|shopping|-|-|-
+Stromrechnung bis zum 20. bezahlen|bill|03-20|-|-
+Gasrechnung 87,30 Euro fällig am 15. April|bill|04-15|-|87.3
+Wasserrechnung 45 Euro bis Ende des Monats|bill|03-31|-|45
+Stromrechnung 120 € fällig 5.4.|bill|04-05|-|120
+Stromrechnung 120 € fällig am 05.04.2027|bill|04-05|-|120
+Telefonrechnung 25,99 € am 28.|bill|03-28|-|25.99
+Miete 700 Euro am 1.|bill|04-01|-|700
+Miete 700 Euro am 1. April|bill|04-01|-|700
+Miete 1.200 € am 1. April|bill|04-01|-|1200
+Rate 780 Euro am Ersten|bill|04-01|-|780
+Autoversicherung 412 € 1. Juni|bill|06-01|-|412
+Grundsteuer 156 Euro 30. April|bill|04-30|-|156
+Schulessen 60 Euro morgen|bill|03-11|-|60
+20 Euro an Markus für Pizza|bill|-|-|20
+Gärtner 30 Euro am Freitag bezahlen|bill|03-12|-|30
+Internet 29,90 im Monat|bill|-|-|29.9
+Abendessen bei Paula am Freitag um 20 Uhr|event|03-12|20:00|-
+Abendessen bei Paula Freitag 20 Uhr|event|03-12|20:00|-
+Abendessen bei Paula Freitag um 20:30|event|03-12|20:30|-
+Abendessen bei Paula Freitag um 20 Uhr 30|event|03-12|20:30|-
+Abendessen bei Paula Freitag um 20:30 Uhr|event|03-12|20:30|-
+Abendessen Freitag um 8 Uhr abends|event|03-12|20:00|-
+Abendessen Freitag um halb neun|event|03-12|20:30|-
+Mittagessen bei Oma Sonntag um 12:30|event|03-14|12:30|-
+Mittagessen Sonntag mittags|event|03-14|12:00|-
+Zahnarzt Dienstag 16. um 15 Uhr|event|03-16|15:00|-
+Zahnarzt Dienstag, 23. März um 15 Uhr|event|03-23|15:00|-
+Zahnarzt am Dienstag, den 23. März um 15 Uhr|event|03-23|15:00|-
+Zahnarzt am Dienstag, den 23. um 15 Uhr|event|03-23|15:00|-
+Zahnarzt Dienstag 23. um 15 Uhr|event|03-23|15:00|-
+Zahnarzt am 23. um 15 Uhr|event|03-23|15:00|-
+Zahnarzt am 23.3. um 15 Uhr|event|03-23|15:00|-
+Zahnarzt 23.03. 15:00|event|03-23|15:00|-
+Zahnarzt 23.03.2027 15:00 Uhr|event|03-23|15:00|-
+Zahnarzt Termin Donnerstag 1. April 10 Uhr|event|04-01|10:00|-
+Arzttermin Montag 22. um 11 Uhr|event|03-22|11:00|-
+Kinderarzt Donnerstag 25. März 16:30|event|03-25|16:30|-
+Fußball morgen um 21 Uhr|event|03-11|21:00|-
+Fußball heute Abend um 21 Uhr|event|03-10|21:00|-
+Fußball heute um 19 Uhr|event|03-10|19:00|-
+Fußball nächsten Mittwoch um 21 Uhr|event|03-17|21:00|-
+Elternabend nächsten Montag um 17 Uhr|event|03-15|17:00|-
+Elternabend am Montag um 17 Uhr|event|03-15|17:00|-
+Elternabend nächste Woche|event|?|-|-
+Geburtstag von Lukas am 3. April|event|04-03|-|-
+Geburtstag Julia 2. März|event|2028-03-02|-|-
+Omas Geburtstag in zwei Wochen|event|03-24|-|-
+Hochzeit Anna und Paul 12. Juni 2027|event|06-12|-|-
+Hochzeit Anna und Paul 12.6.27 um 11 Uhr|event|06-12|11:00|-
+Konzert am 9. Juli um 21 Uhr|event|07-09|21:00|-
+Schulausflug 14. April|event|04-14|-|-
+Ausflug vom 14. bis 16. April|event|04-14|-|-
+Urlaub vom 7. bis 21. August|event|08-07|-|-
+Urlaub vom 7.8. bis 21.8.|event|08-07|-|-
+Schwimmen morgen von 17 bis 18 Uhr|event|03-11|17:00-18:00|-
+Schwimmen morgen 17-18 Uhr|event|03-11|17:00-18:00|-
+Schwimmen morgen 17:00-18:00|event|03-11|17:00-18:00|-
+Schwimmen morgen von 17 Uhr bis 18:30 Uhr|event|03-11|17:00-18:30|-
+Elterngespräch Freitag 19. von 16 bis 16:20 Uhr|event|03-19|16:00-16:20|-
+Theater Samstag 20. März 21 Uhr|event|03-20|21:00|-
+Kino Samstagabend|event|03-13|-|-
+Kino am Samstag Abend|event|03-13|-|-
+Party der Klasse Freitag um 16 Uhr|event|03-12|16:00|-
+Spiel von Tom Sonntag 10:15|event|03-14|10:15|-
+Zug nach München morgen um 7:40|event|03-11|07:40|-
+Flug nach Rom 2. Mai 14:25|event|05-02|14:25|-
+Friseur Samstag um 10|event|03-13|10:00|-
+Klavierstunde Donnerstag um 17 Uhr|event|03-11|17:00|-
+Klempner anrufen|task|-|-|-
+morgen Zahnarzt anrufen|task|03-11|-|-
+morgen früh Zahnarzt anrufen|task|03-11|-|-
+morgen um 9 Zahnarzt anrufen|task|03-11|09:00|-
+Klempner am Montagmorgen anrufen|task|03-15|-|-
+heute Morgen Klempner anrufen|task|03-10|-|-
+übermorgen Schule anrufen|task|03-12|-|-
+Steuerberater bis Freitag anrufen|task|03-12|-|-
+Steuerberater nächsten Dienstag anrufen|task|03-16|-|-
+Auto in drei Tagen in die Werkstatt bringen|task|03-13|-|-
+Auto im April zum TÜV bringen|task|04-01/04-30|-|-
+Hund in einer Woche zum Tierarzt bringen|task|03-17|-|-
+Hund in 10 Tagen zum Tierarzt bringen|task|03-20|-|-
+Hund in zehn Tagen zum Tierarzt bringen|task|03-20|-|-
+Hund in 14 Tagen zum Tierarzt bringen|task|03-24|-|-
+Bett am Sonntag neu beziehen|task|03-14|-|-
+Pflanzen jeden Montag gießen|task|03-15|-|-
+Auto am Samstag waschen|task|03-13|-|-
+Paket bis zum 17. abholen|task|03-17|-|-
+Laborwerte am 12. abholen|task|03-12|-|-
+Führerschein bis 30. September 2027 verlängern|task|09-30|-|-
+Reisepass in sechs Monaten verlängern|task|09-10|-|-
+Fitnessstudio bis Ende März kündigen|task|03-31|-|-
+Termin beim Hautarzt vereinbaren|task|-|-|-
+Urlaub buchen|task|-|-|-
+Geschenk für Martha bis 24. kaufen|shopping|03-24|-|-
+Formular morgen an die Schule schicken|task|03-11|-|-
+Formular bis 22. März unterschreiben|task|03-22|-|-
+heute Abend Müll rausbringen|task|03-10|-|-
+Altglas am Donnerstag rausstellen|task|03-11|-|-
+Wäsche aufhängen|task|-|-|-
+Samstag einkaufen gehen|task|03-13|-|-
+ich muss den Wasserhahn reparieren|task|-|-|-
+Aufgabe: Keller aufräumen|task|-|-|-
+nicht vergessen: Keller aufräumen|task|-|-|-
+Rasen am 1. Mai mähen|task|05-01|-|-
+Rasen am ersten Mai mähen|task|05-01|-|-
+Mittwoch 17. Möbellieferung|?|03-17|-|-
+Freitag 26. März Streik|?|03-26|-|-
+Montag 29. schulfrei|?|03-29|-|-
+Samstag 27. März Klassenessen 20 Uhr|event|03-27|20:00|-
+heute Nachmittag um 16 Uhr Kaffee bei Julia|event|03-10|16:00|-
+heute um 4 Uhr nachmittags Kaffee bei Julia|event|03-10|16:00|-
+morgen um 8 Uhr morgens Blutabnahme|event|03-11|08:00|-
+morgen um 3 Uhr nachmittags Zahnarzt|event|03-11|15:00|-
+Notar Donnerstag um Viertel nach neun|event|03-11|09:15|-
+um 18 Uhr Chor|event|03-10|18:00|-
+10. April Taufe von Leo|event|04-10|-|-
+31.12. Silvesteressen|event|12-31|-|-
+Impfung am 5.4. um 15:45|event|04-05|15:45|-
+Prüfung am 6. April 2027 um 8.30 Uhr|event|04-06|08:30|-
+Pinnwand: ich komme heute später|note|-|-|-
+Nachricht: wer hat den Kellerschlüssel?|note|-|-|-
+Notiz: der Torcode ist 4521|note|-|-|-
+Bank Montag um 10 Uhr|event|03-15|10:00|-
+zwei Pizzen und ein Bier|shopping|-|-|-
+Garantie Waschmaschine 12. November 2028|?|2028-11-12|-|-
+Stromrechnung 45,5 Euro am 28.|bill|03-28|-|45.5
+Anzahlung 1000 Euro bis 1. September|bill|09-01|-|1000
+1.234,56 € am 3. Mai bezahlen|bill|05-03|-|1234.56
+Geburtstag am 29. Februar|event|2028-02-29|-|-
+Handwerker Freitag 19. zwischen 9 und 12 Uhr|event|03-19|09:00-12:00|-
+Physio Mittwoch 24. März 17 bis 17:30 Uhr|event|03-24|17:00-17:30|-
+Heizung warten in einem Monat|?|04-10|-|-
+Karneval am Sonnabend|event|03-13|-|-
+Treffen mit Anna am 13. März 2027 um 15 Uhr|event|03-13|15:00|-
+Treffen mit Anna am Mi 17.3.|event|03-17|-|-
+Schulfest 5. Juni|event|06-05|-|-
+Blumen für Mama|shopping|-|-|-
+Mai-Wanderung 8. Mai|event|05-08|-|-
+Strom 45 Euro|bill|-|-|45
+Fenster putzen|task|-|-|-
+Staub saugen am Samstag|task|03-13|-|-
+Oma anrufen heute|task|03-10|-|-
