@@ -34,6 +34,7 @@ create temp table fks as
 create temp table left_out(tab text, col text, why text);
 insert into left_out values
  ('home_vacation_shares','plan_id','il link pubblico di una vacanza eliminata non deve tornare valido da solo'),
+ ('home_guide_links','guide_id','i link di una guida eliminata non devono tornare validi da soli'),
  ('home_professional_notes','professional_id','note private: passano da public.home_recycle_bin_notes');
 insert into results
  select 'regole: ogni riga in cascata è conservata' || coalesce(' — mancano: ' || string_agg(f.tab||'.'||f.col, ', '), ''), count(*)=0 from fks f

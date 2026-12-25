@@ -54,7 +54,7 @@ async function crawl(browser, lang) {
       }
     }
   }
-  for (const path of ['/offline.html', `/vacanza/${'a'.repeat(64)}`]) {
+  for (const path of ['/offline.html', `/vacanza/${'a'.repeat(64)}`, `/ospiti/${'a'.repeat(64)}`]) {
     await page.goto(BASE + path, { waitUntil: 'networkidle' });
     await note(path);
   }

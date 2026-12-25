@@ -271,6 +271,28 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
       share.revoked_at = new Date().toISOString();
       return null;
     },
+    // Come migrate_v93: link a scadenza della guida per gli ospiti. Si conserva solo l'impronta del codice.
+    v93_guide_link: ({ p_guide, p_label = '', p_sitter = false, p_days = 7 }, _s, user) => {
+      const guide = table('home_guides').find(g => g.id === p_guide && visible('home_guides', g, user)), role = guide?.home_id ? table('home_members').find(m => m.home_id === guide.home_id && m.user_id === user.id)?.role : 'owner';
+      if (!guide || !['owner', 'editor'].includes(role)) throw fail('42501', 'Accesso negato');
+      if (!(p_days >= 1 && p_days <= 90) || String(p_label).trim().length > 60) throw fail('22023', 'Durata o nome non validi');
+      const token = randomBytes(32).toString('hex'), link = { id: randomUUID(), guide_id: guide.id, created_by: user.id, label: String(p_label).trim(), sitter: Boolean(p_sitter), expires_at: new Date(Date.now() + p_days * 864e5).toISOString(), revoked_at: null, created_at: new Date().toISOString() };
+      table('home_guide_links').push({ ...link, token_hash: createHash('sha256').update(token).digest('hex') });
+      return { ...link, token };
+    },
+    v93_guide_link_revoke: ({ target }, _s, user) => {
+      const link = table('home_guide_links').find(l => l.id === target && !l.revoked_at), guide = link && table('home_guides').find(g => g.id === link.guide_id);
+      if (!guide || !visible('home_guides', guide, user)) throw fail('P0002', 'Link non trovato');
+      link.revoked_at = new Date().toISOString();
+      return null;
+    },
+    v93_guide_open: ({ p_hash }, _s, user) => {
+      if (user) throw fail('42501', 'permission denied for function v93_guide_open');
+      const link = table('home_guide_links').find(l => l.token_hash === p_hash && !l.revoked_at && Date.parse(l.expires_at) > Date.now()), g = link && table('home_guides').find(x => x.id === link.guide_id);
+      if (!g || (g.home_id ? !table('home_members').some(m => m.home_id === g.home_id && m.user_id === link.created_by && ['owner', 'editor'].includes(m.role)) : g.user_id !== link.created_by)) return null;
+      const items = table('home_guide_items').filter(i => i.guide_id === g.id && (link.sitter || !i.sitter_only)).sort((a, b) => a.position - b.position).map(({ kind, title, body, phone }) => ({ kind, title, body, phone }));
+      return { name: g.name, welcome: g.welcome, address: g.address, wifi_name: g.wifi_name, wifi_password: g.wifi_password, wifi_security: g.wifi_security, wifi_hidden: g.wifi_hidden, sitter: link.sitter, expires_at: link.expires_at, items };
+    },
     // Come migrate_v46: «−1» e «+1» atomici sulla quantità di una scorta che chi chiama può vedere.
     v46_adjust_stock: ({ p_item, p_delta }, _s, user) => {
       const delta = Number(p_delta);
@@ -483,7 +505,8 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
     const rpc = path.match(/^\/rest\/v1\/rpc\/([^/]+)$/);
     const caller = state.tokens.get(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
     if (rpc) {
-      if (rls && caller && homeRpc[rpc[1]] && !state.rpc[rpc[1]]) {
+      // La pagina dell'ospite (v93) la chiama solo il server, con la chiave di servizio e senza persona.
+      if (rls && (caller || (rpc[1] === 'v93_guide_open' && req.headers.apikey === 'chiave-di-servizio-finta')) && homeRpc[rpc[1]] && !state.rpc[rpc[1]]) {
         try { return send(200, await homeRpc[rpc[1]](body || {}, state, caller)); } catch (e) { return send(400, { code: e.code || 'P0001', message: e.message }); }
       }
       const fn = state.rpc[rpc[1]];
