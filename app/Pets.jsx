@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PawPrint, CalendarCheck, Clock, Pencil, Trash2, Plus, Info, Check, NotebookPen, ShoppingBasket, Archive, RotateCcw, Phone, Scale } from 'lucide-react';
 import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { showForm } from './form-focus';
 import { readFailed } from './read-state';
 import ShowMore from './ShowMore';
 import OlderHistory from './OlderHistory';
@@ -208,7 +209,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     setForm({ id: pet.id, preset: pet.preset || '', name: pet.name, species: pet.species, breed: pet.breed || '', sex: pet.sex || '', birth_on: pet.birth_on || '', neutered: !!pet.neutered,
       microchip: pet.microchip || '', weight_kg: pet.weight_kg ?? '', food_stock_item_id: pet.food_stock_item_id || '', food_daily: pet.food_daily ?? '', vet_name: pet.vet_name || '', vet_phone: pet.vet_phone || '', notes: pet.notes || '' });
     setProposal([]);
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    showForm('pet-form');
   }
 
   async function deletePet(pet) {
@@ -509,7 +510,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
 
         <h2 className="garden-form-title"><PawPrint size={19} /> {tr(form.id ? 'pets.editPet' : 'pets.newPet')}</h2>
         {!writable ? <p className="muted">{tr('pets.readOnly')}</p> :
-        <form className="extra-form" onSubmit={savePet}>
+        <form id="pet-form" className="extra-form" onSubmit={savePet}>
           {!form.id && <Field label={tr('pets.preset')}><select value={form.preset} onChange={e => choosePreset(e.target.value)}>
             <option value="">{tr('pets.presetNone')}</option>{presetChoices.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select></Field>}
           {!form.id && <small className="muted">{tr('pets.presetHelp')}</small>}

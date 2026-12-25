@@ -245,7 +245,7 @@ export default function PersonalizedHome({
    <small>{tr('home.editor.privacy')}</small>
   </section>}
   {showToday&&!prefsLoading&&!demo&&<HomeToday client={client} user={user} homeId={homeId} canWrite={canWrite} refreshKey={refreshKey} onNavigate={onNavigate} onNotify={onNotify}/>}
-  <WhatsNew onNavigate={onNavigate}/>
+  <WhatsNew onNavigate={onNavigate} createdAt={user?.created_at||null}/>
   {extraError&&<p className="home3-warning" role="status">{extraError}</p>}
   {prefsLoading?<div className="panel home3-loading"><Clock size={18}/> {tr('home.loading')}</div>:
    <div className={'home3-grid '+(expanded?'home3-expanded':'home3-compact')}>

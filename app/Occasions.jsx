@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Cake, Gift, Heart, PartyPopper, Sparkles, Pencil, Trash2, Plus, Info, Check, Undo2, ExternalLink, EyeOff } from 'lucide-react';
 import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { showForm } from './form-focus';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
@@ -117,7 +118,7 @@ function OccasionsSection({ client, demo, user, homeId, canWrite, members = [], 
 
   function edit(o) {
     setForm({ id: o.id, kind: o.kind, name: o.name, month: String(o.month), day: String(o.day), since_year: o.since_year ? String(o.since_year) : '', about_user: o.about_user || '', remind_days: o.remind_days === null || o.remind_days === undefined ? '' : String(o.remind_days), notes: o.notes || '' });
-    if (typeof document !== 'undefined') document.getElementById('occasion-form')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    showForm('occasion-form');
   }
 
   async function remove(o) {

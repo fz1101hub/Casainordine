@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Recycle, CalendarDays, CalendarX2, Sofa, BellRing, Pencil, Trash2, Plus, Info, Check } from 'lucide-react';
 import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { showForm } from './form-focus';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -229,12 +230,12 @@ function WasteSection({ client, demo, user, homeId, canWrite, onNotify = () => {
               <small>{next ? tr('waste.next', { date: label(next) }) : tr('waste.noNext')}{rule.remind ? '' : ` · ${tr('waste.noReminder')}`}</small>
               {rule.notes && <small>{rule.notes}</small>}</div>
             {writable && <div className="extra-buttons">
-              <button className="icon-button" aria-label={tr('waste.editAria', { name: name(rule) })} title={tr('waste.edit')} onClick={() => setForm({ ...blankRule(), ...rule, weekdays: (rule.weekdays || []).map(Number), start_on: rule.start_on || '' })}><Pencil size={16} /></button>
+              <button className="icon-button" aria-label={tr('waste.editAria', { name: name(rule) })} title={tr('waste.edit')} onClick={() => { setForm({ ...blankRule(), ...rule, weekdays: (rule.weekdays || []).map(Number), start_on: rule.start_on || '' }); showForm('waste-form'); }}><Pencil size={16} /></button>
               <button className="icon-button danger" aria-label={tr('waste.deleteAria', { name: name(rule) })} title={tr('waste.delete')} onClick={() => deleteRule(rule)}><Trash2 size={16} /></button>
             </div>}
           </div>;
         })}
-        {writable && <form className="extra-form" onSubmit={saveRule}>
+        {writable && <form id="waste-form" className="extra-form" onSubmit={saveRule}>
           <h3>{tr(form.id ? 'waste.editRule' : 'waste.addRule')}</h3>
           <div className="extra-row">
             <Field label={tr('waste.kindLabel')}><select value={form.kind} onChange={e => setForm(f => ({ ...f, kind: e.target.value }))}>

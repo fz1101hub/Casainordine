@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Sprout, CalendarCheck, CalendarDays, Clock, BellOff, Pencil, Trash2, Plus, Info, Check, NotebookPen, ShoppingBasket, ShieldAlert, LayoutGrid, Archive, RotateCcw, Camera, CloudSun, Snowflake, CloudRain, Search } from 'lucide-react';
 import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { showForm } from './form-focus';
 import { readFailed } from './read-state';
 import ShowMore from './ShowMore';
 import OlderHistory from './OlderHistory';
@@ -344,7 +345,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     setForm({ id: plant.id, preset: plant.preset || '', name: plant.name, kind: plant.kind, location: plant.location || '', notes: plant.notes || '',
       planted_on: plant.planted_on || '', harvest_days: plant.harvest_days ? String(plant.harvest_days) : '', bed: plant.bed || '', family: plant.family || '', ended_on: plant.ended_on || null });
     setProposal([]);
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    showForm('garden-form');
   }
 
   async function deletePlant(plant) {
@@ -632,7 +633,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 
         <h2 className="garden-form-title"><Sprout size={19} /> {tr(form.id ? 'garden.editPlant' : 'garden.newPlant')}</h2>
         {!writable ? <p className="muted">{tr('garden.readOnly')}</p> :
-        <form className="extra-form" onSubmit={savePlant}>
+        <form id="garden-form" className="extra-form" onSubmit={savePlant}>
           {!form.id && <div className="garden-climate">
             <Field label={tr('garden.climate')}><select value={climate} onChange={e => saveClimate(e.target.value)}>{CLIMATES.map(c => <option key={c} value={c}>{tr('garden.climate.' + c)}</option>)}</select></Field>
             <small className="muted">{tr('garden.climateHelp')}</small>

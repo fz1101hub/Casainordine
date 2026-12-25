@@ -5,6 +5,7 @@ import { selectIn } from '../lib/select-all.mjs';
 import { useCallback, useEffect, useState } from 'react';
 import { HardHat, Phone, Mail, Pencil, Trash2, Info, Lock } from 'lucide-react';
 import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { showForm } from './form-focus';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -80,7 +81,7 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
   function edit(person) {
     const known = TRADES.includes(person.trade);
     setForm({ id: person.id, name: person.name, trade: known ? person.trade : OTHER, customTrade: known ? '' : person.trade, phone: person.phone || '', email: person.email || '', notes: person.notes || '' });
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    showForm('professional-form');
   }
 
   async function remove(person) {
@@ -120,7 +121,7 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
       <section className="panel extra-panel">
         <h2><HardHat size={19} /> {tr(form.id ? 'professional.edit' : 'professional.new')}</h2>
         {!writable ? <p className="muted">{tr('professional.readOnly')}</p> :
-        <form className="extra-form" onSubmit={save}>
+        <form id="professional-form" className="extra-form" onSubmit={save}>
           <Field label={tr('professional.name')}><input required minLength={2} maxLength={PROFESSIONAL_LIMITS.name} value={form.name} placeholder={tr('professional.namePlaceholder')} onChange={e => set({ name: e.target.value })} /></Field>
           <div className="extra-row">
             <Field label={tr('professional.trade')}><select value={form.trade} onChange={e => set({ trade: e.target.value })}>

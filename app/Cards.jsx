@@ -138,7 +138,7 @@ function CardsSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     {form.kind === 'loyalty' && <Field label={tr('cards.holder')}><input maxLength={CARD_LIMITS.holder} value={form.holder} onChange={e => set({ holder: e.target.value })} /></Field>}
     <div className="extra-row"><Field label={tr('cards.code')}><input maxLength={300} autoComplete="off" autoCapitalize="none" spellCheck={false} value={form.code} onChange={e => set({ code: e.target.value })} /></Field>
       <Field label={tr('cards.format')}><select value={form.code_format} onChange={e => set({ code_format: e.target.value })}><option value="">{tr('cards.format.auto')}</option>{CODE_FORMATS.map(f => <option key={f} value={f}>{tr('cards.format.' + f)}</option>)}</select></Field></div>
-    {canScan && <label className="btn btn-soft cards-scan"><Camera size={15} /> {tr('cards.scan')}<input type="file" accept="image/*" capture="environment" className="cards-file" onChange={scan} /></label>}
+    {canScan && <label className="btn btn-soft cards-scan"><Camera size={15} /> {tr('cards.scan')}<input type="file" accept="image/*" className="cards-file" onChange={scan} /></label>}
     <small className="muted">{tr('cards.codeHelp')}</small>
     {form.kind !== 'loyalty' && <Field label={tr(form.kind === 'gift' ? 'cards.amount' : 'cards.amountOptional')}><DecimalInput required={form.kind === 'gift'} min="0.01" max={CARD_LIMITS.maxCents / 100} value={form.amount} onChange={e => set({ amount: e.target.value })} /></Field>}
     <div className="extra-row"><Field label={tr('cards.expires')}><input type="date" value={form.expires_on} onChange={e => set({ expires_on: e.target.value })} /></Field>

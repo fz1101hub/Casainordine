@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Package, Minus, Plus, Pencil, Trash2, ShoppingBasket, Copy, Info, CalendarClock, Check, X } from 'lucide-react';
 import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { showForm } from './form-focus';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -142,7 +143,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     const lots = addDate && rows.length ? [...lotsOf(item).map(l => ({ on: l.on, qty: String(l.qty) })), { on: '', qty: '' }] : rows.length ? rows : [{ on: '', qty: '' }];
     setForm({ id: item.id, original: item, name: item.name, unit: item.unit, quantity: String(item.quantity), threshold: String(item.threshold), usual_buy: String(item.usual_buy), location: item.location || '',
       place: item.place || '', remind: item.expiry_remind_days === null ? '' : String(item.expiry_remind_days ?? FOOD_LIMITS.defaultRemind), lots });
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    showForm('stock-form');
   }
 
   async function remove(item) {
@@ -187,9 +188,50 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('stock.readOnly')}</p></div>}
     {!missing && <div className="extra-layout">
       <section className="panel extra-panel">
+        {soon.length > 0 && <div className="stock-soon">
+          <h2><CalendarClock size={19} /> {tr('stock.soonTitle')}</h2>
+          <ul>{soon.map(entry => <li key={entry.item.id}>
+            <span><b>{entry.item.name}</b> · {amount(entry.qty, entry.item.unit)}{entry.item.place ? ' · ' + tr('stock.place.' + entry.item.place) : ''} <span className={`extra-pill stock-${entry.state === 'expired' ? 'out' : 'low'}`}>{expiryText(entry.on, entry.days)}</span></span>
+            {writable && <button type="button" className="btn btn-soft" aria-label={tr('stock.finishedNamed', { name: entry.item.name, quantity: amount(entry.qty, entry.item.unit) })} onClick={() => finish(entry)}><Check size={15} /> {tr('stock.finished')}</button>}
+          </li>)}</ul>
+          <small className="muted">{tr('stock.useByNote')}</small>
+        </div>}
+        {proposal.length > 0 && <div className="stock-proposal">
+          <h2><ShoppingBasket size={19} /> {tr('stock.toBuy')}</h2>
+          <p className="muted">{tr(homeId ? 'stock.proposalHelp' : 'stock.proposalHelpPersonal')}</p>
+          <ul>{proposal.map(({ item, status, inList }) => <li key={item.id}>
+            <span><b>{item.name}</b> · {amount(item.usual_buy, item.unit)} <span className={`extra-pill stock-${status}`}>{statusLabel(status)}</span></span>
+            {homeId && canWrite && !demo && (inList ? <small className="muted">{tr('stock.inList')}</small>
+              : <button className="btn btn-soft" aria-label={tr('stock.addToListNamed', { name: item.name })} onClick={() => addToShopping([{ item }])}><Plus size={15} /> {tr('stock.addToList')}</button>)}
+          </li>)}</ul>
+          <div className="extra-buttons">
+            {homeId && canWrite && !demo && toBuy.length > 1 && <button className="btn btn-primary" onClick={() => addToShopping(toBuy)}>{tr('stock.addAll', { count: toBuy.length })}</button>}
+            <button className="btn btn-soft" onClick={copyList}><Copy size={15} /> {tr('stock.copyList')}</button>
+          </div>
+        </div>}
+        <h2>{tr('stock.list')}</h2>
+        {writable && items.length > 0 && <button type="button" className="btn btn-soft" onClick={() => { setForm(blank()); showForm('stock-form'); }}><Plus size={15} /> {tr('stock.new')}</button>}
+        {loading ? <p className="muted">{tr('general.loading')}</p> : !items.length ? <p className="muted">{tr('stock.empty')}</p> :
+        <div className="extra-list">{sorted.map(item => {
+          const status = stockStatus(item);
+          return <div key={item.id} className={`extra-item stock-item stock-${status}`}>
+            <div><b>{item.name} {status !== 'ok' && <span className={`extra-pill stock-${status}`}>{statusLabel(status)}</span>}</b>
+              <small>{tr('stock.line', { quantity: amount(item.quantity, item.unit), threshold: amount(item.threshold, item.unit) })}{item.place ? ' · ' + tr('stock.place.' + item.place) : ''}{item.location ? ' · ' + item.location : ''}</small>
+              {lotsOf(item).length > 0 && <small>{tr('stock.expiriesLine', { list: lotsOf(item).map(l => (l.qty === Number(item.quantity) ? day(l.on) : `${day(l.on)} (${number(l.qty)})`)).join(', ') })}</small>}</div>
+            {writable && <div className="stock-actions">
+              <button className="icon-button" aria-label={tr('stock.less', { name: item.name })} title={tr('stock.less', { name: item.name })} disabled={Number(item.quantity) <= 0} onClick={() => change(item, -1)}><Minus size={16} /></button>
+              <strong aria-live="polite">{number(item.quantity)}</strong>
+              <button className="icon-button" aria-label={tr('stock.more', { name: item.name })} title={tr('stock.more', { name: item.name })} onClick={() => change(item, 1)}><Plus size={16} /></button>
+              <button className="icon-button" aria-label={tr('stock.editNamed', { name: item.name })} title={tr('stock.edit')} onClick={() => edit(item)}><Pencil size={15} /></button>
+              <button className="icon-button danger" aria-label={tr('stock.deleteNamed', { name: item.name })} title={tr('stock.delete')} onClick={() => remove(item)}><Trash2 size={15} /></button>
+            </div>}
+          </div>;
+        })}</div>}
+      </section>
+      <section className="panel extra-panel">
         <h2><Package size={19} /> {tr(form.id ? 'stock.edit' : 'stock.new')}</h2>
         {!writable ? <p className="muted">{tr('stock.readOnlyShort')}</p> :
-        <form className="extra-form" onSubmit={save}>
+        <form id="stock-form" className="extra-form" onSubmit={save}>
           <Field label={tr('stock.name')}><input required minLength={2} maxLength={STOCK_LIMITS.name} value={form.name} placeholder={tr('stock.namePlaceholder')} onChange={e => set({ name: e.target.value })} /></Field>
           <div className="extra-row">
             <Field label={tr('stock.quantity')}><DecimalInput decimals={2} required min="0" max={STOCK_LIMITS.maxQuantity} value={form.quantity} onChange={e => set({ quantity: e.target.value })} /></Field>
@@ -219,46 +261,6 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
             {form.id && <button type="button" className="btn btn-soft" onClick={() => setForm(blank())}>{tr('stock.cancel')}</button>}
           </div>
         </form>}
-      </section>
-      <section className="panel extra-panel">
-        {soon.length > 0 && <div className="stock-soon">
-          <h2><CalendarClock size={19} /> {tr('stock.soonTitle')}</h2>
-          <ul>{soon.map(entry => <li key={entry.item.id}>
-            <span><b>{entry.item.name}</b> · {amount(entry.qty, entry.item.unit)}{entry.item.place ? ' · ' + tr('stock.place.' + entry.item.place) : ''} <span className={`extra-pill stock-${entry.state === 'expired' ? 'out' : 'low'}`}>{expiryText(entry.on, entry.days)}</span></span>
-            {writable && <button type="button" className="btn btn-soft" aria-label={tr('stock.finishedNamed', { name: entry.item.name, quantity: amount(entry.qty, entry.item.unit) })} onClick={() => finish(entry)}><Check size={15} /> {tr('stock.finished')}</button>}
-          </li>)}</ul>
-          <small className="muted">{tr('stock.useByNote')}</small>
-        </div>}
-        {proposal.length > 0 && <div className="stock-proposal">
-          <h2><ShoppingBasket size={19} /> {tr('stock.toBuy')}</h2>
-          <p className="muted">{tr(homeId ? 'stock.proposalHelp' : 'stock.proposalHelpPersonal')}</p>
-          <ul>{proposal.map(({ item, status, inList }) => <li key={item.id}>
-            <span><b>{item.name}</b> · {amount(item.usual_buy, item.unit)} <span className={`extra-pill stock-${status}`}>{statusLabel(status)}</span></span>
-            {homeId && canWrite && !demo && (inList ? <small className="muted">{tr('stock.inList')}</small>
-              : <button className="btn btn-soft" aria-label={tr('stock.addToListNamed', { name: item.name })} onClick={() => addToShopping([{ item }])}><Plus size={15} /> {tr('stock.addToList')}</button>)}
-          </li>)}</ul>
-          <div className="extra-buttons">
-            {homeId && canWrite && !demo && toBuy.length > 1 && <button className="btn btn-primary" onClick={() => addToShopping(toBuy)}>{tr('stock.addAll', { count: toBuy.length })}</button>}
-            <button className="btn btn-soft" onClick={copyList}><Copy size={15} /> {tr('stock.copyList')}</button>
-          </div>
-        </div>}
-        <h2>{tr('stock.list')}</h2>
-        {loading ? <p className="muted">{tr('general.loading')}</p> : !items.length ? <p className="muted">{tr('stock.empty')}</p> :
-        <div className="extra-list">{sorted.map(item => {
-          const status = stockStatus(item);
-          return <div key={item.id} className={`extra-item stock-item stock-${status}`}>
-            <div><b>{item.name} {status !== 'ok' && <span className={`extra-pill stock-${status}`}>{statusLabel(status)}</span>}</b>
-              <small>{tr('stock.line', { quantity: amount(item.quantity, item.unit), threshold: amount(item.threshold, item.unit) })}{item.place ? ' · ' + tr('stock.place.' + item.place) : ''}{item.location ? ' · ' + item.location : ''}</small>
-              {lotsOf(item).length > 0 && <small>{tr('stock.expiriesLine', { list: lotsOf(item).map(l => (l.qty === Number(item.quantity) ? day(l.on) : `${day(l.on)} (${number(l.qty)})`)).join(', ') })}</small>}</div>
-            {writable && <div className="stock-actions">
-              <button className="icon-button" aria-label={tr('stock.less', { name: item.name })} title={tr('stock.less', { name: item.name })} disabled={Number(item.quantity) <= 0} onClick={() => change(item, -1)}><Minus size={16} /></button>
-              <strong aria-live="polite">{number(item.quantity)}</strong>
-              <button className="icon-button" aria-label={tr('stock.more', { name: item.name })} title={tr('stock.more', { name: item.name })} onClick={() => change(item, 1)}><Plus size={16} /></button>
-              <button className="icon-button" aria-label={tr('stock.editNamed', { name: item.name })} title={tr('stock.edit')} onClick={() => edit(item)}><Pencil size={15} /></button>
-              <button className="icon-button danger" aria-label={tr('stock.deleteNamed', { name: item.name })} title={tr('stock.delete')} onClick={() => remove(item)}><Trash2 size={15} /></button>
-            </div>}
-          </div>;
-        })}</div>}
       </section>
     </div>}
   </div>;

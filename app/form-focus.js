@@ -18,7 +18,7 @@ export function installFormFocus(content){
   if(opened){
    openers.set(opened,nameOf(gone));
    // Con il dito il fuoco in un campo aprirebbe subito la tastiera: va al modulo.
-   const field=window.matchMedia?.('(pointer: coarse)').matches?null:opened.querySelector('input:not([type=hidden]):not([type=file]):not(:disabled),select:not(:disabled),textarea:not(:disabled)');
+   const field=coarse()?null:opened.querySelector('input:not([type=hidden]):not([type=file]):not(:disabled),select:not(:disabled),textarea:not(:disabled)');
    if(!opened.getAttribute('aria-label')&&!opened.getAttribute('aria-labelledby')){const title=opened.querySelector('h2,h3,h4,legend');if(title){title.id=title.id||`modulo-${Math.random().toString(36).slice(2,8)}`;opened.setAttribute('aria-labelledby',title.id);}}
    give(field||opened);opened.scrollIntoView?.({block:'nearest'});
    return;
@@ -31,4 +31,20 @@ export function installFormFocus(content){
  content.addEventListener('focusin',onFocus);
  observer.observe(content,{childList:true,subtree:true});
  return()=>{content.removeEventListener('focusin',onFocus);observer.disconnect();};
+}
+
+const coarse=()=>window.matchMedia?.('(pointer: coarse)').matches;
+// Scorrimento animato solo per chi non ha chiesto meno movimento.
+export const scrollBehavior=()=>(typeof window!=='undefined'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth');
+// «Modifica» riempie un modulo che sta altrove nella pagina: lo porta a schermo e gli dà il fuoco. Sul telefono la matita
+// della Raccolta differenziata sembrava non fare niente (audit del 25 dicembre 2026).
+export function showForm(id){
+ if(typeof document==='undefined')return;
+ requestAnimationFrame(()=>{
+  const form=document.getElementById(id);if(!form)return;
+  form.scrollIntoView({block:'start',behavior:scrollBehavior()});
+  const field=coarse()?null:form.querySelector('input:not([type=hidden]):not([type=file]):not(:disabled),select:not(:disabled),textarea:not(:disabled)');
+  if(!field)form.setAttribute('tabindex','-1');
+  (field||form).focus({preventScroll:true});
+ });
 }

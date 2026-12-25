@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building, CalendarClock, Gavel, Hammer, Phone, Mail, MapPin, Clock, Pencil, Trash2, Plus, Info, X, FileText, Calculator, CalendarRange } from 'lucide-react';
 import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { scrollBehavior } from './form-focus';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
@@ -252,7 +253,7 @@ function CondoSection({ client, demo, user, homeId, canWrite, onOpen = () => {},
       <button className="icon-button" aria-label={tr('condo.editNamed', { title: meetingTitle(m) })} title={tr('condo.edit')} onClick={() => editMeeting(m)}><Pencil size={16} /></button>
       <button className="icon-button danger" aria-label={tr('condo.deleteNamed', { title: meetingTitle(m) })} title={tr('condo.delete')} onClick={() => removeMeeting(m)}><Trash2 size={16} /></button>
     </div>}</div>
-    {writable && <button type="button" className="btn btn-soft" aria-label={tr('condo.addDecisionTo', { title: meetingTitle(m) })} onClick={() => { setDecisionForm({ ...blankDecision(meetingDay(m)), meeting_id: m.id, vote: m.attendance === 'absent' ? 'absent' : '' }); requestAnimationFrame(() => document.getElementById('condo-decisions')?.scrollIntoView({ block: 'start', behavior: 'smooth' })); }}><Plus size={14} /> {tr('condo.addDecision')}</button>}
+    {writable && <button type="button" className="btn btn-soft" aria-label={tr('condo.addDecisionTo', { title: meetingTitle(m) })} onClick={() => { setDecisionForm({ ...blankDecision(meetingDay(m)), meeting_id: m.id, vote: m.attendance === 'absent' ? 'absent' : '' }); requestAnimationFrame(() => document.getElementById('condo-decisions')?.scrollIntoView({ block: 'start', behavior: scrollBehavior() })); }}><Plus size={14} /> {tr('condo.addDecision')}</button>}
     {meetingForm?.id === m.id && renderMeetingForm()}
   </li>;
 

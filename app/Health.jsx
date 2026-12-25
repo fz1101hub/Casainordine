@@ -435,7 +435,7 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 
         <div className="health-notify">
           <h3><BellRing size={16} /> {tr('health.notifications')}</h3>
-          <p className="muted">{tr('health.notificationsHelp')}</p>
+          <p className="muted">{tr('health.notificationsHelp', { section: tr('nav.alerts') })}</p>
           {!demo && <label className="extra-toggle"><input type="checkbox" checked={details} onChange={e => saveDetails(e.target.checked)} />{tr('health.details')}</label>}
         </div>
       </section>

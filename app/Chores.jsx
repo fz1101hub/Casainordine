@@ -72,7 +72,10 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
   async function save(event) {
     event.preventDefault();
     if (!writable || !form) return;
-    const result = normalizeChore(form, { members, homeId, userId: user?.id });
+    // Un nome scritto ma non ancora «aggiunto» conta: prima si perdeva senza dirlo.
+    const pending = guest.replace(/\s+/g, ' ').trim().slice(0, CHORE_LIMITS.name);
+    const people = pending && !form.people.some(p => p.name.toLocaleLowerCase() === pending.toLocaleLowerCase()) ? [...form.people, { name: pending }] : form.people;
+    const result = normalizeChore({ ...form, people }, { members, homeId, userId: user?.id });
     if (result.error) { onNotify(tr(result.error), { error: true }); return; }
     if (!form.id && chores.length >= CHORE_LIMITS.chores) { onNotify(tr('chores.error.limit'), { error: true }); return; }
     setWorking(true);
@@ -123,6 +126,10 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
   async function done(chore) {
     if (!writable || working) return;
     const who = turnOf(chore);
+    // Già fatta oggi e il prossimo turno è più avanti: il pulsante è nello stesso posto e un secondo tocco segnava anche
+    // la persona dopo, con il suo compenso (audit del 25 dicembre 2026). Si chiede.
+    if (chore.next_on > today && log.some(l => l.chore_id === chore.id && l.done_on === today)
+      && !(await askConfirm(tr('chores.againConfirm', { title: chore.title, name: who.name, date: day(chore.next_on) }), { confirmLabel: tr('chores.againButton') }))) return;
     setWorking(true);
     try {
       let result;

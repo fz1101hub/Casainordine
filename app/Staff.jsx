@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HandCoins, UserRound, Clock, Wallet, Landmark, Pencil, Trash2, Info } from 'lucide-react';
 import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { showForm } from './form-focus';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
@@ -181,7 +182,7 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
                 {!worker.remind && <small>{tr('staff.noReminder')}</small>}
               </div>
               {writable && <div className="extra-buttons">
-                <button className="icon-button" aria-label={tr('staff.editAria', { name: worker.name })} title={tr('staff.edit')} onClick={() => setForm({ ...blankWorker(), ...worker, pay: worker.pay_cents ? (worker.pay_cents / 100).toFixed(2) : '', weekly_hours: worker.weekly_hours ?? '', started_on: worker.started_on || '', ended_on: worker.ended_on || '' })}><Pencil size={16} /></button>
+                <button className="icon-button" aria-label={tr('staff.editAria', { name: worker.name })} title={tr('staff.edit')} onClick={() => { setForm({ ...blankWorker(), ...worker, pay: worker.pay_cents ? (worker.pay_cents / 100).toFixed(2) : '', weekly_hours: worker.weekly_hours ?? '', started_on: worker.started_on || '', ended_on: worker.ended_on || '' }); showForm('staff-form'); }}><Pencil size={16} /></button>
                 <button className="icon-button danger" aria-label={tr('staff.deleteAria', { name: worker.name })} title={tr('staff.delete')} onClick={() => removeWorker(worker)}><Trash2 size={16} /></button>
               </div>}
             </div>
@@ -216,7 +217,7 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 
       <section className="panel extra-panel">
         <h2><HandCoins size={19} /> {tr(form.id ? 'staff.editTitle' : 'staff.add')}</h2>
-        {!writable ? <p className="muted">{tr('staff.readOnlyForm')}</p> : <form className="extra-form" onSubmit={saveWorker}>
+        {!writable ? <p className="muted">{tr('staff.readOnlyForm')}</p> : <form id="staff-form" className="extra-form" onSubmit={saveWorker}>
           <div className="extra-row">
             <Field label={tr('staff.name')}><input required minLength={2} maxLength={STAFF_LIMITS.name} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></Field>
             <Field label={tr('staff.roleLabel')}><select value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))}>{STAFF_ROLES.map(r => <option key={r} value={r}>{tr('staff.role.' + r)}</option>)}</select></Field>
