@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ALWAYS_SHOWN, ESSENTIAL, MENU_IDS, MENU_LIMITS, findSections, menuView, moveFavorite, normalizeMenu, onlyEssential, readMenuCopy, sameMenu, saveMenuCopy, setShown, showAll, toggleFavorite } from '../lib/menu-preferences.mjs';
+import { forgetHomePreferences, readHomePreferences } from '../lib/home-preferences-read.mjs';
 import { MENU_GROUPS, MENU_TOP } from '../lib/menu-groups.mjs';
 import { translate } from '../lib/i18n.mjs';
 
@@ -97,4 +98,17 @@ test('il menu usa le preferenze e il salvataggio tocca solo le sue colonne', () 
   const sql = read('supabase/migrate_v91_menu_su_misura.sql');
   assert.ok(sql.includes(`cardinality(menu_favorites) <= ${MENU_LIMITS.favorites}`));
   for (const id of MENU_IDS) assert.match(id, /^[a-z]{2,20}$/, 'la forma accettata dal database');
+});
+
+test('la riga delle preferenze si chiede una volta sola all\'apertura', async () => {
+  let asked = 0, answer = { data: { user_id: 'a' }, error: null };
+  const q = { select: () => q, eq: () => q, maybeSingle: async () => { asked++; return answer; } }, client = { from: () => q };
+  await Promise.all([readHomePreferences(client, 'a', 1000), readHomePreferences(client, 'a', 1500)]);
+  assert.equal(asked, 1);
+  await readHomePreferences(client, 'b', 2000); assert.equal(asked, 2, 'un\'altra persona');
+  await readHomePreferences(client, 'b', 13000); assert.equal(asked, 3, 'dopo qualche secondo si rilegge');
+  forgetHomePreferences(); await readHomePreferences(client, 'b', 13100); assert.equal(asked, 4, 'dopo un salvataggio anche');
+  answer = { data: null, error: { code: 'XX000' } }; forgetHomePreferences();
+  await readHomePreferences(client, 'b', 13200); await readHomePreferences(client, 'b', 13300);
+  assert.equal(asked, 6, 'una lettura non riuscita non si tiene');
 });

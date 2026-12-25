@@ -9,6 +9,7 @@ import {useLanguage} from './LanguageProvider';
 import {useExtraCards} from './HomeExtraCards';
 import {buildFiveMinuteBriefing} from '../lib/v21-core.mjs';
 import {textGroup} from '../lib/i18n-core.mjs';
+import {readHomePreferences,forgetHomePreferences} from '../lib/home-preferences-read.mjs';
 import { friendlyError, shownError } from '../lib/friendly-error.mjs';
 import WhatsNew from './WhatsNew';
 import HomeToday from './HomeToday';
@@ -73,8 +74,7 @@ export default function PersonalizedHome({
     try{const stored=JSON.parse(localStorage.getItem(DEMO_KEY)||'null');if(stored){next=normalizeHomePreferences(stored);today=stored.show_today!==false;}}catch{}
    } else if(client&&user?.id){
     // Tutte le colonne: show_today c'è dalla v87, prima resta acceso.
-    const {data,error:loadError}=await client.from('user_home_preferences')
-      .select('*').eq('user_id',user.id).maybeSingle();
+    const {data,error:loadError}=await readHomePreferences(client,user.id);
     if(loadError && active)setError(trNow('home.loadError')+': '+friendlyError(loadError,trNow));
     else if(data){next=normalizeHomePreferences(data);today=data.show_today!==false;}
    }
@@ -130,6 +130,7 @@ export default function PersonalizedHome({
      // Solo se cambia: così il resto si salva anche prima della migrazione v87.
      ...(showToday!==savedToday?{show_today:showToday}:{})
     },{onConflict:'user_id'});
+    forgetHomePreferences();
     if(saveError)throw saveError;
    }
    setSavedPrefs(next);setPrefs(next);setSavedToday(showToday);setEditing(false);setStatus(tr('home.editor.saved'));
