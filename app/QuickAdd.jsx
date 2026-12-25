@@ -39,11 +39,11 @@ function QuickForm({ client, demo, user, homeId, spaceName, initial = '', onClos
 
   async function save() {
     const title = String(value('title')).trim();
-    if (type === 'bill') { if (title.length < 2) return refuse('quick.error.title'); onClose(); onBill({ title, amount: value('amount'), category: value('category') || 'Altro', ...(value('date') ? { due_date: value('date') } : {}) }); return undefined; }
+    if (type === 'bill') { if (title.length < 2) return refuse('quick.error.title'); onClose(); onBill({ title, amount: value('amount'), category: value('category') || 'Altro', due_date: value('date') }); return undefined; }
     if (type === 'task') { if (!title) return refuse('quick.error.title'); if (await onTask({ title, due_date: value('date') || null })) done('tasks', tr('quick.done.task', { title })); return undefined; }
     const scope = { user_id: user.id, home_id: homeId || null };
     if (type === 'event') {
-      const result = normalizeEvent({ title, on_date: value('date'), at_time: value('time'), ends_time: value('time') ? value('ends') : '', repeats: 'none', remind_days: '1' });
+      const result = normalizeEvent({ title, on_date: value('date'), until_on: value('until'), at_time: value('time'), ends_time: value('time') ? value('ends') : '', repeats: 'none', remind_days: '1' });
       if (result.error) return refuse(result.error);
       if (!failed((await client.from('home_events').insert({ ...result.value, ...scope })).error)) done('board', tr('quick.done.event', { title: result.value.title }));
       return undefined;
@@ -76,7 +76,7 @@ function QuickForm({ client, demo, user, homeId, spaceName, initial = '', onClos
         <fieldset className="quick-types"><legend>{tr('quick.as')}</legend>{types.map(t => { const Icon = ICONS[t]; return <label key={t} className={t === type ? 'quick-type selected' : 'quick-type'}><input type="radio" name="quick-type" checked={t === type} onChange={() => setChosen(t)} /><Icon size={16} aria-hidden="true" /> {tr('quick.type.' + t)}</label>; })}</fieldset>
         {type === 'shopping' && (items.length ? <ul className="quick-items">{items.map(i => <li key={i.title}><span>{i.quantity !== '1' && <b>{i.quantity} </b>}{i.title}</span><button type="button" className="icon-button" aria-label={tr('quick.dropNamed', { title: i.title })} title={tr('quick.drop')} onClick={() => edit({ items: items.filter(x => x !== i) })}><X size={16} /></button></li>)}</ul> : <p className="muted">{tr('quick.error.items')}</p>)}
         {type === 'task' && <>{title}{input('date', 'quick.dueOptional', 'date')}</>}
-        {type === 'event' && <>{title}<div className="extra-row">{input('date', 'quick.day', 'date', { required: true })}{input('time', 'quick.time', 'time')}{value('time') && input('ends', 'quick.ends', 'time')}</div></>}
+        {type === 'event' && <>{title}<div className="extra-row">{input('date', 'quick.day', 'date', { required: true })}{value('until') && input('until', 'quick.until', 'date', { min: value('date') || undefined })}{input('time', 'quick.time', 'time')}{value('time') && input('ends', 'quick.ends', 'time')}</div></>}
         {type === 'bill' && <>{title}<div className="extra-row"><Field label={tr('quick.amount')}><DecimalInput min="0" value={value('amount')} onChange={e => edit({ amount: e.target.value })} /></Field>{input('date', 'quick.due', 'date')}</div>
           <Field label={tr('quick.category')}><select value={value('category') || 'Altro'} onChange={e => edit({ category: e.target.value })}>{BILL_CATEGORIES.map(c => <option key={c} value={c}>{tr('billCategory.' + c)}</option>)}</select></Field></>}
         {type === 'note' && <Field label={tr('quick.message')}><textarea rows={3} maxLength={600} required value={value('body')} onChange={e => edit({ body: e.target.value })} /></Field>}

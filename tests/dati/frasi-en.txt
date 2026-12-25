@@ -1,0 +1,173 @@
+milk, bread and butter|shopping|-|-|-
+buy milk and eggs|shopping|-|-|-
+get bread|shopping|-|-|-
+pick up nappies|shopping|-|-|-
+two pints of milk|shopping|-|-|-
+a dozen eggs|shopping|-|-|-
+toilet paper and dish soap|shopping|-|-|-
+6 beers and crisps for Saturday|shopping|03-13|-|-
+buy milk tomorrow|shopping|03-11|-|-
+1 kg potatoes, 2 onions, basil|shopping|-|-|-
+half a kilo of mince|shopping|-|-|-
+salt & pepper|shopping|-|-|-
+shopping: apples, pears, bananas|shopping|-|-|-
+list: milk, 6 eggs|shopping|-|-|-
+pay the electricity bill by the 20th|bill|03-20|-|-
+pay the electricity bill by March 20|bill|03-20|-|-
+gas bill 87.30 euros due April 15|bill|04-15|-|87.3
+gas bill €87.30 due 15 April|bill|04-15|-|87.3
+water bill 45 euros by the end of the month|bill|03-31|-|45
+electricity bill €120 due 5/4|bill|04-05|-|120
+electricity bill €120 due 05/04/2027|bill|04-05|-|120
+phone bill €25.99 on the 28th|bill|03-28|-|25.99
+rent 700 euros on the 1st|bill|04-01|-|700
+rent €700 due on April 1st|bill|04-01|-|700
+rent €1,200 due April 1|bill|04-01|-|1200
+mortgage 780 euros on the first of the month|bill|04-01|-|780
+car insurance €412 1 June|bill|06-01|-|412
+car insurance €412 June 1st 2027|bill|06-01|-|412
+council tax 156 euro 30 April|bill|04-30|-|156
+school lunches 60 euros tomorrow|bill|03-11|-|60
+20 euros to Mark for pizza|bill|-|-|20
+groceries 45 euros|bill|-|-|45
+pay the gardener 30 euros on Friday|bill|03-12|-|30
+internet bill 29.90 a month|bill|-|-|29.9
+pay 3 instalments of 50 euros|bill|-|-|50
+bill 1200 euros on 10 May|bill|05-10|-|1200
+dinner at Paula's Friday at 8pm|event|03-12|20:00|-
+dinner at Paula's Friday at 8 pm|event|03-12|20:00|-
+dinner at Paula's on Friday at 8|event|03-12|20:00|-
+dinner Friday 8pm|event|03-12|20:00|-
+dinner on Friday at 8 in the evening|event|03-12|20:00|-
+dinner Friday at half past eight|event|03-12|20:30|-
+dinner Friday at 7:30pm|event|03-12|19:30|-
+dinner Friday at 7.30 pm|event|03-12|19:30|-
+lunch with grandma Sunday at 12:30|event|03-14|12:30|-
+lunch on Sunday at noon|event|03-14|12:00|-
+lunch Sunday at 1|event|03-14|13:00|-
+dentist Tuesday 16 at 3pm|event|03-16|15:00|-
+dentist Tuesday the 16th at 3pm|event|03-16|15:00|-
+dentist Tuesday the 23rd at 3pm|event|03-23|15:00|-
+dentist Tuesday 23 March at 3pm|event|03-23|15:00|-
+dentist Tuesday March 23 at 3pm|event|03-23|15:00|-
+dentist on the 23rd at 3pm|event|03-23|15:00|-
+dentist on March 23rd at 3 p.m.|event|03-23|15:00|-
+dentist appointment 23/3 at 15:00|event|03-23|15:00|-
+dentist appointment Thursday, April 1 at 10am|event|04-01|10:00|-
+doctor's visit Monday 22 at 11am|event|03-22|11:00|-
+doctor's appointment Thursday 25 March 4:30pm|event|03-25|16:30|-
+football tomorrow at 9pm|event|03-11|21:00|-
+football tonight at 9|event|03-10|21:00|-
+football today at 7pm|event|03-10|19:00|-
+football next Wednesday at 9pm|event|03-17|21:00|-
+parents meeting next Monday at 5pm|event|03-15|17:00|-
+parents meeting next week|event|?|-|-
+Luke's birthday on April 3|event|04-03|-|-
+Luke's birthday April 3rd|event|04-03|-|-
+Luke's birthday on the 3rd of April|event|04-03|-|-
+Julia's birthday 2 March|event|2028-03-02|-|-
+grandma's birthday in two weeks|event|03-24|-|-
+Anna and Paul's wedding 12 June 2027|event|06-12|-|-
+Anna and Paul's wedding June 12, 2027|event|06-12|-|-
+concert July 9 at 9pm|event|07-09|21:00|-
+school trip 14 April|event|04-14|-|-
+trip from 14 to 16 April|event|04-14|-|-
+trip April 14-16|event|04-14|-|-
+holiday from 7 to 21 August|event|08-07|-|-
+holiday August 7 to August 21|event|08-07|-|-
+swimming tomorrow from 5 to 6pm|event|03-11|17:00-18:00|-
+swimming tomorrow 5-6pm|event|03-11|17:00-18:00|-
+swimming tomorrow 5pm-6pm|event|03-11|17:00-18:00|-
+swimming tomorrow from 5pm to 6:30pm|event|03-11|17:00-18:30|-
+swimming tomorrow 17:00-18:00|event|03-11|17:00-18:00|-
+teacher meeting Friday 19 from 4 to 4:20pm|event|03-19|16:00-16:20|-
+theatre Saturday 20 March 9pm|event|03-20|21:00|-
+cinema Saturday evening|event|03-13|-|-
+drinks Thursday at 6:30pm|event|03-11|18:30|-
+class party Friday at 4pm|event|03-12|16:00|-
+Tom's match Sunday 10:15am|event|03-14|10:15|-
+train to Milan tomorrow at 7:40|event|03-11|07:40|-
+flight to Paris 2 May 14:25|event|05-02|14:25|-
+flight to Paris May 2 at 2:25pm|event|05-02|14:25|-
+haircut Saturday at 10|event|03-13|10:00|-
+haircut Saturday 10am|event|03-13|10:00|-
+piano lesson at 5 on Thursday|event|03-11|17:00|-
+remind me to call the dentist tomorrow|task|03-11|-|-
+remind me to call the dentist tomorrow at 9|task|03-11|09:00|-
+remember to pay the road tax by the 31st|task|03-31|-|-
+remember to turn off the gas|task|-|-|-
+call the plumber|task|-|-|-
+call the plumber Monday morning|task|03-15|-|-
+call the school the day after tomorrow|task|03-12|-|-
+call the accountant by Friday|task|03-12|-|-
+call the accountant by next Tuesday|task|03-16|-|-
+take the car to the garage in three days|task|03-13|-|-
+take the car for its MOT in April|task|04-01/04-30|-|-
+take the dog to the vet in a week|task|03-17|-|-
+take the dog to the vet in ten days|task|03-20|-|-
+take the dog to the vet in 10 days|task|03-20|-|-
+change the sheets on Sunday|task|03-14|-|-
+water the plants every Monday|task|03-15|-|-
+wash the car Saturday morning|task|03-13|-|-
+collect the parcel by the 17th|task|03-17|-|-
+collect test results on the 12th|task|03-12|-|-
+renew my licence by 30 September 2027|task|09-30|-|-
+renew my passport in six months|task|09-10|-|-
+cancel gym by end of March|task|03-31|-|-
+cancel subscription before March 28|task|03-28|-|-
+book the dermatologist|task|-|-|-
+book holidays|task|-|-|-
+buy a present for Martha by the 24th|shopping|03-24|-|-
+send the form to school by tomorrow|task|03-11|-|-
+sign the permission slip by 22 March|task|03-22|-|-
+put up the shelf|task|-|-|-
+take out the bins tonight|task|03-10|-|-
+put out the glass Thursday evening|task|03-11|-|-
+hang the washing|task|-|-|-
+hoover the stairs|task|-|-|-
+do the ironing|task|-|-|-
+I need to fix the tap|task|-|-|-
+todo: tidy the cellar|task|-|-|-
+to do: tidy the cellar|task|-|-|-
+mow the lawn on May 1st|task|05-01|-|-
+mow the lawn on the first of May|task|05-01|-|-
+Wednesday 17 furniture delivery|?|03-17|-|-
+Friday 26 March transport strike|?|03-26|-|-
+Monday 29 school closed|?|03-29|-|-
+Monday the 29th school closed|?|03-29|-|-
+Saturday 27 March class dinner 8pm|event|03-27|20:00|-
+this afternoon at 4 tea at Julia's|event|03-10|16:00|-
+tomorrow morning at 8 blood test|event|03-11|08:00|-
+tomorrow at 3 in the afternoon dentist|event|03-11|15:00|-
+quarter past nine at the notary Thursday|event|03-11|09:15|-
+at 6pm choir|event|03-10|18:00|-
+April 10 Leo's christening|event|04-10|-|-
+10 April at 11 Leo's christening|event|04-10|11:00|-
+31/12 new year's dinner|event|12-31|-|-
+March 5 dentist|event|2028-03-05|-|-
+Sept 15 school starts|?|09-15|-|-
+15th September school starts|?|09-15|-|-
+vaccine on 5 April at 15:45|event|04-05|15:45|-
+exam on April 6 at 8:30am|event|04-06|08:30|-
+nativity play December 18 5pm|event|12-18|17:00|-
+board: I'll be late tonight|note|-|-|-
+message: who has the cellar keys?|note|-|-|-
+note: the gate code is 4521|note|-|-|-
+tell everyone: no water tomorrow from 9 to 1|note|-|-|-
+parents evening may 12 6pm|event|05-12|18:00|-
+may be late on Friday|?|03-12|-|-
+yoga second Thursday|?|?|-|-
+bank appointment Monday at 10 o'clock|event|03-15|10:00|-
+two pizzas and a beer|shopping|-|-|-
+washing machine warranty ends 12 November 2028|?|2028-11-12|-|-
+sat 13 dinner with friends|event|03-13|-|-
+fri 8pm dinner|event|03-12|20:00|-
+tue 23 mar dentist|event|03-23|-|-
+electricity bill 45 on the 10th|bill|04-10/03-10|-|45
+electricity bill $45|bill|-|-|45
+electricity bill 1,234.56 euro|bill|-|-|1234.56
+gym membership 30€/month|bill|-|-|30
+gas bill 45€ in 2 weeks|bill|03-24|-|45
+lunch with Sue at 1:30 on the 25th|event|03-25|13:30|-
+12 roses|shopping|-|-|-
+the 5th of May dentist|event|05-05|-|-

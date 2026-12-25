@@ -928,6 +928,7 @@ export default function MainApp({initialRecovery=false}) {
   // aperta che ha ricevuto la voce nuova, se non c'è un modulo cominciato.
   const [quick,setQuick]=useState(null),[quickVersion,setQuickVersion]=useState(0);
   function openQuick(text=''){if(!canWrite){notify(tr('v32.feedback.30'));return;}setQuick({text});}
+  // Una scadenza non capita resta vuota, da scrivere: mai quella proposta di solito (fra sette giorni).
   function quickBill(values){setForm({...billDefault,...values});setModal('bill');}
   function quickAdded(target){if(target!==tab||!dirtyForms(document.querySelector('main')).length)setQuickVersion(v=>v+1);}
   // Avviso modifiche non salvate (lib/unsaved.mjs): prima di cambiare pagina o casa, o di uscire.

@@ -59,6 +59,13 @@ try {
   const bill = page.locator('.modal[role="dialog"]');
   check(!(await dialog.count()) && await bill.locator('input').first().inputValue() === 'Bolletta gas' && await bill.locator('select').first().inputValue() === 'Gas' && await bill.locator('input[type=date]').first().inputValue() === '2027-01-20' && (await bill.locator('input').nth(2).inputValue()).includes('82,5') && !fake.rows('bills').length, 'la bolletta apre il modulo già scritto, da confermare');
   await bill.getByRole('button', { name: tr('general.cancel'), exact: true }).click(); await pause(300);
+  // Una scadenza che non si capisce resta vuota: prima compariva «fra sette giorni», come se fosse stata detta.
+  await say('bolletta gas 82,50 €'); await button(dialog, q('save.bill')).click(); await pause(600);
+  check(await bill.locator('input[type=date]').first().inputValue() === '', 'senza scadenza detta il campo resta vuoto');
+  await bill.getByRole('button', { name: tr('general.cancel'), exact: true }).click(); await pause(300);
+  await say('montagna dal 14 al 16 gennaio'); await button(dialog, q('save.event')).click(); await pause(900);
+  const trip = fake.rows('home_events').find(e => e.title === 'Montagna');
+  check(trip?.on_date === '2027-01-14' && trip.until_on === '2027-01-16', 'evento di più giorni: dal 14 al 16');
 
   // Dalla ricerca, con il tipo cambiato a mano.
   await page.locator('.search-button').click(); await page.locator('.search-dialog input').fill('domani manca acqua'); await pause(900);
