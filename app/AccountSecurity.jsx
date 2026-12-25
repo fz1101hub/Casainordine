@@ -81,7 +81,7 @@ export function DeleteAccountPanel({ client, user, t, onNotify }) {
     setPending(false);
   }
   return <section className="panel settings-panel danger-panel"><div className="settings-heading"><span className="settings-icon"><Trash2 size={20}/></span><div><h2>{t('account.deleteTitle')}</h2><p>{t('account.deleteHelp')}</p></div></div>
-    <form onSubmit={remove} className="delete-account-form">
+    <form onSubmit={remove} className="delete-account-form" data-unsaved="off">
       <label>{t('account.deleteConfirmLabel')}<input type="email" autoComplete="off" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder={user?.email || ''}/></label>
       <button className="btn btn-danger" disabled={!matches || pending}>{t('account.deleteButton')}</button>
     </form>

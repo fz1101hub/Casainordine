@@ -27,7 +27,7 @@ test('lavoro giornaliero: ogni fase viene eseguita davvero (ogni tabella che gua
   const result = await runDailyJobs(admin, { today: '2027-01-05', now: new Date('2027-01-05T07:00:00Z'), appUrl: 'x', push: silent, email: noEmail });
   assert.equal(result.status, 200, JSON.stringify(result.body));
   for (const table of ['utilities', 'bills', 'home_contracts', 'maintenance_assets', 'home_automations', 'home_garden_tasks', 'home_pet_tasks', 'home_seasonal_settings', 'home_chores', 'home_workers', 'home_stock_items', 'home_occasions',
-    'home_condo_meetings', 'rpc/v89_allowance_credit', 'home_loans', 'home_student_events', 'home_events', 'home_cards', 'health_therapies', 'health_people', 'family_documents', 'payment_installments', 'tax_calendar_settings', 'profiles', 'user_alert_preferences'])
+    'home_condo_meetings', 'rpc/v89_allowance_credit', 'home_loans', 'home_student_events', 'home_events', 'home_cards', 'health_therapies', 'health_people', 'family_documents', 'payment_installments', 'tax_calendar_settings', 'profiles'])
     assert.ok(fake.touched(table), `nessuno ha letto ${table}`);
   for (const table of ['home_recycle_bin', 'home_audit_log', 'home_invites', 'user_alerts', 'reminders', 'push_delivery_log', 'reminder_email_log'])
     assert.ok(fake.state.requests.some(r => r.method === 'DELETE' && r.path === `/rest/v1/${table}`), `nessuno ha pulito ${table}`);

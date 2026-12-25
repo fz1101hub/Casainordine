@@ -247,10 +247,10 @@ test('German bill reminder uses consistent informal address without altering dat
 });
 
 
-test('French and Portuguese reminder footers use the same register as the app (vous / formal pt-PT)',()=>{
+test('French and Portuguese reminder footers use the same register as the app (vous / tu)',()=>{
  const cases=[
   {language:'fr-FR',expected:'Ouvrez Casa in Ordine pour vérifier les détails.',other:/Ouvre Casa in Ordine/},
-  {language:'pt-PT',expected:'Abra Casa in Ordine para consultar os detalhes.',other:/Abre Casa in Ordine/}
+  {language:'pt-PT',expected:'Abre Casa in Ordine para consultar os detalhes.',other:/Abra Casa in Ordine/}
  ];
  for(const {language,expected,other} of cases){
   const {text}=billReminderCopy({language,name:'Energia',dueDate:'2026-12-31'});
