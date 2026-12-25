@@ -1249,3 +1249,17 @@ label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--gr
 .board-readers{display:block}.board-event{padding:.7rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.board-event:first-child{border-top:0}
 .board-people{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.3rem 1rem;min-width:0}.board-people legend{font-weight:600;font-size:12px;padding:0 0 .3rem}
 .board-old{margin:.6rem 0}.board-old summary{cursor:pointer;font-size:13px}
+
+/* Tessere e buoni (25 dicembre 2026): il codice sempre nero su bianco, anche con il tema scuro. */
+.agenda-voucher{--agenda-color:var(--t-bd-b45309)}
+.cards-list{list-style:none;margin:0 0 .9rem;padding:0}.cards-row{padding:.8rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.cards-row:first-child{border-top:0}
+.cards-head{display:flex;justify-content:space-between;gap:.7rem;align-items:flex-start}.cards-head>div:first-child{min-width:0;display:flex;flex-direction:column;gap:.2rem}.cards-head .extra-buttons{flex:none}
+.cards small{font-size:12px;color:var(--muted);line-height:1.5}.cards .extra-pill{font-size:12px;display:inline-block}.cards-soon{background:var(--t-bg-fff8e8);color:var(--t-fg-825d24)}
+.cards-balance{font-weight:700;color:var(--green)}.cards-actions{flex-wrap:wrap;margin-top:.6rem}.cards-actions:empty{display:none}
+.cards-form{margin:.8rem 0;padding:.9rem;border:1px solid var(--line);border-radius:10px}.cards-form h3{margin:0}
+.cards-scan{align-self:flex-start;position:relative;overflow:hidden}.cards-file{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.cards-scan:focus-within{outline:2px solid var(--green);outline-offset:2px}
+.cards-uses summary,.cards-closed summary{cursor:pointer;font-size:13px;padding:.4rem 0}.cards-uses ul{list-style:none;margin:0;padding:0}.cards-uses li{display:flex;justify-content:space-between;align-items:center;gap:.6rem;font-size:13px}
+.card-overlay{display:flex;align-items:center;justify-content:center;padding:14px}
+.card-dialog{background:var(--surface);color:var(--text);border-radius:18px;padding:18px;width:min(100%,520px);max-height:94vh;overflow:auto}.card-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:1rem}.card-dialog h2{margin:0;font-size:20px;overflow-wrap:anywhere;min-width:0}
+.card-code{border-radius:12px;padding:16px 10px;margin-top:12px;text-align:center}.card-barcode{display:block;width:100%;height:auto;min-height:130px}.card-qr{display:block;margin:0 auto;max-width:100%;height:auto}
+.card-number{margin:10px 0 0;font-size:18px;letter-spacing:.06em;font-weight:700;overflow-wrap:anywhere;color:inherit}
