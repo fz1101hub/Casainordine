@@ -8,12 +8,11 @@ import { Info, Pencil, Plug, Plus, Trash2 } from 'lucide-react';
 import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { useSpaceRows } from './use-space-rows';
 import DecimalInput from './DecimalInput';
+import { readPrice, writePrice } from './kwh-price';
 import { todayRome } from '../lib/dates.mjs';
 import { APPLIANCE_KINDS, APPLIANCE_LIMITS as L, APPLIANCE_MODES, applianceReport, billPrice, householdKwh, normalizeAppliance, normalizePrice, presetOf, onceCost } from '../lib/appliances.mjs';
 
-const PRICE_KEY = 'cio-kwh-price', DAYS = [1, 2, 3, 4, 5, 6, 7], MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
-const readPrice = () => { try { return normalizePrice(localStorage.getItem(PRICE_KEY)); } catch { return null; } };
-const writePrice = value => { try { if (value) localStorage.setItem(PRICE_KEY, String(value)); else localStorage.removeItem(PRICE_KEY); } catch { /* resta per questa volta */ } };
+const DAYS = [1, 2, 3, 4, 5, 6, 7], MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
 function AppliancesSection({ client, demo, user, homeId, canWrite, bills = [], onNotify = () => {} }) {
