@@ -1258,6 +1258,16 @@ body:has(.toast) .modal-overlay{align-items:flex-start}body:has(.toast) .modal-o
 /* Tessere e buoni (25 dicembre 2026): il codice sempre nero su bianco, anche con il tema scuro. */
 .agenda-voucher{--agenda-color:var(--t-bd-b45309)}
 .agenda-purchase{--agenda-color:var(--t-bg-2f6db5)}.purchases-refund{display:flex;align-items:center;gap:.4rem;margin:1rem 0 .2rem;font-size:15px}.purchases small a{display:inline-flex;align-items:center;gap:.25rem;min-height:24px}
+/* Viaggi e valigie (26 dicembre 2026) */
+.agenda-trip{--agenda-color:var(--t-bd-0369a1)}.trip-list{list-style:none;margin:0;padding:0;display:grid;gap:1rem}.trip-list+.cards-closed,.cards-closed .trip-list{margin-top:1rem}
+.trip h2{margin:0}.trip-toggle{display:flex;align-items:center;gap:.5rem;border:0;background:none;padding:.3rem 0;font:inherit;color:inherit;text-align:left;min-height:36px}.trip-toggle[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.trip-body{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1.4rem;margin-top:1rem}.trip-body>section{min-width:0}.trip-body h3{display:flex;align-items:center;gap:.4rem;margin:0 0 .6rem;font-size:15px}
+.trip-progress{margin:0 0 .3rem;font-size:13px}.trip progress{width:100%;height:8px;accent-color:var(--green)}
+.trip-who h4{margin:.9rem 0 .2rem;font-size:13px;display:flex;justify-content:space-between}.trip-who h4 span{color:var(--muted);font-weight:400}.trip-who ul{list-style:none;margin:0;padding:0}
+.trip-who li{display:flex;align-items:center;justify-content:space-between;gap:.4rem;border-top:1px solid var(--line)}.trip-who li>label{display:flex;align-items:center;gap:.6rem;min-height:40px;flex:1;min-width:0;font-size:14px;overflow-wrap:anywhere;cursor:pointer}.trip-who input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--green)}
+.trip-who .packed span{text-decoration:line-through;color:var(--muted)}.trip-item-actions{display:flex;flex:none}.trip-item-form{flex:1;padding:.6rem 0}
+.trip-kits{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}.trip-kits small{flex:1 0 100%;margin:0}.trip-kits .btn{min-height:36px;padding:6px 11px;font-size:12px}
+.trip-code{display:flex;align-items:center;gap:.3rem}.trip .trip-docs{margin:1rem 0 0}.trip-docs ul{margin:.3rem 0 0;padding-left:1.1rem;font-size:13px;color:var(--text)}.trip>.text-link{margin-top:1rem}.trip-docs p{margin:0}.trip-notes{white-space:pre-line}.trips .cards-form .extra-row>.btn{align-self:end}
 .cards-list{list-style:none;margin:0 0 .9rem;padding:0}.cards-row{padding:.8rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.cards-row:first-child{border-top:0}
 .cards-head{display:flex;justify-content:space-between;gap:.7rem;align-items:flex-start}.cards-head>div:first-child{min-width:0;display:flex;flex-direction:column;gap:.2rem}.cards-head .extra-buttons{flex:none}
 .cards small{font-size:12px;color:var(--muted);line-height:1.5}.cards .extra-pill{font-size:12px;display:inline-block}.cards-soon{background:var(--t-bg-fff8e8);color:var(--t-fg-825d24)}

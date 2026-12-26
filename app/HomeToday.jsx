@@ -3,7 +3,7 @@
 // da ricordare per oggi, domani o i prossimi giorni dalle sezioni nuove. Si spegne da «Personalizza»
 // (user_home_preferences.show_today, migrate_v87). Una faccenda si segna fatta da qui, con «Annulla».
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Recycle, Repeat, UtensilsCrossed, CalendarClock, Cake, Building, HandCoins, PiggyBank, Handshake, GraduationCap, CalendarHeart, MessageSquareText, Ticket, PackageCheck, Check, ChevronRight, Sun } from 'lucide-react';
+import { Recycle, Repeat, UtensilsCrossed, CalendarClock, Cake, Building, HandCoins, PiggyBank, Handshake, GraduationCap, CalendarHeart, MessageSquareText, Ticket, PackageCheck, Luggage, Check, ChevronRight, Sun } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
@@ -14,7 +14,7 @@ import { markChoreDone, undoChoreDone } from '../lib/chore-actions.mjs';
 import { useLatestRequest } from './use-stable';
 import { agendaTitle, agendaExtra } from '../lib/agenda-text.mjs';
 
-const ICONS = { waste: Recycle, chore: Repeat, meal: UtensilsCrossed, food: CalendarClock, occasion: Cake, condo: Building, staff: HandCoins, allowance: PiggyBank, loan: Handshake, school: GraduationCap, event: CalendarHeart, note: MessageSquareText, voucher: Ticket, purchase: PackageCheck };
+const ICONS = { waste: Recycle, chore: Repeat, meal: UtensilsCrossed, food: CalendarClock, occasion: Cake, condo: Building, staff: HandCoins, allowance: PiggyBank, loan: Handshake, school: GraduationCap, event: CalendarHeart, note: MessageSquareText, voucher: Ticket, purchase: PackageCheck, trip: Luggage };
 const SHOWN = 6;
 
 export default function HomeToday({ client, demo, user, homeId, canWrite, refreshKey = 0, onNavigate, onNotify = () => {} }) {

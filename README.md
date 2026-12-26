@@ -83,6 +83,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 67. `migrate_v97_audit_natale.sql`: correzioni dell'audit indipendente del 25 dicembre 2026 (registro senza nomi delicati, inviti, affitti, cestino delle bollette, account eliminati, turni, paghette) e passaggio della proprietà di una casa (`v97_transfer_home`).
 68. `migrate_v98_lavori_programmati.sql`: esito dell'ultimo giro dei lavori programmati, mostrato in «Stato della configurazione» (la tabella la usa solo il server); le attività assegnate a chi esce dalla casa restano senza persona.
 69. `migrate_v99_acquisti_resi.sql`: acquisti con i pacchi in arrivo, il termine per il reso e i rimborsi in attesa, notifiche e avviso `purchase`.
+70. `migrate_v100_viaggi_valigie.sql`: viaggi con le prenotazioni e la valigia per persona, notifiche e avviso `trip`.
 
 Ogni script è in una sola transazione e si può rieseguire subito dopo averlo eseguito, non dopo quelli successivi: rimetterebbe le versioni di allora di elenchi e funzioni (per esempio le sezioni ammesse nel cestino). Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 
