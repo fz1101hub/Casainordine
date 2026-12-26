@@ -42,7 +42,14 @@ try {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   check(await ui.login(anna), 'Anna entra');
-  await ui.go('Notifiche e backup');
+  // Backup chiesto mentre la pagina carica ancora: prima il file usciva senza le letture dei contatori, e nessuno lo diceva.
+  let held = 0;
+  await page.route('**/rest/v1/meter_readings?*', async route => { if (!held++) await new Promise(done => setTimeout(done, 6000)); await route.continue().catch(() => {}); });
+  await ui.openMenu(); await page.getByRole('button', { name: 'Notifiche e backup', exact: true }).first().click();
+  const [early] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }).catch(() => null), page.getByRole('button', { name: 'Backup JSON', exact: true }).click()]);
+  const soon = early ? JSON.parse(readFileSync(await early.path(), 'utf8')) : {};
+  check(soon.meters?.length === N.readings && soon.bills?.length === N.bills, `chiesto subito, il backup è completo lo stesso (letture ${soon.meters?.length}, bollette ${soon.bills?.length})`);
+  await page.unroute('**/rest/v1/meter_readings?*');
 
   // Backup con i file.
   let t0 = Date.now();

@@ -1096,7 +1096,10 @@ export default function MainApp({initialRecovery=false}) {
   function navButton(id){const Icon=menuIcons[id]||House;return <button key={id} className={`nav-item ${tab===id?'active':''}`} aria-current={tab===id?'page':undefined} onClick={()=>changePage(id)}><Icon size={19}/><span>{tr('nav.'+id)}</span>{tab===id&&<span className="nav-active-indicator"/>}</button>;}
   // Fino ai dati del nuovo spazio la Home non è «caricata»: prima per mezzo secondo compariva il pannello
   // «Per cominciare» di uno spazio vuoto (audit, 1° dicembre 2026).
-  async function switchHome(id){if(!(await confirmLeave()))return;if(user?.id)saveLastSpace(user.id,id);setActiveHomeId(id||null);setTab(id?'dashboard':'household');setDataLoaded(false);setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
+  // Lo spazio già aperto non si svuota: i dati si rileggono solo quando lo spazio cambia. Toccando di nuovo la casa in
+  // «Famiglia e inviti» bollette e attività sparivano fino alla ricarica (26 dicembre 2026).
+  const openHome=useRef(activeHomeId);openHome.current=activeHomeId;
+  async function switchHome(id){if(!(await confirmLeave()))return;if(user?.id)saveLastSpace(user.id,id);const next=id||null;setTab(next?'dashboard':'household');if(next===openHome.current)return;setActiveHomeId(next);setDataLoaded(false);setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
   // QR codes contain only the asset UUID. Resolve its home via RLS after login.
   // Never bypass the user's membership permissions or infer an inaccessible home.
   const assetHandled=useRef(false);
