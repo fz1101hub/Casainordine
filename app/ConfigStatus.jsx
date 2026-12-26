@@ -5,14 +5,15 @@
 import { useState } from 'react';
 import { CheckCircle2, CircleAlert, CircleDashed, ServerCog } from 'lucide-react';
 import { useLanguage, withSection } from './LanguageProvider';
+import { formatV20Timestamp } from '../lib/v20-timestamp.mjs';
 import { apiErrorText, friendlyError, shownError } from '../lib/friendly-error.mjs';
 
 const ICON = { ok: CheckCircle2, missing: CircleDashed, partial: CircleAlert, invalid: CircleAlert };
 const TONE = { ok: 'green', missing: '', partial: 'amber', invalid: 'red' };
 
 function ConfigStatus({ client, onNotify }) {
-  const { t } = useLanguage();
-  const [state, setState] = useState({ busy: false, items: null, checkedAt: null });
+  const { t, locale } = useLanguage();
+  const [state, setState] = useState({ busy: false, items: null, jobs: null, checkedAt: null });
   async function check() {
     setState(s => ({ ...s, busy: true }));
     try {
@@ -20,7 +21,7 @@ function ConfigStatus({ client, onNotify }) {
       const res = await fetch('/api/status', { headers: { Authorization: `Bearer ${session?.access_token || ''}` } });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw shownError(apiErrorText(body, t, 'config.failed'));
-      setState({ busy: false, items: body.items || [], checkedAt: body.checked_at });
+      setState({ busy: false, items: body.items || [], jobs: body.jobs || null, checkedAt: body.checked_at });
     } catch (error) {
       setState(s => ({ ...s, busy: false }));
       onNotify(t('config.failed') + ' ' + friendlyError(error, t),{error:true});
@@ -47,6 +48,12 @@ function ConfigStatus({ client, onNotify }) {
             </li>;
           })}
         </ul>
+        {state.jobs && <><h3>{t('config.jobs')}</h3><p className="muted">{t('config.jobsHelp')}</p><ul className="config-list">{state.jobs.map(job => {
+          const good = job.state === 'ok', Icon = good ? CheckCircle2 : job.state === 'never' ? CircleDashed : CircleAlert;
+          return <li key={job.job} className={`config-item state-${good ? 'ok' : job.state === 'never' ? 'missing' : 'invalid'}`}><Icon size={18} aria-hidden="true" /><div>
+            <b>{t('config.job.' + job.job)} <span className={`tag ${good ? 'tag-green' : job.state === 'never' ? '' : 'tag-amber'}`}>{t('config.jobState.' + job.state)}</span></b>
+            {job.at && <small>{t('config.jobLast', { date: formatV20Timestamp(job.at, locale) })}</small>}</div></li>;
+        })}</ul></>}
         <p className="muted config-note">{t('config.redeploy')}</p>
       </>}
     </div>

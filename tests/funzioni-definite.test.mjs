@@ -10,8 +10,10 @@ const KEYWORDS = ['if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', '
 const GLOBALS = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'fetch', 'encodeURIComponent', 'decodeURIComponent', 'parseFloat', 'parseInt', 'isNaN', 'isFinite',
   'queueMicrotask', 'structuredClone', 'requestAnimationFrame', 'cancelAnimationFrame', 'atob', 'btoa', 'String', 'Number', 'Boolean', 'Array', 'Object', 'Date', 'Math', 'JSON',
   'Promise', 'Set', 'Map', 'Error', 'URL', 'URLSearchParams', 'Blob', 'File', 'RegExp', 'Symbol', 'BigInt', 'Uint8Array', 'TextEncoder', 'TextDecoder', 'BarcodeDetector', 'createImageBitmap',
-  'useState', 'useEffect', 'useMemo', 'useRef', 'useCallback', 'useContext', 'useId', 'useLayoutEffect', 'useReducer', 'useTransition', 'startTransition', 'lazy', 'memo', 'forwardRef', 'createContext', 'createPortal'];
-const known = new Set([...KEYWORDS, ...GLOBALS]);
+  'useState', 'useEffect', 'useMemo', 'useRef', 'useCallback', 'useContext', 'useId', 'useLayoutEffect', 'useReducer', 'useTransition', 'startTransition', 'Event', 'lazy', 'memo', 'forwardRef', 'createContext', 'createPortal'];
+// Metodi di una classe React (app/lazy-part.jsx).
+const CLASS_METHODS = ['constructor', 'render', 'componentDidCatch', 'getDerivedStateFromError', 'getDerivedStateFromProps'];
+const known = new Set([...KEYWORDS, ...GLOBALS, ...CLASS_METHODS]);
 
 function undefinedCalls(source) {
   const code = source.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '').replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g, '""');

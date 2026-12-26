@@ -91,8 +91,8 @@ insert into results select 'profilo e promemoria personali cancellati', not exis
  and not exists(select 1 from public.reminders where user_id='00000000-0000-0000-0000-00000000000b');
 -- Quello che B ha inserito nella casa di A: resta alla casa.
 insert into results select 'bolletta della casa resta, passata ad A', (select user_id from public.bills where id='20000000-0000-0000-0000-0000000000b2')='00000000-0000-0000-0000-00000000000a';
-insert into results select 'attività della casa resta, assegnata all''ex membro', exists(select 1 from public.house_tasks where id='40000000-0000-0000-0000-0000000000b2'
- and user_id='00000000-0000-0000-0000-00000000000a' and assigned_to='00000000-0000-0000-0000-00000000000b');
+insert into results select 'attività della casa resta, senza persona (v98)', exists(select 1 from public.house_tasks where id='40000000-0000-0000-0000-0000000000b2'
+ and user_id='00000000-0000-0000-0000-00000000000a' and assigned_to is null);
 insert into results select 'documento della casa resta, file nella cartella di B', exists(select 1 from public.home_documents where id='60000000-0000-0000-0000-0000000000b2'
  and user_id='00000000-0000-0000-0000-00000000000a' and former_user_id='00000000-0000-0000-0000-00000000000b' and storage_path like '00000000-0000-0000-0000-00000000000b/%');
 -- Chi ha aggiunto, pagato o diviso conserva l'identificativo: l'app lo mostra come «b (ex membro)».

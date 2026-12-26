@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractPaymentEvidence, matchOutstandingBill, gmailMessageText, supplierMatches, senderAddress } from '../lib/payment-recognition.mjs';
+import { extractPaymentEvidence, matchOutstandingBill, gmailMessageText, supplierMatches } from '../lib/payment-recognition.mjs';
 import { processPaymentMessage } from '../lib/payment-sync.mjs';
 const receipt={
   subject:'Ricevuta di pagamento bolletta Enel Energia',
@@ -46,7 +46,9 @@ test('Decodes Gmail plain text with nested MIME and ignores the HTML fallback',(
   assert.match(gmailMessageText(payload),/abbiamo ricevuto/);
 });
 test('Rejects untrusted personal sender and lacks supplier matching for generic names',()=>{
-  assert.equal(senderAddress('fake sender'),null);
+  assert.equal(extractPaymentEvidence({...receipt,sender:'fake sender'}),null);
+  // L'indirizzo scritto nel nome non vale: conta quello vero, lo stesso del controllo DMARC.
+  assert.equal(extractPaymentEvidence({...receipt,sender:'"fatture@enel.example" <truffa@evil.example>'}).sender,'truffa@evil.example');
   assert.equal(supplierMatches('Acqua',receipt),false);
   assert.equal(supplierMatches('Enel Energia',receipt),true);
 });

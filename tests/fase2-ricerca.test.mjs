@@ -121,7 +121,7 @@ test('Ogni tipo di risultato ha l’etichetta della sua sezione e la ricerca ha 
   const dialog = readFileSync(new URL('../app/SearchDialog.jsx', import.meta.url), 'utf8');
   assert.match(button, /\(e\.ctrlKey\|\|e\.metaKey\)&&e\.key\.toLowerCase\(\)==='k'/);
   // La finestra e la logica arrivano solo alla prima apertura: la prima pagina resta leggera.
-  assert.match(button, /dynamic\(\(\)=>import\('\.\/SearchDialog'\)/);
+  assert.match(button, /lazyPart\(\(\)=>import\('\.\/SearchDialog'\)/);
   assert.doesNotMatch(button, /lib\/search\.mjs/);
   assert.match(dialog, /role="dialog" aria-modal="true"/);
   assert.match(dialog, /if\(ticket===sequence\.current\)setState/, 'le risposte vecchie non sovrascrivono quelle nuove');

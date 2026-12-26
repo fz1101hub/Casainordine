@@ -31,8 +31,14 @@ try {
   await page.locator('.quick-bar').waitFor({ timeout: 10000 });
   await say('latte e pane');
   check(!(await dialog.getByRole('radio', { name: q('type.shopping'), exact: true }).count()) && await button(dialog, q('save.task')).count() === 1, 'nello spazio personale non c\'è la lista della spesa: diventa un\'attività');
-  await page.keyboard.press('Escape'); await pause(400);
-  check(!(await dialog.count()) && await page.evaluate(() => document.activeElement?.className) === 'quick-bar', 'Esc chiude e il fuoco torna al pulsante');
+  // Con una frase scritta Esc chiede prima di buttarla via (audit del 25 dicembre 2026).
+  const ask = page.locator('dialog.app-dialog');
+  await page.keyboard.press('Escape'); await ask.waitFor({ timeout: 8000 });
+  await button(ask, tr('unsaved.stay')).click(); await pause(400);
+  check(await dialog.count() === 1 && await field(q('phrase')).inputValue() === 'latte e pane', 'Esc chiede conferma: «Resta qui» tiene la frase');
+  await page.keyboard.press('Escape'); await ask.waitFor({ timeout: 8000 });
+  await button(ask, tr('unsaved.discard')).click(); await pause(400);
+  check(!(await dialog.count()) && await page.evaluate(() => document.activeElement?.className) === 'quick-bar', 'confermato: si chiude e il fuoco torna al pulsante');
   await page.locator('select.house-switch').selectOption(HOME); await pause(1200);
 
   // Spesa.

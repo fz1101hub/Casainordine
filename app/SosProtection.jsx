@@ -127,7 +127,7 @@ export function SosProtectionCard({ vault, t, canWrite, demo, onNotify, onChange
   }
   if (!vault.isOpen) {
     return <div className="sos-protection">
-      <form className="extra-form" onSubmit={e => { e.preventDefault(); run(async () => { const ok = await vault.unlock(phrase); if (!ok) { onNotify(t('sos.wrongPhrase')); return; } clear(); }); }}>
+      <form className="extra-form" onSubmit={e => { e.preventDefault(); run(async () => { const ok = await vault.unlock(phrase); if (!ok) { onNotify(t('sos.wrongPhrase'),{error:true}); return; } clear(); }); }}>
         <h3><Lock size={18}/> {t('sos.lockedTitle')}</h3>
         <p>{t('sos.lockedHelp')}</p>
         <PhraseFields t={t} phrase={phrase} onPhrase={setPhrase} withConfirm={false} label={t('sos.phrase')}/>

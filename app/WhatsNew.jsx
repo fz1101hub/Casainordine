@@ -3,15 +3,18 @@
 import { useEffect, useState } from 'react';
 import { Sparkles, ChevronRight, X } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
-import { NEWS_ITEMS, newsSeen, markNewsSeen } from '../lib/whats-new.mjs';
+import { NEWS_ITEMS, NEWS_FIRST, newsHidden, markNewsSeen } from '../lib/whats-new.mjs';
 
 const store = () => { try { return window.localStorage; } catch { return null; } };
 
-export default function WhatsNew({ onNavigate = () => {} }) {
+// Il nome della sezione citato nel testo è sempre quello del menu, nella stessa lingua.
+const QUOTED = { chores: 'nav.tasks' };
+
+export default function WhatsNew({ onNavigate = () => {}, createdAt = null }) {
   const { t: tr } = useLanguage();
   // Si decide dopo il primo disegno: sul server non c'è localStorage (niente differenze di idratazione).
-  const [open, setOpen] = useState(false);
-  useEffect(() => { setOpen(!newsSeen(store())); }, []);
+  const [open, setOpen] = useState(false), [all, setAll] = useState(false);
+  useEffect(() => { setOpen(!newsHidden(store(), { createdAt })); }, [createdAt]);
   if (!open) return null;
   const close = () => { markNewsSeen(store()); setOpen(false); };
   return (
@@ -22,16 +25,17 @@ export default function WhatsNew({ onNavigate = () => {} }) {
       </div>
       <p>{tr('news.help')}</p>
       <ul className="whats-new-list">
-        {NEWS_ITEMS.map(item => (
+        {(all ? NEWS_ITEMS : NEWS_ITEMS.slice(0, NEWS_FIRST)).map(item => (
           <li key={item.id}>
-            <div><b>{tr(item.title)}</b><small>{tr(`news.item.${item.id}`)}</small></div>
+            <div><b>{tr(item.title)}</b><small>{tr(`news.item.${item.id}`, QUOTED[item.id] ? { section: tr(QUOTED[item.id]) } : undefined)}</small></div>
             <button type="button" className="btn btn-soft" aria-label={tr('news.openAria', { what: tr(item.title) })} onClick={() => onNavigate(item.tab)}>
               {tr('news.open')} <ChevronRight size={15} aria-hidden="true" />
             </button>
           </li>
         ))}
       </ul>
-      <div className="extra-buttons"><button type="button" className="btn btn-primary" onClick={close}>{tr('news.close')}</button></div>
+      <div className="extra-buttons">{!all && NEWS_ITEMS.length > NEWS_FIRST && <button type="button" className="btn btn-soft" onClick={() => setAll(true)}>{tr('news.showAll', { count: NEWS_ITEMS.length })}</button>}
+        <button type="button" className="btn btn-primary" onClick={close}>{tr('news.close')}</button></div>
     </section>
   );
 }

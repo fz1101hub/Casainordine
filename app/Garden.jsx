@@ -5,7 +5,9 @@
 // I promemoria li manda il lavoro giornaliero (lib/garden-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Sprout, CalendarCheck, CalendarDays, Clock, BellOff, Pencil, Trash2, Plus, Info, Check, NotebookPen, ShoppingBasket, ShieldAlert, LayoutGrid, Archive, RotateCcw, Camera, CloudSun, Snowflake, CloudRain, Search } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { showForm } from './form-focus';
+import { readFailed } from './read-state';
 import ShowMore from './ShowMore';
 import OlderHistory from './OlderHistory';
 import { historyStart, mergeById } from '../lib/history-window.mjs';
@@ -87,7 +89,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [plants, setPlants] = useState([]), [tasks, setTasks] = useState([]), [log, setLog] = useState([]);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [form, setForm] = useState(blankPlant());
   const [proposal, setProposal] = useState([]);
   const [open, setOpen] = useState({});              // piante aperte
@@ -130,7 +132,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!fresh()) return;
     if (list.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow),{error:true});
+      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(list.error, trNow),{error:true}); }
       return;
     }
     const ids = (list.data || []).map(p => p.id);
@@ -170,7 +172,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     setDocs(attached);
   }, [client, demo, homeId, user?.id, attachDocuments, beginLoad, notifyNow, trNow]);
 
-  useEffect(() => { setPlants([]); setTasks([]); setLog([]); setStock([]); setShopping([]); setForm(blankPlant()); setProposal([]); setTaskForm(null); setExtra(null); setLogForm(null); setPhotos([]); setDocs({}); setPhotoForm(null); load(); }, [load]);
+  useEffect(() => { setMissing(null); setPlants([]); setTasks([]); setLog([]); setStock([]); setShopping([]); setForm(blankPlant()); setProposal([]); setTaskForm(null); setExtra(null); setLogForm(null); setPhotos([]); setDocs({}); setPhotoForm(null); load(); }, [load]);
 
   const plantsById = useMemo(() => new Map(plants.map(p => [p.id, p])), [plants]);
   const activePlants = useMemo(() => plants.filter(p => !p.ended_on), [plants]);
@@ -293,7 +295,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       // Intervento nuovo: la prossima data si calcola adesso, dai mesi e dalla frequenza scelti
       // (la proposta può essere stata cambiata dopo che era stata preparata).
       const result = normalizeTask({ ...item, next_on: null }, today);
-      if (result.error) { onNotify(tr(result.error)); return null; }
+      if (result.error) { onNotify(tr(result.error),{error:true}); return null; }
       rows.push({ ...result.value, plant_id: plantId });
     }
     if (!rows.length) return [];
@@ -308,7 +310,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   async function savePlant(event) {
     event.preventDefault();
     const result = normalizePlant(form);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     const chosen = form.id ? [] : proposal.filter(p => p.use);
     for (const item of chosen) { const check = normalizeTask(item, today); if (check.error) { onNotify(`${item.title || tr('garden.taskTitle')}: ${tr(check.error)}`); return; } }
     if (!form.id && plants.length >= GARDEN_LIMITS.plantsPerSpace) { onNotify(tr('garden.error.limit'),{error:true}); return; }
@@ -343,7 +345,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     setForm({ id: plant.id, preset: plant.preset || '', name: plant.name, kind: plant.kind, location: plant.location || '', notes: plant.notes || '',
       planted_on: plant.planted_on || '', harvest_days: plant.harvest_days ? String(plant.harvest_days) : '', bed: plant.bed || '', family: plant.family || '', ended_on: plant.ended_on || null });
     setProposal([]);
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    showForm('garden-form');
   }
 
   async function deletePlant(plant) {
@@ -377,7 +379,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     // Mesi o frequenza cambiati: la prossima data si ricalcola dall'ultima volta.
     const changed = old && (String(old.months) !== String(input.months) || Number(old.every_days) !== Number(input.every_days));
     const result = normalizeTask({ ...input, last_done_on: old?.last_done_on || null, next_on: old && !changed ? old.next_on : null }, today);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     setWorking(true);
     try {
       if (!id) {
@@ -416,7 +418,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     query = task.next_on ? query.eq('next_on', task.next_on) : query.is('next_on', null);
     const { data, error } = await query.select('id');
     if (error) { onNotify(friendlyError(error, tr),{error:true}); return false; }
-    if (!data?.length) { onNotify(tr('v32.flow.changedByOther')); await load(); return false; }
+    if (!data?.length) { onNotify(tr('v32.flow.changedByOther'),{error:true}); await load(); return false; }
     setTasks(list => list.map(t => (t.id === task.id ? { ...t, ...patch } : t)));
     return true;
   }
@@ -526,7 +528,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     event.preventDefault();
     const { plantId, photo, ...input } = logForm;
     const result = normalizeLog(input, today);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     setWorking(true);
     try {
       const written = await writeLog(plantId, result.value);
@@ -572,7 +574,8 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 
   return <div className="extra-main garden">
     <div className="page-heading"><div><div className="eyebrow">{tr('garden.eyebrow')}</div><h1>{tr('nav.garden')}</h1><p>{tr('garden.help')}</p></div></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('garden.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('garden.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('garden.demo')}</p></div>}
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('garden.readOnly')}</p></div>}
     {!missing && <div className="extra-layout">
@@ -630,7 +633,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 
         <h2 className="garden-form-title"><Sprout size={19} /> {tr(form.id ? 'garden.editPlant' : 'garden.newPlant')}</h2>
         {!writable ? <p className="muted">{tr('garden.readOnly')}</p> :
-        <form className="extra-form" onSubmit={savePlant}>
+        <form id="garden-form" className="extra-form" onSubmit={savePlant}>
           {!form.id && <div className="garden-climate">
             <Field label={tr('garden.climate')}><select value={climate} onChange={e => saveClimate(e.target.value)}>{CLIMATES.map(c => <option key={c} value={c}>{tr('garden.climate.' + c)}</option>)}</select></Field>
             <small className="muted">{tr('garden.climateHelp')}</small>
@@ -835,8 +838,4 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.garden.json).
-export default function Garden(props) {
-  const { t } = useLanguage();
-  const ready = useSection('garden');
-  return ready ? <GardenSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('garden', GardenSection);

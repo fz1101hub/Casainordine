@@ -1,6 +1,7 @@
 import { getAdmin,json,scheduledCallAuthorized } from '../../../../lib/server.mjs';
 import { syncConnection } from '../../../../lib/mail-sync.mjs';
 import { MAIL_BUCKET } from '../../../../lib/mail-core.mjs';
+import { runCron } from '../../../../lib/cron-run.mjs';
 export const runtime='nodejs';
 // Piano Hobby di Vercel: funzioni fino a 300 secondi e cron una sola volta al giorno.
 export const maxDuration=300;
@@ -10,6 +11,10 @@ export async function GET(request){
   let admin;
   try{admin=getAdmin();}catch{return json({error:'databaseConfig'},503);}
   if(!(await scheduledCallAuthorized(request,admin)))return json({error:'unauthorized'},401);
+  const {status,body}=await runCron(admin,'mail',()=>readMailboxes(admin));
+  return json(body,status);
+}
+async function readMailboxes(admin){
   const started=Date.now();
   // Equità: si parte dalle caselle tentate meno di recente (last_attempt_at, migrazione v3.3).
   // Prima l'ordine era sull'ultima sincronizzazione RIUSCITA, quindi poche caselle sempre in
@@ -20,7 +25,7 @@ export async function GET(request){
     // Migrazione v3.3 non ancora eseguita: comportamento precedente.
     ({data,error}=await admin.from('mail_connections').select('*').neq('status','reconnect').order('last_sync_at',{ascending:true,nullsFirst:true}).limit(8));
   }
-  if(error)return json({error:'connectionsLoad'},500);
+  if(error)return {status:500,body:{error:'connectionsLoad',detail:String(error.message).slice(0,160)}};
   const results=[];
   for(const c of data||[]){
     // Il cron gira una volta al giorno: si elaborano più caselle possibile lasciando un minuto
@@ -53,5 +58,6 @@ export async function GET(request){
   const historyCutoff=new Date(Date.now()-365*86400000).toISOString();
   await admin.from('mail_payment_evidence').delete().eq('status','pending').lt('created_at',receiptsCutoff);
   await admin.from('mail_payment_evidence').delete().in('status',['dismissed','confirmed','auto_confirmed']).lt('created_at',historyCutoff);
-  return json({ok:results.every(x=>!x.error),connections:results.length,documents_found:results.reduce((n,x)=>n+x.imported,0),payment_candidates:results.reduce((n,x)=>n+(x.payment_candidates||0),0),payments_confirmed:results.reduce((n,x)=>n+(x.payments_confirmed||0),0),expired_documents:expired,failures:results.filter(x=>x.error).length});
+  const failures=results.filter(x=>x.error).length;
+  return {status:200,body:{ok:!failures,errors:failures?[`${failures} caselle su ${results.length} non lette`]:[],connections:results.length,documents_found:results.reduce((n,x)=>n+x.imported,0),payment_candidates:results.reduce((n,x)=>n+(x.payment_candidates||0),0),payments_confirmed:results.reduce((n,x)=>n+(x.payments_confirmed||0),0),expired_documents:expired,failures}};
 }

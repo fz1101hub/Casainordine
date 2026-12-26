@@ -123,20 +123,21 @@ test('avviso del mattino: a chi tocca, o a chi ha scritto la faccenda se tocca a
       { ...dishes, id: 'vecchia', title: 'Troppo vecchia', next_on: '2026-12-10' },
       { ...dishes, id: 'ex', title: 'Ex membro', people: [{ name: 'Dora', user_id: 'dora' }], turn: 0 },
     ],
-    home_members: [{ home_id: 'h1', user_id: 'anna' }, { home_id: 'h1', user_id: 'carlo' }],
+    home_members: [{ home_id: 'h1', user_id: 'anna', role: 'owner' }, { home_id: 'h1', user_id: 'carlo', role: 'viewer' }],
     user_language_preferences: [{ user_id: 'carlo', language: 'en' }],
   };
   const counts = { errors: [] };
   await processChoreAlerts(fakeAdmin(tables), today, counts);
   assert.deepEqual(counts.errors, []);
-  assert.deepEqual(tables.user_alerts.map(a => [a.user_id, a.reference_id, a.event_date]).sort(), [['anna', 'bagno', '2026-12-23'], ['carlo', 'piatti', today]]);
+  assert.deepEqual(tables.user_alerts.map(a => [a.user_id, a.reference_id, a.event_date]).sort(), [['anna', 'bagno', '2026-12-23'], ['anna', 'ex', today], ['carlo', 'piatti', today]]);
+  assert.equal(tables.user_alerts.find(a => a.reference_id === 'ex').title, 'Oggi tocca a Dora: Ex membro', 'chi tocca non è più nella casa: lo sa chi può farla');
   assert.equal(tables.user_alerts.find(a => a.reference_id === 'piatti').title, 'Your turn today: Lavastoviglie');
   const forAnna = tables.user_alerts.find(a => a.reference_id === 'bagno');
   assert.equal(forAnna.title, 'Oggi tocca a Luca: Bagno', 'tocca a Luca (senza account): avvisata chi ha scritto la faccenda');
   assert.match(forAnna.body, /^Era prevista il /);
   assert.ok(tables.user_alerts.every(a => a.kind === 'chore'));
   await processChoreAlerts(fakeAdmin(tables), today, { errors: [] });
-  assert.equal(tables.user_alerts.length, 2, 'rilanciato non duplica; l\'ex membro non riceve niente');
+  assert.equal(tables.user_alerts.length, 3, 'rilanciato non duplica; l\'ex membro non riceve niente');
   const missing = { errors: [] };
   await processChoreAlerts(fakeAdmin({ error: { home_chores: { code: 'PGRST205', message: 'missing' } } }), today, missing);
   assert.deepEqual(missing.errors, []);

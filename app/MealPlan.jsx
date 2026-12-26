@@ -5,7 +5,8 @@
 // le Scorte: quelli da comprare si aggiungono alla lista solo dopo la conferma (lib/meals.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { UtensilsCrossed, CalendarClock, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Copy, ShoppingBasket, X, Info } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem, withSection } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
@@ -27,7 +28,7 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
   const today = todayRome();
   const [monday, setMonday] = useState(() => weekStart(todayRome()));
   const [meals, setMeals] = useState([]), [stock, setStock] = useState([]);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [form, setForm] = useState(null), [skip, setSkip] = useState({});
   const writable = demo || canWrite;
   const days = useMemo(() => weekDays(monday), [monday]);
@@ -46,10 +47,10 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
     ]);
     if (!fresh()) return;
     setLoading(false);
-    if (m.error) { if (MISSING_TABLE.has(m.error.code)) setMissing(true); else notifyNow(friendlyError(m.error, trNow), { error: true }); return; }
+    if (m.error) { if (MISSING_TABLE.has(m.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(m.error, trNow), { error: true }); } return; }
     setMissing(false); setMeals(m.data || []); setStock(s.error ? [] : s.data || []);
   }, [client, demo, homeId, user?.id, monday, beginLoad, notifyNow, trNow]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { setMissing(null); load(); }, [load]);
   useEffect(() => { setForm(null); setSkip({}); }, [homeId]);
 
   const weekMeals = useMemo(() => meals.filter(m => days.includes(m.on_date)), [meals, days]);
@@ -63,8 +64,9 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
   const soon = useMemo(() => foodForWeek(stock, meals, monday, today), [stock, meals, monday, today]);
   const stockTexts = useSection(soon.length ? 'stock' : null);
   const soonAmount = entry => (stockTexts ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(entry.qty)} ${tr((entry.qty === 1 ? 'stock.unitOne.' : 'stock.unit.') + entry.item.unit)}` : '');
+  const openForm = value => setForm({ ...value, at: value.on_date });
   function cookWith(entry) {
-    setForm({ ...blank(entry.day, mealsOfDay(weekMeals, entry.day).some(m => m.slot === 'dinner') ? 'lunch' : 'dinner'),
+    openForm({ ...blank(entry.day, mealsOfDay(weekMeals, entry.day).some(m => m.slot === 'dinner') ? 'lunch' : 'dinner'),
       ingredients: [{ name: entry.item.name, qty: soonAmount(entry).slice(0, MEAL_LIMITS.qty) }, { name: '', qty: '' }] });
   }
   const ingredientsText = meal => (meal.ingredients || []).map(i => (i.qty ? `${i.name} (${i.qty})` : i.name)).join(', ');
@@ -152,10 +154,35 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
 
   const statusText = n => (n.status === 'list' ? tr('meals.status.list') : n.status === 'stock' ? tr('meals.status.stock') : n.low ? tr('meals.status.low') : tr('meals.status.buy'));
 
+  // Il modulo resta nel giorno in cui si è aperto (form.at) finché non si salva o si annulla: seguiva il campo della data,
+  // e mentre la si scriveva da tastiera spariva con tutto quello che c'era dentro (audit del 25 dicembre 2026).
+  const mealForm = form && <form className="extra-form meal-form" onSubmit={save}>
+    <h3>{tr(form.id ? 'meals.editTitle' : 'meals.newTitle', { day: day(form.on_date || form.at) })}</h3>
+    <div className="extra-row">
+      <Field label={tr('meals.slotLabel')}><select value={form.slot} onChange={e => setForm(f => ({ ...f, slot: e.target.value }))}>{MEAL_SLOTS.map(s => <option key={s} value={s}>{tr('meals.slot.' + s)}</option>)}</select></Field>
+      <Field label={tr('meals.day')}><input type="date" required value={form.on_date} onChange={e => setForm(f => ({ ...f, on_date: e.target.value }))} /></Field>
+    </div>
+    <Field label={tr('meals.dish')}><input required minLength={2} maxLength={MEAL_LIMITS.title} list="meal-dishes" value={form.title} placeholder={tr('meals.dishPlaceholder')} onChange={e => setTitle(e.target.value)} /></Field>
+    <datalist id="meal-dishes">{dishes.map(d => <option key={d.id} value={d.title} />)}</datalist>
+    <fieldset className="meal-ingredients"><legend>{tr('meals.ingredients')}</legend>
+      {form.ingredients.map((item, i) => <div key={i} className="meal-ingredient">
+        <Field label={tr('meals.ingredientName', { number: i + 1 })}><input maxLength={MEAL_LIMITS.name} value={item.name} onChange={e => setIngredient(i, { name: e.target.value })} /></Field>
+        <Field label={tr('meals.ingredientQty', { number: i + 1 })}><input maxLength={MEAL_LIMITS.qty} value={item.qty} placeholder={tr('meals.qtyPlaceholder')} onChange={e => setIngredient(i, { qty: e.target.value })} /></Field>
+        {form.ingredients.length > 1 && <button type="button" className="icon-button danger" aria-label={tr('meals.removeIngredient', { number: i + 1 })} title={tr('meals.removeIngredient', { number: i + 1 })} onClick={() => setForm(f => ({ ...f, ingredients: f.ingredients.filter((_, n) => n !== i) }))}><X size={15} /></button>}
+      </div>)}
+      {form.ingredients.length < MEAL_LIMITS.ingredients && <button type="button" className="btn btn-soft" onClick={() => setForm(f => ({ ...f, ingredients: [...f.ingredients, { name: '', qty: '' }] }))}><Plus size={14} /> {tr('meals.addIngredient')}</button>}
+      <small className="muted">{tr('meals.ingredientsHelp')}</small>
+    </fieldset>
+    <Field label={tr('meals.notes')}><input maxLength={MEAL_LIMITS.notes} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></Field>
+    <div className="extra-buttons"><button className="btn btn-primary" disabled={working}>{tr(form.id ? 'meals.saveChanges' : 'meals.save')}</button>
+      <button type="button" className="btn btn-soft" onClick={() => setForm(null)}>{tr('meals.cancel')}</button></div>
+  </form>;
+
   return <section className="panel hub-panel meal-plan">
     <h2><UtensilsCrossed size={19} /> {tr('meals.title')}</h2>
     <p className="muted">{tr('meals.help')}</p>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('meals.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('meals.migration')}</p></div>}
     {!missing && <>
       <div className="meal-week">
         <button type="button" className="icon-button" aria-label={tr('meals.previousWeek')} title={tr('meals.previousWeek')} onClick={() => setMonday(m => addDaysISO(m, -7))}><ChevronLeft size={18} /></button>
@@ -176,40 +203,20 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
           const list = mealsOfDay(weekMeals, iso);
           return <li key={iso} className={iso === today ? 'meal-today' : ''}>
             <div className="meal-day-head"><b>{day(iso)}{iso === today ? ` · ${tr('meals.today')}` : ''}</b>
-              {writable && <button type="button" className="btn btn-soft" aria-label={tr('meals.addAria', { day: day(iso) })} onClick={() => setForm(blank(iso, list.some(m => m.slot === 'dinner') ? 'lunch' : 'dinner'))}><Plus size={14} /> {tr('meals.add')}</button>}</div>
+              {writable && <button type="button" className="btn btn-soft" aria-label={tr('meals.addAria', { day: day(iso) })} onClick={() => openForm(blank(iso, list.some(m => m.slot === 'dinner') ? 'lunch' : 'dinner'))}><Plus size={14} /> {tr('meals.add')}</button>}</div>
             {!list.length ? <small className="muted">{tr('meals.dayEmpty')}</small> : <ul>{list.map(meal => <li key={meal.id}>
               <div><span className="meal-slot">{tr('meals.slot.' + meal.slot)}</span> <b>{meal.title}</b>
                 {meal.ingredients?.length > 0 && <small>{ingredientsText(meal)}</small>}
                 {meal.notes && <small>{meal.notes}</small>}</div>
               {writable && <span className="extra-buttons">
-                <button type="button" className="icon-button" aria-label={tr('meals.editAria', { title: meal.title, day: day(meal.on_date) })} title={tr('meals.edit')} onClick={() => setForm({ ...meal, ingredients: [...(meal.ingredients || []).map(i => ({ name: i.name, qty: i.qty || '' })), { name: '', qty: '' }] })}><Pencil size={15} /></button>
+                <button type="button" className="icon-button" aria-label={tr('meals.editAria', { title: meal.title, day: day(meal.on_date) })} title={tr('meals.edit')} onClick={() => openForm({ ...meal, ingredients: [...(meal.ingredients || []).map(i => ({ name: i.name, qty: i.qty || '' })), { name: '', qty: '' }] })}><Pencil size={15} /></button>
                 <button type="button" className="icon-button danger" aria-label={tr('meals.deleteAria', { title: meal.title, day: day(meal.on_date) })} title={tr('meals.delete')} onClick={() => remove(meal)}><Trash2 size={15} /></button>
               </span>}
             </li>)}</ul>}
-            {form && form.on_date === iso && <form className="extra-form meal-form" onSubmit={save}>
-              <h3>{tr(form.id ? 'meals.editTitle' : 'meals.newTitle', { day: day(iso) })}</h3>
-              <div className="extra-row">
-                <Field label={tr('meals.slotLabel')}><select value={form.slot} onChange={e => setForm(f => ({ ...f, slot: e.target.value }))}>{MEAL_SLOTS.map(s => <option key={s} value={s}>{tr('meals.slot.' + s)}</option>)}</select></Field>
-                <Field label={tr('meals.day')}><input type="date" required value={form.on_date} onChange={e => setForm(f => ({ ...f, on_date: e.target.value }))} /></Field>
-              </div>
-              <Field label={tr('meals.dish')}><input required minLength={2} maxLength={MEAL_LIMITS.title} list="meal-dishes" value={form.title} placeholder={tr('meals.dishPlaceholder')} onChange={e => setTitle(e.target.value)} /></Field>
-              <datalist id="meal-dishes">{dishes.map(d => <option key={d.id} value={d.title} />)}</datalist>
-              <fieldset className="meal-ingredients"><legend>{tr('meals.ingredients')}</legend>
-                {form.ingredients.map((item, i) => <div key={i} className="meal-ingredient">
-                  <Field label={tr('meals.ingredientName', { number: i + 1 })}><input maxLength={MEAL_LIMITS.name} value={item.name} onChange={e => setIngredient(i, { name: e.target.value })} /></Field>
-                  <Field label={tr('meals.ingredientQty', { number: i + 1 })}><input maxLength={MEAL_LIMITS.qty} value={item.qty} placeholder={tr('meals.qtyPlaceholder')} onChange={e => setIngredient(i, { qty: e.target.value })} /></Field>
-                  {form.ingredients.length > 1 && <button type="button" className="icon-button danger" aria-label={tr('meals.removeIngredient', { number: i + 1 })} title={tr('meals.removeIngredient', { number: i + 1 })} onClick={() => setForm(f => ({ ...f, ingredients: f.ingredients.filter((_, n) => n !== i) }))}><X size={15} /></button>}
-                </div>)}
-                {form.ingredients.length < MEAL_LIMITS.ingredients && <button type="button" className="btn btn-soft" onClick={() => setForm(f => ({ ...f, ingredients: [...f.ingredients, { name: '', qty: '' }] }))}><Plus size={14} /> {tr('meals.addIngredient')}</button>}
-                <small className="muted">{tr('meals.ingredientsHelp')}</small>
-              </fieldset>
-              <Field label={tr('meals.notes')}><input maxLength={MEAL_LIMITS.notes} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></Field>
-              <div className="extra-buttons"><button className="btn btn-primary" disabled={working}>{tr(form.id ? 'meals.saveChanges' : 'meals.save')}</button>
-                <button type="button" className="btn btn-soft" onClick={() => setForm(null)}>{tr('meals.cancel')}</button></div>
-            </form>}
+            {form && form.at === iso && mealForm}
           </li>;
         })}</ol>
-        {form && !days.includes(form.on_date) && <p className="muted">{tr('meals.formOtherWeek')}</p>}
+        {form && !days.includes(form.at) && <><p className="muted">{tr('meals.formOtherWeek')}</p>{mealForm}</>}
         <div className="meal-shopping">
           <h3><ShoppingBasket size={16} /> {tr('meals.shoppingTitle')}</h3>
           {!needs.length ? <p className="muted">{tr('meals.shoppingEmpty')}</p> : <>
@@ -228,8 +235,4 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
 }
 
 // I testi arrivano quando si apre la lista della spesa (lib/i18n-dicts/<lingua>.meals.json).
-export default function MealPlan(props) {
-  const { t } = useLanguage();
-  const ready = useSection('meals');
-  return ready ? <MealPlanSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('meals', MealPlanSection);

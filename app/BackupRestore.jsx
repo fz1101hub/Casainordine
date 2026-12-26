@@ -23,7 +23,7 @@ export default function BackupRestore({ client, user, homeId, canWrite, onNotify
     event.target.value = '';
     if (!file || busy) return;
     const zip = looksLikeZip(file);
-    if (file.size > (zip ? MAX_ZIP_BYTES : MAX_BYTES)) { onNotify(tr(zip ? 'extra.restore.error.tooBigZip' : 'extra.restore.error.tooBig')); return; }
+    if (file.size > (zip ? MAX_ZIP_BYTES : MAX_BYTES)) { onNotify(tr(zip ? 'extra.restore.error.tooBigZip' : 'extra.restore.error.tooBig'),{error:true}); return; }
     setState({ stage: 'reading' });
     try {
       let backup;

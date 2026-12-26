@@ -94,7 +94,7 @@ try {
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
 
   // 2025: confronto con il 2024 (niente).
-  await main.getByLabel(tr('year.year')).selectOption('2025');
+  await main.getByRole('combobox', { name: tr('year.year') }).selectOption('2025');
   await main.getByText(tr('year.title', { year: 2025 })).first().waitFor({ timeout: 8000 });
   await page.waitForTimeout(1200);
   t = await text();

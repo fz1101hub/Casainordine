@@ -7,6 +7,7 @@ import {browserLanguage,DEFAULT_LANGUAGE,MAIN_TEXTS,SECTIONS,formatDate,formatMo
 // Con la pagina arrivano solo i testi dell'accesso; quelli del resto dell'app (<lingua>.main.json)
 // quando serve l'app (useMainTexts, app/page.jsx).
 import italian from '../lib/i18n-dicts/it.json';
+import {keepTrying} from '../lib/keep-trying.mjs';
 
 const dictionaries={it:italian};
 function loadDictionary(lang){
@@ -96,15 +97,17 @@ export function LanguageProvider({children}){
   return()=>{active=false;requests.current++;subscription.unsubscribe();};
  },[]);
  const [,setLoaded]=useState(0);
+ // I testi non arrivano (senza rete): si riprova da soli e dopo due volte la pagina lo dice (app/page.jsx).
+ const [textsFailed,setTextsFailed]=useState(false);
  useEffect(()=>{
   if(typeof document!=='undefined')document.documentElement.lang=language;
   const main=mainWanted&&!sections[language+'.'+MAIN_TEXTS];
   if(dictionaries[language]&&!main)return;
-  let active=true;
-  const done=()=>{if(active)setLoaded(n=>n+1);};
-  if(!dictionaries[language])loadDictionary(language).then(done).catch(()=>{});
-  if(main)loadSection(language,MAIN_TEXTS).then(done).catch(()=>{});
-  return()=>{active=false;};
+  const options={onDone:()=>{setTextsFailed(false);setLoaded(n=>n+1);},onFail:tries=>{if(tries>1)setTextsFailed(true);}};
+  const stops=[];
+  if(!dictionaries[language])stops.push(keepTrying(()=>loadDictionary(language),options));
+  if(main)stops.push(keepTrying(()=>loadSection(language,MAIN_TEXTS),options));
+  return()=>stops.forEach(stop=>stop());
  },[language,mainWanted]);
  const wantMainTexts=useCallback(()=>setMainWanted(true),[]);
  const setLanguage=useCallback(async(code)=>{
@@ -142,32 +145,47 @@ export function LanguageProvider({children}){
  const value=useMemo(()=>({
   language,locale:localeFor(language),languages:LANGUAGES,...formatters,setLanguage,
   saveError:saveFailed?formatters.t('settings.language.error'):'',
-  mainReady,wantMainTexts
- }),[language,formatters,setLanguage,saveFailed,mainReady,wantMainTexts]);
+  mainReady,wantMainTexts,textsFailed
+ }),[language,formatters,setLanguage,saveFailed,mainReady,wantMainTexts,textsFailed]);
  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 // Scarica i testi di una sezione (oggi solo v20) nella lingua scelta; restituisce true quando ci sono.
 // section vuota (null): niente da caricare (per i riquadri della Home che servono solo a volte).
-export function useSection(section){
+export function useSection(section){return useSectionTexts(section).ready;}
+// {ready, failed}: failed dopo due tentativi non riusciti. Si continua a riprovare da soli (lib/keep-trying.mjs): prima
+// senza rete la sezione restava su «Caricamento…» per sempre.
+function useSectionTexts(section){
  const {language}=useLanguage();
  const id=language+'.'+section;
- const [,setLoaded]=useState(0);
+ const [,setLoaded]=useState(0),[failedId,setFailedId]=useState('');
  useEffect(()=>{
-  if(!section||sections[id])return;
-  let active=true;
-  loadSection(language,section).then(()=>{if(active)setLoaded(n=>n+1);}).catch(()=>{});
-  return()=>{active=false;};
+  if(!section||sections[id])return undefined;
+  return keepTrying(()=>loadSection(language,section),{onDone:()=>{setFailedId('');setLoaded(n=>n+1);},onFail:tries=>{if(tries>1)setFailedId(id);}});
  },[id,language,section]);
- return !section||Boolean(sections[id]);
+ const ready=!section||Boolean(sections[id]);
+ return {ready,failed:!ready&&failedId===id};
+}
+export function SectionLoading(){const {t}=useLanguage();return <p className="import-progress" role="status">{t('general.loading')}</p>;}
+// Una parte dell'app (o i suoi testi, o i suoi dati) che non si è caricata: si dice e, se serve, si può riprovare.
+export function LoadProblem({onRetry,text='general.loadFailed'}){
+ const {t}=useLanguage();
+ return <div className="panel load-problem" role="alert"><p>{t(text)}</p><button type="button" className="btn btn-soft" onClick={onRetry||(()=>window.dispatchEvent(new Event('online')))}>{t('general.retry')}</button></div>;
 }
 // Una sezione che si apre a parte con i suoi testi (lib/i18n-dicts/<lingua>.<sezione>.json): finché non
 // sono arrivati si vede «Caricamento…». Così i testi delle sezioni non pesano sulla prima pagina
 // (scripts/prove-telefono-lento.mjs, limite del JavaScript della prima visita).
-export function withSection(section,Component){
+// options.loading, options.failed: che cosa si vede mentre arrivano i testi e se non arrivano (ricevono le proprietà).
+export function withSection(section,Component,{loading:Loading=SectionLoading,failed:Failed=LoadProblem}={}){
  function SectionTexts(props){
-  const ready=useSection(section);
-  const {t}=useLanguage();
-  return ready?<Component {...props}/>:<p className="import-progress" role="status">{t('general.loading')}</p>;
+  const {ready,failed}=useSectionTexts(section);
+  const current=useLanguage();
+  // Cambiando lingua la sezione resta aperta, nella lingua di prima, finché non arrivano i testi nuovi: prima si
+  // chiudeva e quello che si stava scrivendo spariva (audit del 25 dicembre 2026).
+  const [shown,setShown]=useState(null);
+  if(ready&&shown!==current)setShown(current);
+  const value=ready?current:shown;
+  if(value)return <LanguageContext.Provider value={value}><Component {...props}/></LanguageContext.Provider>;
+  return failed?<Failed {...props}/>:<Loading {...props}/>;
  }
  SectionTexts.displayName=`WithSection(${section})`;
  return SectionTexts;
@@ -182,10 +200,10 @@ export function preloadMainTexts(){
 // lingua scelta. Resta true anche se poi si cambia lingua: intanto si vede l'italiano, come per il
 // dizionario principale, invece di chiudere e riaprire l'app.
 export function useMainTexts(){
- const {mainReady,wantMainTexts}=useLanguage();
+ const {mainReady,wantMainTexts,textsFailed}=useLanguage();
  const [seen,setSeen]=useState(false);
  if(mainReady&&!seen)setSeen(true);
- return {ready:seen||mainReady,start:wantMainTexts};
+ return {ready:seen||mainReady,start:wantMainTexts,failed:textsFailed};
 }
 // Una pagina che usa i testi del resto dell'app (per esempio la prova in /prova): finché non sono
 // arrivati si vede «Caricamento…».

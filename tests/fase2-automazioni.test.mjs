@@ -66,7 +66,8 @@ test('Rinnovi: avviso dal giorno scelto, anche se il controllo di quel giorno è
   ];
   const rule = { kind: 'contract_renewal', days_before: 20 };
   const items = simulateAutomation(rule, { contracts }, TODAY);
-  assert.deepEqual(items.map(i => [i.reference_id, i.fire_on, i.event_date]), [['c1', TODAY, '2026-12-12'], ['c2', '2027-02-09', '2027-03-01']]);
+  assert.deepEqual(items.map(i => [i.reference_id, i.fire_on, i.event_date]), [['c1', TODAY, '2026-11-22'], ['c2', '2027-02-09', '2027-02-09']]);
+  assert.deepEqual(automationEventsToday({ ...rule, days_before: 7 }, { contracts }, '2026-12-05').map(i => i.event_date), ['2026-12-05'], 'una seconda regola sullo stesso contratto ha il suo avviso');
   assert.deepEqual(automationEventsToday(rule, { contracts }, TODAY).map(i => i.reference_id), ['c1'], 'c1 entrava nella finestra il 22: scatta oggi');
   assert.deepEqual(automationEventsToday(rule, { contracts }, '2026-11-25').map(i => i.reference_id), ['c1'], 'un giorno di controllo saltato non perde l’avviso');
   assert.deepEqual(simulateAutomation({ ...rule, service_match: 'internet' }, { contracts }, TODAY).map(i => i.reference_id), ['c2']);
@@ -172,7 +173,7 @@ test('Controllo programmato: avvisi a chi devono arrivare, una volta sola, nella
   assert.deepEqual(got, [
     ['anna', 'automation', 'b-casa', '2026-12-01'],
     ['bruno', 'automation', 'b-casa', '2026-12-01'],
-    ['bruno', 'automation', 'c1', '2026-12-10'],
+    ['bruno', 'automation', 'c1', '2026-11-10'],
     ['carla', 'automation', 'r-pers', '2026-11-22'],
   ], 'tutta la casa per «Care», solo Bruno per la sua regola, solo Carla per quella personale; niente dall’altra casa né dalla regola sospesa');
   assert.equal(tables.user_alerts.find(a => a.user_id === 'bruno' && a.reference_id === 'c1').title, 'Renewal coming up: Fibra');
@@ -183,7 +184,7 @@ test('Controllo programmato: avvisi a chi devono arrivare, una volta sola, nella
   tables.home_members = [{ home_id: 'h1', user_id: 'anna' }];
   tables.home_contracts[0].renewal_on = '2026-12-11';
   await processAutomations(admin, TODAY, { errors: [] });
-  assert.ok(!tables.user_alerts.some(a => a.user_id === 'bruno' && a.event_date === '2026-12-11'));
+  assert.ok(!tables.user_alerts.some(a => a.user_id === 'bruno' && a.event_date === '2026-11-11'));
 });
 
 test('Senza la migrazione il controllo programmato salta le automazioni senza errori', async () => {

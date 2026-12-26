@@ -7,7 +7,8 @@
 // impegno detraibile compaiono tra le proposte delle Spese detraibili.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Plus, Pencil, Trash2, Info, Check, Undo2, Wallet, Archive, RotateCcw } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { notifyDeleted } from './use-undo-delete';
@@ -30,7 +31,7 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
   // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [plans, setPlans] = useState([]), [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [planForm, setPlanForm] = useState(null), [gen, setGen] = useState(null), [itemForm, setItemForm] = useState(null), [payForm, setPayForm] = useState(null);
   const [open, setOpen] = useState({}), [agendaShown, setAgendaShown] = useState(30);
   const today = todayRome();
@@ -47,7 +48,7 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
     setLoading(true);
     const list = await selectAll(count => scope(client.from('payment_plans').select('*', count ? { count: 'exact' } : undefined)).order('title').order('id'));
     if (!fresh()) return;
-    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow),{error:true}); return; }
+    if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(list.error, trNow),{error:true}); } return; }
     const ids = (list.data || []).map(p => p.id);
     const rows = ids.length ? await selectIn((part, count) => client.from('payment_installments').select('*', count ? { count: 'exact' } : undefined).in('plan_id', part).order('due_on').order('id'), ids) : { data: [] };
     if (!fresh()) return;
@@ -55,7 +56,7 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
     if (rows.error) { notifyNow(friendlyError(rows.error, trNow),{error:true}); return; }
     setMissing(false); setPlans(list.data || []); setItems(rows.data || []);
   }, [client, demo, scope, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setPlans([]); setItems([]); setPlanForm(null); setGen(null); setItemForm(null); setPayForm(null); load(); }, [load]);
+  useEffect(() => { setMissing(null); setPlans([]); setItems([]); setPlanForm(null); setGen(null); setItemForm(null); setPayForm(null); load(); }, [load]);
   // Prova senza account: restano in questo browser.
   useEffect(() => {
     if (!demo || loading) return;
@@ -74,7 +75,7 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
     event.preventDefault();
     const { id, ...input } = planForm;
     const result = normalizePlan(input);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     if (!id && plans.length >= INST_LIMITS.plansPerSpace) { onNotify(tr('inst.error.plansLimit'),{error:true}); return; }
     setWorking(true);
     try {
@@ -148,7 +149,7 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
     event.preventDefault();
     const { id, planId, ...input } = itemForm;
     const result = normalizeInstallment(input);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     setWorking(true);
     try {
       if (id) {
@@ -286,7 +287,8 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
   return <div className="extra-main installments">
     <div className="page-heading"><div><div className="eyebrow">{tr('inst.eyebrow')}</div><h1>{tr('nav.installments')}</h1><p>{tr('inst.help')}</p></div></div>
     <div className="informative"><Info size={17} /><p>{tr('inst.legalNote')}</p></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('inst.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('inst.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('inst.demo')}</p></div>}
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('inst.readOnly')}</p></div>}
     {!missing && <div className="extra-layout">
@@ -331,8 +333,4 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.inst.json).
-export default function Installments(props) {
-  const { t } = useLanguage();
-  const ready = useSection('inst');
-  return ready ? <InstallmentsSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('inst', InstallmentsSection);

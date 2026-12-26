@@ -6,10 +6,12 @@
 // mattino lo manda il lavoro giornaliero (lib/chore-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Repeat, Check, ArrowLeftRight, Pencil, Trash2, Plus, Info, ArrowUp, X } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
 import { friendlyError } from '../lib/friendly-error.mjs';
+import { changedFields } from '../lib/changed-fields.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
@@ -28,7 +30,7 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
   const { t: tr, date, money } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [chores, setChores] = useState([]), [log, setLog] = useState([]);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const today = todayRome();
   const [form, setForm] = useState(null), [guest, setGuest] = useState(''), [swap, setSwap] = useState(null);
   const writable = demo || canWrite;
@@ -47,7 +49,7 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
     if (!fresh()) return;
     if (list.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow), { error: true });
+      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(list.error, trNow), { error: true }); }
       return;
     }
     const ids = (list.data || []).map(c => c.id);
@@ -58,7 +60,7 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
     if (done.error) { notifyNow(friendlyError(done.error, trNow), { error: true }); return; }
     setMissing(false); setChores(list.data || []); setLog(done.data || []);
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setChores([]); setLog([]); setForm(null); setSwap(null); load(); }, [load]);
+  useEffect(() => { setMissing(null); setChores([]); setLog([]); setForm(null); setSwap(null); load(); }, [load]);
 
   const sorted = useMemo(() => [...chores].sort((a, b) => a.next_on.localeCompare(b.next_on) || a.title.localeCompare(b.title)), [chores]);
   const everyLabel = n => (CHORE_EVERY.includes(Number(n)) ? tr(`chores.every.${n}`) : tr('chores.everyDays', { days: Number(n) }));
@@ -70,17 +72,27 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
   async function save(event) {
     event.preventDefault();
     if (!writable || !form) return;
-    const result = normalizeChore(form, { members, homeId, userId: user?.id });
+    // Un nome scritto ma non ancora «aggiunto» conta: prima si perdeva senza dirlo.
+    const pending = guest.replace(/\s+/g, ' ').trim().slice(0, CHORE_LIMITS.name);
+    const people = pending && !form.people.some(p => p.name.toLocaleLowerCase() === pending.toLocaleLowerCase()) ? [...form.people, { name: pending }] : form.people;
+    const result = normalizeChore({ ...form, people }, { members, homeId, userId: user?.id });
     if (result.error) { onNotify(tr(result.error), { error: true }); return; }
     if (!form.id && chores.length >= CHORE_LIMITS.chores) { onNotify(tr('chores.error.limit'), { error: true }); return; }
     setWorking(true);
     try {
       if (form.id) {
         if (!demo) {
-          const { error } = await client.from('home_chores').update(result.value).eq('id', form.id);
-          if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
-        }
-        setChores(list => list.map(c => (c.id === form.id ? { ...c, ...result.value } : c)));
+          // Solo ciò che è cambiato qui; turno, data e persone solo se nessuno li ha cambiati nel frattempo.
+          const was = form.original, patch = changedFields(was, result.value);
+          if (Object.keys(patch).length) {
+            let q = client.from('home_chores').update(patch).eq('id', form.id);
+            if (['turn', 'next_on', 'people'].some(k => k in patch)) q = q.eq('turn', was.turn).eq('next_on', was.next_on);
+            const { data, error } = await q.select('*');
+            if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
+            if (!data?.length) { onNotify(tr('v32.flow.changedByOther'), { error: true }); await load(); setForm(null); return; }
+            setChores(list => list.map(c => (c.id === form.id ? { ...c, ...data[0] } : c)));
+          }
+        } else setChores(list => list.map(c => (c.id === form.id ? { ...c, ...result.value } : c)));
         onNotify(tr('chores.updated', { title: result.value.title }));
       } else {
         let row;
@@ -114,13 +126,18 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
   async function done(chore) {
     if (!writable || working) return;
     const who = turnOf(chore);
+    // Già fatta oggi e il prossimo turno è più avanti: il pulsante è nello stesso posto e un secondo tocco segnava anche
+    // la persona dopo, con il suo compenso (audit del 25 dicembre 2026). Si chiede.
+    if (chore.next_on > today && log.some(l => l.chore_id === chore.id && l.done_on === today)
+      && !(await askConfirm(tr('chores.againConfirm', { title: chore.title, name: who.name, date: day(chore.next_on) }), { confirmLabel: tr('chores.againButton') }))) return;
     setWorking(true);
     try {
       let result;
       if (demo) result = { log_id: uid(), turn: (Number(chore.turn) + 1) % chore.people.length, next_on: nextAfterDone(chore, today), previous_turn: chore.turn, previous_next_on: chore.next_on };
       else {
-        const { data, error } = await markChoreDone(client, chore.id, today);
+        const { data, error } = await markChoreDone(client, chore.id, today, chore.next_on);
         if (error) { onNotify(friendlyError(error, tr), { error: true }); return; }
+        if (data?.already) { onNotify(tr('chores.already', { title: chore.title, name: data.by || '—' })); await load(); return; }
         result = data;
       }
       setChores(list => list.map(c => (c.id === chore.id ? { ...c, turn: result.turn, next_on: result.next_on } : c)));
@@ -171,7 +188,8 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
   return <section className="panel extra-panel chores">
     <h2><Repeat size={19} /> {tr('chores.title')}</h2>
     <p className="muted">{tr('chores.help')}</p>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('chores.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('chores.migration')}</p></div>}
     {!missing && <>
       {loading ? <p className="muted">{tr('general.loading')}</p> : !sorted.length ? <p className="muted">{tr('chores.empty')}</p> :
       <ul className="chore-list">{sorted.map(chore => {
@@ -189,7 +207,7 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
             {writable && <div className="extra-buttons">
               <button className="btn btn-primary" disabled={working} aria-label={tr('chores.doneAria', { title: chore.title, name: who?.name || '' })} onClick={() => done(chore)}><Check size={15} /> {tr('chores.done')}</button>
               {chore.people.length > 1 && <button className="btn btn-soft" aria-label={tr('chores.swapAria', { title: chore.title })} onClick={() => setSwap(s => (s?.id === chore.id ? null : { id: chore.id, index: '' }))}><ArrowLeftRight size={15} /> {tr('chores.swap')}</button>}
-              <button className="icon-button" aria-label={tr('chores.editAria', { title: chore.title })} title={tr('chores.edit')} onClick={() => { setForm({ ...blank(today), ...chore, reward: chore.reward_cents ? (chore.reward_cents / 100).toFixed(2) : '', people: chore.people.map(p => ({ ...p })) }); setSwap(null); }}><Pencil size={16} /></button>
+              <button className="icon-button" aria-label={tr('chores.editAria', { title: chore.title })} title={tr('chores.edit')} onClick={() => { setForm({ ...blank(today), ...chore, original: chore, reward: chore.reward_cents ? (chore.reward_cents / 100).toFixed(2) : '', people: chore.people.map(p => ({ ...p })) }); setSwap(null); }}><Pencil size={16} /></button>
               <button className="icon-button danger" aria-label={tr('chores.deleteAria', { title: chore.title })} title={tr('chores.delete')} onClick={() => remove(chore)}><Trash2 size={16} /></button>
             </div>}
           </div>
@@ -242,8 +260,4 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
 }
 
 // I testi arrivano quando si apre «Attività casa» (lib/i18n-dicts/<lingua>.chores.json).
-export default function Chores(props) {
-  const { t } = useLanguage();
-  const ready = useSection('chores');
-  return ready ? <ChoresSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('chores', ChoresSection);

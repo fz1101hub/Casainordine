@@ -181,8 +181,8 @@ try {
   await page.goto(`${BASE}/?invite=${inviteUrl.split('invite=')[1] || ''}`, { waitUntil: 'networkidle' });
   check(await login('luca@example.org', 'password-di-luca-lunga'), 'Luca entra dal collegamento dell\'invito');
   await go('Famiglia e inviti');
-  check((await page.getByLabel('Codice invito (dal collegamento ricevuto)').inputValue()) === (inviteUrl.split('invite=')[1] || 'x'), 'il codice dell\'invito è già compilato');
-  await page.getByRole('button', { name: 'Accetta invito' }).click();
+  check(await page.locator('.invite-box').isVisible() && await page.getByLabel('Codice invito (dal collegamento ricevuto)').count() === 0, 'l\'invito ha il suo riquadro, senza codici da capire');
+  await page.getByRole('button', { name: 'Accetta l\'invito' }).click();
   await page.waitForTimeout(1500);
   check(fake.rows('home_members').some(m => m.home_id === lake?.id && m.user_id === LUCA && m.role === 'viewer'), 'Luca è membro della casa, in sola lettura');
   check(/sola lettura a questa casa/.test(await page.locator('main').innerText()), 'l\'app dice a Luca che la casa è in sola lettura');
@@ -190,9 +190,7 @@ try {
   const lucaBills = await page.locator('main').innerText();
   check(/Acqua della casa al lago/.test(lucaBills), 'Luca vede le bollette della casa');
   check(!/Luce di casa|Gas di casa/.test(lucaBills), 'e non quelle personali di Anna');
-  await page.getByRole('button', { name: 'Aggiungi bolletta' }).first().click();
-  await page.waitForTimeout(500);
-  check(/sola lettura/.test(await toast()) && await page.locator('.modal').count() === 0, 'chi legge non può aggiungere bollette');
+  check(await page.locator('main').getByRole('button', { name: /Aggiungi bolletta|Segna pagata|Elimina|Modifica/ }).count() === 0, 'chi legge non vede i comandi per aggiungere, pagare, modificare o eliminare');
   await go('Famiglia e inviti');
   await page.getByRole('button', { name: 'Spazio personale', exact: true }).click();
   await page.waitForTimeout(800);

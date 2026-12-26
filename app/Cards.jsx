@@ -4,9 +4,11 @@
 // disegnano nel telefono (lib/barcode.mjs, qrcode); l'avviso lo manda lib/voucher-alerts.mjs.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Check, CreditCard, Info, Pencil, Plus, QrCode, RotateCcw, Ticket, Trash2, X } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
+import { useBackLayer } from './use-back';
 import { inertOutside } from './inert-outside';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
@@ -40,6 +42,7 @@ function Code({ code, format, label }) {
 // A tutto schermo per la cassa; lo schermo resta acceso finché è aperto (dove il telefono lo permette).
 function CodeDialog({ card, tr, onClose }) {
   const overlay = useRef(null), close = useRef(null);
+  useBackLayer(true, onClose);
   useEffect(() => {
     const release = inertOutside(overlay.current), before = document.activeElement;
     close.current?.focus();
@@ -57,7 +60,7 @@ function CodeDialog({ card, tr, onClose }) {
 function CardsSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, date, money } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
-  const [data, setData] = useState(EMPTY), [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [data, setData] = useState(EMPTY), [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [form, setForm] = useState(null), [use, setUse] = useState(null), [open, setOpen] = useState(null), [canScan, setCanScan] = useState(false);
   const today = todayRome(), writable = demo || canWrite, euro = value => money((Number(value) || 0) / 100);
   const day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -73,10 +76,10 @@ function CardsSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     if (!fresh()) return;
     setLoading(false);
     const error = cards.error || uses.error;
-    if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else notifyNow(friendlyError(error, trNow), { error: true }); return; }
+    if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(error, trNow), { error: true }); } return; }
     setMissing(false); setData({ cards: cards.data || [], uses: uses.data || [] });
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setData(EMPTY); setForm(null); setUse(null); setOpen(null); load(); }, [load]);
+  useEffect(() => { setMissing(null); setData(EMPTY); setForm(null); setUse(null); setOpen(null); load(); }, [load]);
 
   const groups = useMemo(() => cardGroups(data.cards, data.uses, today), [data, today]);
   const failed = error => { if (error) onNotify(friendlyError(error, tr), { error: true }); return Boolean(error); };
@@ -137,7 +140,7 @@ function CardsSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     {form.kind === 'loyalty' && <Field label={tr('cards.holder')}><input maxLength={CARD_LIMITS.holder} value={form.holder} onChange={e => set({ holder: e.target.value })} /></Field>}
     <div className="extra-row"><Field label={tr('cards.code')}><input maxLength={300} autoComplete="off" autoCapitalize="none" spellCheck={false} value={form.code} onChange={e => set({ code: e.target.value })} /></Field>
       <Field label={tr('cards.format')}><select value={form.code_format} onChange={e => set({ code_format: e.target.value })}><option value="">{tr('cards.format.auto')}</option>{CODE_FORMATS.map(f => <option key={f} value={f}>{tr('cards.format.' + f)}</option>)}</select></Field></div>
-    {canScan && <label className="btn btn-soft cards-scan"><Camera size={15} /> {tr('cards.scan')}<input type="file" accept="image/*" capture="environment" className="cards-file" onChange={scan} /></label>}
+    {canScan && <label className="btn btn-soft cards-scan"><Camera size={15} /> {tr('cards.scan')}<input type="file" accept="image/*" className="cards-file" onChange={scan} /></label>}
     <small className="muted">{tr('cards.codeHelp')}</small>
     {form.kind !== 'loyalty' && <Field label={tr(form.kind === 'gift' ? 'cards.amount' : 'cards.amountOptional')}><DecimalInput required={form.kind === 'gift'} min="0.01" max={CARD_LIMITS.maxCents / 100} value={form.amount} onChange={e => set({ amount: e.target.value })} /></Field>}
     <div className="extra-row"><Field label={tr('cards.expires')}><input type="date" value={form.expires_on} onChange={e => set({ expires_on: e.target.value })} /></Field>
@@ -169,7 +172,8 @@ function CardsSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 
   return <div className="extra-main cards">
     <div className="page-heading"><div><div className="eyebrow">{tr('cards.eyebrow')}</div><h1>{tr('nav.cards')}</h1><p>{tr('cards.help')}</p></div></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('cards.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('cards.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('cards.demo')}</p></div>}
     {!missing && (loading ? <p className="muted">{tr('general.loading')}</p> : <div className="extra-layout">
       <section className="panel extra-panel" aria-labelledby="cards-loyalty"><h2 id="cards-loyalty"><CreditCard size={19} /> {tr('cards.loyalty')}</h2>
@@ -185,7 +189,4 @@ function CardsSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 }
 
 // I testi arrivano quando si apre la sezione (lib/i18n-dicts/<lingua>.cards.json).
-export default function Cards(props) {
-  const { t } = useLanguage();
-  return useSection('cards') ? <CardsSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('cards', CardsSection);

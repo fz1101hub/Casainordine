@@ -9,6 +9,7 @@
 //   const valore = await askText(testo, { defaultValue: '10' }); // null se annullato
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from './LanguageProvider';
+import { useBackLayer } from './use-back';
 
 let show = null;
 const queue = [];
@@ -51,6 +52,7 @@ export function ConfirmHost() {
     if (queue.length) setTimeout(() => show?.(queue[0]), 0);
   }
   const cancel = () => close(item?.kind === 'text' ? null : false);
+  useBackLayer(Boolean(item), cancel);
   return <dialog ref={dialog} className="app-dialog" aria-labelledby="app-dialog-message"
     onCancel={event => { event.preventDefault(); cancel(); }}
     onClick={event => { if (event.target === dialog.current) cancel(); }}>

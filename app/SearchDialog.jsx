@@ -8,6 +8,7 @@ import {BILL_CATEGORIES} from '../lib/bill-categories.mjs';
 import {DOC_KINDS} from '../lib/family-documents.mjs';
 import {WASTE_KINDS} from '../lib/waste.mjs';
 import {inertOutside} from './inert-outside';
+import {useBackLayer} from './use-back';
 
 // Finestra della ricerca universale (Fase 2). Cerca solo nello spazio attivo; scegliere un
 // risultato apre la sezione che lo contiene.
@@ -55,6 +56,7 @@ export default function SearchDialog({client,userId,homeId,spaceName,demoData,lo
  // Le sezioni dell'app per nome, anche quelle nascoste dal menu (25 dicembre 2026).
  const sections=useMemo(()=>findSections(text,id=>t('nav.'+id)),[text,t]);
  const close=onClose;
+ useBackLayer(true,onClose);
  const choose=item=>{onOpen(item.tab);onClose();};
  const hasWords=searchWords(text).length>0;
  return <div ref={overlay} className="modal-overlay search-overlay" onMouseDown={e=>{if(e.target===e.currentTarget)close();}}>

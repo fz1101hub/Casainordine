@@ -112,7 +112,7 @@ test('la schermata: sezione nel gruppo Soldi, testi caricati all\'apertura, avvi
   assert.match(read('lib/menu-groups.mjs'), /'fraud', 'taxes'\]/);
   assert.match(read('app/MainApp.jsx'), /tab==='taxes'&&<Taxes /);
   const source = read('app/Taxes.jsx');
-  assert.match(source, /useSection\('taxes'\)/);
+  assert.match(source, /withSection\('taxes', /);
   assert.match(source, /tr\('taxes\.disclaimer'\)/);
   assert.match(source, /error\.code === '23505' \? tr\('taxes\.error\.already'\)/);
   assert.match(translate('it', 'taxes.disclaimer'), /Non è una consulenza fiscale/);

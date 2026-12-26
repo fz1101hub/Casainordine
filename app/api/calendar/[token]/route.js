@@ -8,6 +8,8 @@ import {healthCalendarEvents} from '../../../../lib/health.mjs';
 import {taxAgenda} from '../../../../lib/tax-calendar.mjs';
 import {wasteEvents,choreEvents,staffEvents,mealEvents,bySpace} from '../../../../lib/household-events.mjs';
 import {foodEvents} from '../../../../lib/food.mjs';
+import {agendaItems} from '../../../../lib/agenda.mjs';
+import {hiddenMedicines} from '../../../../lib/medicines.mjs';
 import {occasionEvents} from '../../../../lib/occasions.mjs';
 import {condoEvents} from '../../../../lib/condo.mjs';
 import {allowanceEvents} from '../../../../lib/allowance.mjs';
@@ -95,10 +97,11 @@ async function householdEvents(admin,userId,homes,today){
   }catch(error){if(['42P01','PGRST205','42703','PGRST204'].includes(error?.code))return [];throw error;}
  };
  const out=[];
- const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances,loans,students,events,cards]=await Promise.all([
+ const back=addDaysISO(today,-7),year=addDaysISO(today,365);
+ const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances,loans,students,events,cards,tasks,contracts,priceLocks,assets,meters]=await Promise.all([
   scoped('home_waste_rules','id,user_id,home_id,kind,label,weekdays,every_weeks,start_on'),
   scoped('home_waste_days','id,user_id,home_id,type,rule_id,on_date,to_date,notes,done',q=>q.or(`on_date.gte.${today},to_date.gte.${today}`)),
-  scoped('home_chores','id,user_id,home_id,title,every_days,next_on,people,turn',q=>q.gte('next_on',addDaysISO(today,-7)).lte('next_on',addDaysISO(today,30))),
+  scoped('home_chores','id,user_id,home_id,title,every_days,next_on,people,turn',q=>q.lte('next_on',addDaysISO(today,30))),
   scoped('home_workers','id,user_id,home_id,name,started_on,ended_on'),
   scoped('home_meals','id,user_id,home_id,on_date,slot,title',q=>q.gte('on_date',today).lte('on_date',addDaysISO(today,60))),
   // Alimenti in scadenza (dalla v84).
@@ -118,7 +121,14 @@ async function householdEvents(admin,userId,homes,today){
   // Eventi di famiglia (dalla v94), con tutte le volte di quelli che si ripetono.
   scoped('home_events','id,user_id,home_id,title,on_date,until_on,at_time,ends_time,place,people,repeats,repeat_until',q=>q.lte('on_date',addDaysISO(today,365)).or(`on_date.gte.${today},until_on.gte.${today},repeats.neq.none`)),
   // Buoni e carte regalo da usare (dalla v95).
-  scoped('home_cards','id,user_id,home_id,kind,title,amount_cents,expires_on,used_on',q=>q.is('used_on',null).gte('expires_on',today).lte('expires_on',addDaysISO(today,365)))]);
+  scoped('home_cards','id,user_id,home_id,kind,title,amount_cents,expires_on,used_on',q=>q.is('used_on',null).gte('expires_on',today).lte('expires_on',addDaysISO(today,365))),
+  // Come nell'Agenda: attività con una data, rinnovi, fine del prezzo bloccato, manutenzioni, garanzie e autoletture.
+  scoped('house_tasks','id,user_id,home_id,title,due_date,done_at',q=>q.is('done_at',null).gte('due_date',back).lte('due_date',year)),
+  scoped('home_contracts','id,user_id,home_id,supplier,service,renewal_on',q=>q.gte('renewal_on',today).lte('renewal_on',year)),
+  scoped('home_contracts','id,user_id,home_id,supplier,service,price_locked_until',q=>q.gte('price_locked_until',today).lte('price_locked_until',year)),
+  scoped('maintenance_assets','id,user_id,home_id,name,next_service_on,warranty_until',q=>q.or(`next_service_on.gte.${back},warranty_until.gte.${today}`)),
+  scoped('meter_reminders','id,user_id,home_id,meter_name,next_due_on',q=>q.gte('next_due_on',back).lte('next_due_on',year))]);
+ for(const item of agendaItems({tasks,contracts,priceLocks,assets,meters},{from:back,to:year,today}))out.push({uid:`agenda-${item.id}`,date:item.date,key:'event',params:{agenda:item}});
  const rulesBy=bySpace(rules),daysBy=bySpace(days);
  for(const space of new Set([...rulesBy.keys(),...daysBy.keys()]))for(const e of wasteEvents(rulesBy.get(space)||[],daysBy.get(space)||[],today,addDaysISO(today,60)))
   out.push({uid:`waste-${space.replace(':','-')}-${e.id}`,date:e.date,...(e.sub==='bulky'?{key:e.notes?'bulkyNotes':'bulky',params:{notes:e.notes}}:{key:'waste',params:{wasteRules:e.rules}})});
@@ -129,11 +139,14 @@ async function householdEvents(admin,userId,homes,today){
    out.push({uid:`staff-${e.id}`,date:e.date,key:e.sub==='inps'?'staffInps':'staffThirteenth',params:{name:e.name,quarter:e.quarter,year:e.year}});
  }
  for(const e of mealEvents(meals,today,addDaysISO(today,60)))out.push({uid:`meal-${e.id}`,date:e.date,key:'meal',params:{title:e.title,mealSlot:e.slot}});
- for(const e of foodEvents(food,today,addDaysISO(today,365)))out.push({uid:`food-${e.id}`,date:e.date,key:'food',params:{name:e.name}});
+ // Il nome di una medicina solo a chi può vederlo (lib/medicines.mjs).
+ const foods=foodEvents(food,today,addDaysISO(today,365)),hidden=await hiddenMedicines(admin,foods.map(e=>e.item.id));
+ for(const e of foods)out.push({uid:`food-${e.id}`,date:e.date,key:'food',params:hidden(e.item.id,userId)?{medicine:true}:{name:e.name}});
  for(const e of occasionEvents(occasions,today,addDaysISO(today,365)))out.push({uid:`occasion-${e.id}`,date:e.date,key:e.years?'occasionYears':'occasion',params:{occasionKind:e.kind,name:e.name,count:e.years||0}});
  for(const e of condoEvents({condos,meetings:condoMeetings,decisions:condoDecisions},today,addDaysISO(today,365)))
   out.push({uid:`condo-${e.id}`,date:e.date,key:'condo',params:{condoSub:e.sub,name:e.title||e.condo,where:[e.time,e.place].filter(Boolean).join(', ')}});
- for(const e of allowanceEvents(allowances,[],today,addDaysISO(today,60)))out.push({uid:`allowance-${e.id}`,date:e.date,key:'allowance',params:{name:e.name,allowanceCents:e.cents}});
+ const credited=allowances.length?await readIn(admin,'home_allowance_entries','id,allowance_id,kind,amount_cents,on_date','allowance_id',allowances.map(a=>a.id),q=>q.eq('kind','allowance').gte('on_date',today).order('id')):[];
+ for(const e of allowanceEvents(allowances,credited,today,addDaysISO(today,60)))out.push({uid:`allowance-${e.id}`,date:e.date,key:'allowance',params:{name:e.name,allowanceCents:e.cents}});
  for(const e of loanEvents(loans,addDaysISO(today,-30),addDaysISO(today,365)))out.push({uid:`loan-${e.id}`,date:e.date,key:'loan',params:{loanKind:e.kind,title:e.title,person:e.person}});
  const gifts=cards.filter(c=>c.kind==='gift').map(c=>c.id),uses=gifts.length?await readIn(admin,'home_card_uses','id,card_id,amount_cents','card_id',gifts,q=>q.order('id')):[];
  for(const e of cardEvents(cards,uses,today,addDaysISO(today,365)))out.push({uid:`voucher-${e.id}`,date:e.date,key:'voucher',params:{what:e.title}});
@@ -156,7 +169,9 @@ export async function GET(_request,{params}){
   if(!/^[A-Za-z0-9_-]{43}$/.test(token||''))return Response.json({error:'calendarNotFound'}, {status:404});
   const admin=getAdmin();
   const {data:feed,error}=await admin.from('calendar_feeds').select('user_id').eq('token_hash',hashToken(token)).maybeSingle();
-  if(error||!feed)return Response.json({error:'calendarNotFound'}, {status:404});
+  // Un database che non risponde non è un calendario che non esiste: con 404 il telefono smette di chiederlo.
+  if(error){console.error('[calendario]',String(error.message||error).slice(0,160));return Response.json({error:'temporarilyUnavailable'},{status:503,headers:{'Retry-After':'600'}});}
+  if(!feed)return Response.json({error:'calendarNotFound'}, {status:404});
   const today=todayRome(),start=addDaysISO(today,-45),end=addDaysISO(today,365);
   // A pagine (lib/batch.mjs): Supabase restituisce al massimo 1000 righe, «limit(1200)» non bastava.
   const period=q=>q.is('paid_at',null).gte('due_date',start).lte('due_date',end).order('due_date').order('id');

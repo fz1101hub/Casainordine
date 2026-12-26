@@ -35,7 +35,9 @@ create temp table left_out(tab text, col text, why text);
 insert into left_out values
  ('home_vacation_shares','plan_id','il link pubblico di una vacanza eliminata non deve tornare valido da solo'),
  ('home_guide_links','guide_id','i link di una guida eliminata non devono tornare validi da soli'),
- ('home_professional_notes','professional_id','note private: passano da public.home_recycle_bin_notes');
+ ('home_professional_notes','professional_id','note private: passano da public.home_recycle_bin_notes'),
+ -- Dalla v97 anche le bollette: i registri degli invii non servono a una bolletta che torna.
+ ('reminders','bill_id','promemoria già dato: se serve si rifà'),('push_delivery_log','bill_id','registro degli invii'),('reminder_email_log','bill_id','registro degli invii');
 insert into results
  select 'regole: ogni riga in cascata è conservata' || coalesce(' — mancano: ' || string_agg(f.tab||'.'||f.col, ', '), ''), count(*)=0 from fks f
  where f.how='c' and not exists(select 1 from left_out l where l.tab=f.tab and l.col=f.col)
@@ -95,7 +97,7 @@ delete from public.health_expenses where id='a6000000-0000-0000-0000-00000000000
 insert into results select 'spesa tolta: via anche dal 730', (select count(*) from public.home_tax_items)=0;
 select pg_temp.works('annulla: torna la spesa', $$select pg_temp.undo('health_expenses','a6000000-0000-0000-0000-000000000001')$$);
 insert into results select 'con la voce del 730', (select count(*) from public.home_tax_items where source='health_expense')=1;
-insert into results select 'il registro usa la descrizione della spesa', (select count(*) from public.home_audit_log where source_table='health_expenses' and summary='Visita cardiologica')=2;
+insert into results select 'il registro non dice quale spesa sanitaria (v97)', (select count(*) from public.home_audit_log where source_table='health_expenses' and summary='Spesa sanitaria')=2 and not exists(select 1 from public.home_audit_log where summary='Visita cardiologica');
 
 -- Terapia tolta e poi via anche la persona: prima si ripristina la persona.
 delete from public.health_therapies where id='a3000000-0000-0000-0000-000000000001';

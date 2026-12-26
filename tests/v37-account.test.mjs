@@ -1,3 +1,5 @@
+import { createClient } from '@supabase/supabase-js';
+import { startFakeSupabase } from './helpers/fake-supabase.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -63,23 +65,16 @@ test('le spese di chi ha cancellato l account mostrano «ex membro» nella lingu
 });
 
 test('un locatore con inquilino accettato non può cancellare inavvertitamente i verbali del contratto',async()=>{
-  const calls=[];
-  const leases=[
-    {id:'l1',property_label:'Appartamento Roma',user_id:'u1',tenant_id:'u2'},
-    {id:'l2',property_label:'Solo invito',user_id:'u1',tenant_id:null},
-    {id:'l3',property_label:'Di altri',user_id:'u3',tenant_id:'u4'}
-  ];
-  const admin={from:table=>{
-    assert.equal(table,'home_leases');
-    const filters=[];
-    const q={select(){return q;},eq(col,v){filters.push(r=>r[col]===v);return q;},
-      not(col,op,v){assert.equal(op,'is');assert.equal(v,null);filters.push(r=>r[col]!=null);return q;},
-      async limit(n){calls.push(n);return {data:leases.filter(r=>filters.every(f=>f(r))),error:null};}};
-    return q;
-  }};
-  assert.deepEqual((await sharedTenantLeases(admin,'u1')).map(x=>x.id),['l1']);
-  assert.deepEqual(await sharedTenantLeases(admin,'u3'),[{id:'l3',property_label:'Di altri',user_id:'u3',tenant_id:'u4'}]);
-  assert.deepEqual(calls,[101,101]);
+  const fake=await startFakeSupabase(),admin=createClient(fake.url,'chiave-di-servizio-finta',{auth:{persistSession:false,autoRefreshToken:false}});
+  try{
+    fake.seed('homes',[{id:'h1',owner_id:'u1'},{id:'h9',owner_id:'u9'}]);
+    const lease=(id,user_id,tenant_id,home_id=null,status='active')=>({id,property_label:id,user_id,tenant_id,home_id,status});
+    fake.seed('home_leases',[lease('l1','u1','u2'),lease('l2','u1',null),lease('l3','u3','u4'),
+      // Finito: l'account si può eliminare. In casa mia, scritto da un ex membro: conta. In casa di altri: passa a loro.
+      lease('l4','u1','u2',null,'ended'),lease('l5','u7','u2','h1'),lease('l6','u1','u2','h9')]);
+    assert.deepEqual((await sharedTenantLeases(admin,'u1')).map(x=>x.id).sort(),['l1','l5']);
+    assert.deepEqual((await sharedTenantLeases(admin,'u3')).map(x=>x.property_label),['l3']);
+  }finally{await fake.close();}
   const route=source('app/api/account/delete/route.js');
   assert.ok(route.indexOf('sharedTenantLeases(admin, user.id)') < route.indexOf('queueAccountCleanup(admin, user.id, keep, leasePaths)'));
   assert.match(route,/error: 'accountLease'/);

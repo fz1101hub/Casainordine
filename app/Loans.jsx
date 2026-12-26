@@ -4,7 +4,8 @@
 // chiavi. «Restituito» chiude la voce (con «Annulla»); l'avviso lo manda il lavoro giornaliero (lib/loan-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, ArrowDownLeft, KeyRound, Handshake, Plus, Pencil, Trash2, Check, Info, RotateCcw } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
@@ -22,7 +23,7 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 function LoansSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, date } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
-  const [loans, setLoans] = useState([]), [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false), [form, setForm] = useState(null);
+  const [loans, setLoans] = useState([]), [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false), [form, setForm] = useState(null);
   const today = todayRome(), writable = demo || canWrite;
   const day = iso => (iso ? date(iso, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
@@ -34,10 +35,10 @@ function LoansSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     const { data, error } = await selectAll(count => scope(client.from('home_loans').select('*', count ? { count: 'exact' } : undefined)).order('id'));
     if (!fresh()) return;
     setLoading(false);
-    if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else notifyNow(friendlyError(error, trNow), { error: true }); return; }
+    if (error) { if (MISSING_TABLE.has(error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(error, trNow), { error: true }); } return; }
     setMissing(false); setLoans(data || []);
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setLoans([]); setForm(null); load(); }, [load]);
+  useEffect(() => { setMissing(null); setLoans([]); setForm(null); load(); }, [load]);
 
   const things = useMemo(() => loanGroups(loans, today, ['lent', 'borrowed']), [loans, today]), keys = useMemo(() => loanGroups(loans, today, ['key']), [loans, today]);
   const failed = error => { if (error) onNotify(friendlyError(error, tr), { error: true }); return Boolean(error); };
@@ -134,7 +135,7 @@ function LoansSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   const copies = keysOut(loans);
 
   return <div className="extra-layout loans">
-    {missing ? <section className="panel extra-panel"><h2><Handshake size={19} /> {tr('loans.title')}</h2><div className="informative"><Info size={17} /><p>{tr('loans.migration')}</p></div></section> : <>
+    {missing === 'failed' ? <LoadProblem text="general.readFailed" onRetry={load} /> : missing ? <section className="panel extra-panel"><h2><Handshake size={19} /> {tr('loans.title')}</h2><div className="informative"><Info size={17} /><p>{tr('loans.migration')}</p></div></section> : <>
       <section className="panel extra-panel" aria-labelledby="loans-things"><h2 id="loans-things"><Handshake size={19} /> {tr('loans.title')}</h2>
         <p className="muted">{tr('loans.help')}</p>
         {loading ? <p className="muted">{tr('general.loading')}</p> : !things.open.length ? <p className="muted">{tr('loans.empty')}</p> : <ul className="loan-list">{things.open.map(row)}</ul>}
@@ -153,8 +154,4 @@ function LoansSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 }
 
 // I testi arrivano quando si apre la sezione (lib/i18n-dicts/<lingua>.loans.json).
-export default function Loans(props) {
-  const { t } = useLanguage();
-  const ready = useSection('loans');
-  return ready ? <LoansSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('loans', LoansSection);

@@ -88,7 +88,8 @@ test('promemoria delle visite: il giorno prima alle 18, la mattina alle 8, un\'o
   const a = { id: 'v', on_date: '2026-11-28', at_time: '10:30:00', reminders: ['day_before', 'same_morning', 'hour_before'] };
   assert.deepEqual(reminderInstants(a), [
     { code: 'day_before', due_at: '2026-11-27T17:00:00.000Z' }, { code: 'same_morning', due_at: '2026-11-28T07:00:00.000Z' }, { code: 'hour_before', due_at: '2026-11-28T08:30:00.000Z' }]);
-  assert.deepEqual(reminderInstants({ ...a, at_time: '07:30', reminders: ['same_morning'] }), [], 'la mattina alle 8 dopo una visita alle 7:30 non serve');
+  assert.deepEqual(reminderInstants({ ...a, at_time: '07:30', reminders: ['same_morning'] }), [{ code: 'same_morning', due_at: '2026-11-28T05:30:00.000Z' }], 'visita alle 7:30: la mattina stessa diventa un\'ora prima');
+  assert.deepEqual(reminderInstants({ ...a, at_time: '08:00', reminders: ['same_morning', 'hour_before'] }).map(r => r.code), ['hour_before'], 'un\'ora prima è già scelta: una volta sola');
   assert.deepEqual(dueAppointmentReminders([a], new Date('2026-11-27T17:10:00Z')).map(r => r.code), ['day_before']);
   assert.deepEqual(dueAppointmentReminders([{ ...a, done_on: '2026-11-27' }], new Date('2026-11-27T17:10:00Z')), [], 'fatta: niente promemoria');
   const list = upcomingAppointments([{ on_date: '2026-12-01' }, { on_date: '2026-11-28', at_time: '09:00' }, { on_date: '2026-11-28' }, { on_date: '2027-03-01' }, { on_date: '2026-11-20', done_on: '2026-11-20' }], '2026-11-25');
@@ -125,6 +126,8 @@ function fakeAdmin(tables) {
         eq(c, v) { filters.push(r => r[c] === v); return builder; },
         is(c, v) { filters.push(r => (r[c] ?? null) === v); return builder; },
         not(c, op, v) { filters.push(r => (r[c] ?? null) !== v); return builder; },
+        // end_on.is.null,end_on.gte.<data>
+        or(text) { const tests = text.split(',').map(part => { const [c, op, v] = part.split('.'); return r => (op === 'is' ? (r[c] ?? null) === null : op === 'gte' ? r[c] != null && r[c] >= v : r[c] === v); }); filters.push(r => tests.some(t => t(r))); return builder; },
         in(c, vs) { filters.push(r => vs.includes(r[c])); return builder; },
         gte(c, v) { filters.push(r => r[c] >= v); return builder; },
         lte(c, v) { filters.push(r => r[c] <= v); return builder; },
@@ -226,7 +229,7 @@ test('backup e ripristino: persone, terapie, dosi e visite; i promemoria mandati
 test('collegamenti: menu, pagina, notifiche, giro ogni 5 minuti, lavoro giornaliero', () => {
   assert.match(read('lib/menu-groups.mjs'), /'household', 'board', 'school', 'health'/);
   assert.match(read('app/MainApp.jsx'), /tab==='health'&&<Health /);
-  assert.match(read('app/Health.jsx'), /useSection\('health'\)/);
+  assert.match(read('app/Health.jsx'), /withSection\('health', /);
   assert.match(read('lib/push-preferences.mjs'), /health:'push_health'/);
   assert.match(read('app/HomeExtra.jsx'), /\['push_health','extra\.alerts\.health'\]/);
   assert.match(read('app/api/cron/health/route.js'), /scheduledCallAuthorized\(request, admin\)/);

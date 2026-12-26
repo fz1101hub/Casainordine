@@ -88,5 +88,5 @@ test('Collegamenti: menu, sezione a parte, attività con la scadenza della stagi
   assert.match(ui, /const due = entry\.status === 'late' \? addDaysISO\(today, LATE_TASK_DAYS\) : entry\.end;/, 'una voce rimasta indietro non diventa un\'attività già scaduta');
   assert.match(ui, /onAddTask\(\{ title: tr\('seasonal\.item\.' \+ entry\.id\), due_date: due \}\)/);
   assert.match(ui, /error\.code !== '23505'/, 'segnata due volte nella stessa casa: nessun errore');
-  assert.match(ui, /useSection\('seasonal'\)/);
+  assert.match(ui, /withSection\('seasonal', /);
 });

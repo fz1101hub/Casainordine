@@ -4,7 +4,9 @@
 // rate in «Rate e scadenze». L'avviso delle assemblee lo manda il lavoro giornaliero (lib/condo-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building, CalendarClock, Gavel, Hammer, Phone, Mail, MapPin, Clock, Pencil, Trash2, Plus, Info, X, FileText, Calculator, CalendarRange } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { scrollBehavior } from './form-focus';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -26,7 +28,7 @@ function CondoSection({ client, demo, user, homeId, canWrite, onOpen = () => {},
   const { t: tr, date, locale } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [condos, setCondos] = useState([]), [meetings, setMeetings] = useState([]), [decisions, setDecisions] = useState([]), [documents, setDocuments] = useState([]), [pros, setPros] = useState([]);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [selected, setSelected] = useState(null), [condoForm, setCondoForm] = useState(null), [meetingForm, setMeetingForm] = useState(null), [decisionForm, setDecisionForm] = useState(null), [rates, setRates] = useState(null);
   const [calc, setCalc] = useState({ amount: '', table: '' });
   const today = todayRome();
@@ -49,11 +51,11 @@ function CondoSection({ client, demo, user, homeId, canWrite, onOpen = () => {},
     ]);
     if (!fresh()) return;
     setLoading(false);
-    if (c.error) { if (MISSING_TABLE.has(c.error.code)) setMissing(true); else notifyNow(friendlyError(c.error, trNow), { error: true }); return; }
+    if (c.error) { if (MISSING_TABLE.has(c.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(c.error, trNow), { error: true }); } return; }
     setMissing(false); setCondos(c.data || []); setMeetings(m.data || []); setDecisions(d.data || []);
     setDocuments(docs.error ? [] : docs.data || []); setPros(people.error ? [] : people.data || []);
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setCondos([]); setMeetings([]); setDecisions([]); setDocuments([]); setPros([]); setSelected(null); setCondoForm(null); setMeetingForm(null); setDecisionForm(null); setRates(null); load(); }, [load]);
+  useEffect(() => { setMissing(null); setCondos([]); setMeetings([]); setDecisions([]); setDocuments([]); setPros([]); setSelected(null); setCondoForm(null); setMeetingForm(null); setDecisionForm(null); setRates(null); load(); }, [load]);
 
   const condo = condos.find(c => c.id === selected) || condos[0] || null;
   const mine = useMemo(() => meetings.filter(m => m.condo_id === condo?.id), [meetings, condo?.id]);
@@ -251,7 +253,7 @@ function CondoSection({ client, demo, user, homeId, canWrite, onOpen = () => {},
       <button className="icon-button" aria-label={tr('condo.editNamed', { title: meetingTitle(m) })} title={tr('condo.edit')} onClick={() => editMeeting(m)}><Pencil size={16} /></button>
       <button className="icon-button danger" aria-label={tr('condo.deleteNamed', { title: meetingTitle(m) })} title={tr('condo.delete')} onClick={() => removeMeeting(m)}><Trash2 size={16} /></button>
     </div>}</div>
-    {writable && <button type="button" className="btn btn-soft" aria-label={tr('condo.addDecisionTo', { title: meetingTitle(m) })} onClick={() => { setDecisionForm({ ...blankDecision(meetingDay(m)), meeting_id: m.id, vote: m.attendance === 'absent' ? 'absent' : '' }); requestAnimationFrame(() => document.getElementById('condo-decisions')?.scrollIntoView({ block: 'start', behavior: 'smooth' })); }}><Plus size={14} /> {tr('condo.addDecision')}</button>}
+    {writable && <button type="button" className="btn btn-soft" aria-label={tr('condo.addDecisionTo', { title: meetingTitle(m) })} onClick={() => { setDecisionForm({ ...blankDecision(meetingDay(m)), meeting_id: m.id, vote: m.attendance === 'absent' ? 'absent' : '' }); requestAnimationFrame(() => document.getElementById('condo-decisions')?.scrollIntoView({ block: 'start', behavior: scrollBehavior() })); }}><Plus size={14} /> {tr('condo.addDecision')}</button>}
     {meetingForm?.id === m.id && renderMeetingForm()}
   </li>;
 
@@ -315,7 +317,8 @@ function CondoSection({ client, demo, user, homeId, canWrite, onOpen = () => {},
 
   return <div className="extra-main condo">
     <div className="page-heading"><div><div className="eyebrow">{tr('condo.eyebrow')}</div><h1>{tr('nav.condo')}</h1><p>{tr('condo.help')}</p></div></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('condo.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('condo.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('condo.demo')}</p></div>}
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('condo.readOnly')}</p></div>}
     {!missing && (loading ? <p className="muted">{tr('general.loading')}</p> : <div className="extra-layout">
@@ -372,8 +375,4 @@ function CondoSection({ client, demo, user, homeId, canWrite, onOpen = () => {},
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.condo.json).
-export default function Condo(props) {
-  const { t } = useLanguage();
-  const ready = useSection('condo');
-  return ready ? <CondoSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('condo', CondoSection);

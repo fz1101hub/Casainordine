@@ -115,7 +115,7 @@ test('Dizionari per il browser: una lingua alla volta, sezione V20 a parte, nien
   assert.match(provider, /import\(`\.\.\/lib\/i18n-dicts\/\$\{lang\}\.json`\)/);
   assert.match(provider, /import\(`\.\.\/lib\/i18n-dicts\/\$\{lang\}\.\$\{section\}\.json`\)/);
   assert.match(provider, /loadSection\(language,MAIN_TEXTS\)/);
-  assert.match(read('app/V20Hub.jsx'), /const ready=useSection\('v20'\)/);
+  assert.match(read('app/V20Hub.jsx'), /withSection\('v20',V20Section\)/);
   // Sezioni con i testi a parte (1° dicembre 2026): si aprono solo quando sono arrivati.
   for (const [file, section] of [['app/Agenda.jsx', 'agenda'], ['app/YearReport.jsx', 'year'], ['app/ConfigStatus.jsx', 'config'], ['app/V21Hub.jsx', 'sos']])
     assert.match(read(file), new RegExp(`export default withSection\\('${section}'`), file);
@@ -139,7 +139,8 @@ test('Niente testi italiani scritti direttamente nei componenti', () => {
 test('Le librerie usate dal browser non hanno tabelle di traduzione proprie', () => {
   const gone = ['v20-ui-copy', 'v21-briefing-copy', 'v32-demo-copy', 'v20-move-i18n', 'v20-ocr-i18n', 'v20-fraud-i18n', 'v20-safe-error', 'settings-api-errors', 'mail-api-errors', 'mail-api-i18n'];
   for (const name of gone) assert.equal(existsSync(path.join(ROOT, 'lib', name + '.mjs')), false, name);
-  for (const file of CODE) assert.doesNotMatch(read(file), /^\s*(?:it|en|es|fr|de|pt):\s*\[\s*'/m, file);
+  // Unica eccezione: la pagina di errore, che deve parlare la lingua giusta anche quando i dizionari non arrivano.
+  for (const file of CODE.filter(f => !f.endsWith('error-page-texts.mjs'))) assert.doesNotMatch(read(file), /^\s*(?:it|en|es|fr|de|pt):\s*\[\s*'/m, file);
 });
 
 test('I dizionari generati contengono esattamente il catalogo, diviso per gruppi', () => {

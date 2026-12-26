@@ -4,7 +4,8 @@
 // foto. Verbali d'ingresso e d'uscita con stanze, letture e foto, firmati da entrambe le parti.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { KeyRound, Plus, Trash2, Camera, PenLine, Info, Check, Mail } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
@@ -30,7 +31,7 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   const [own, setOwn] = useState([]), [rented, setRented] = useState([]), [invites, setInvites] = useState([]), [properties, setProperties] = useState([]);
   const [selectedId, setSelectedId] = useState(null), [reports, setReports] = useState([]), [photos, setPhotos] = useState([]), [urls, setUrls] = useState({});
   const [drafts, setDrafts] = useState({}), [form, setForm] = useState(blankLease()), [showForm, setShowForm] = useState(false);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [busy, setBusy] = useState('');
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [busy, setBusy] = useState('');
   const myEmail = String(user?.email || '').toLowerCase();
 
   const load = useCallback(async () => {
@@ -50,13 +51,13 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     ]);
     if (!fresh()) return;
     setLoading(false);
-    if (ownResult.error) { if (MISSING_TABLE.has(ownResult.error.code)) setMissing(true); else notifyNow(friendlyError(ownResult.error, trNow),{error:true}); return; }
+    if (ownResult.error) { if (MISSING_TABLE.has(ownResult.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(ownResult.error, trNow),{error:true}); } return; }
     setMissing(false);
     setOwn(ownResult.data || []); setRented(rentedResult.data || []);
     setInvites((inviteResult.data || []).filter(invite => invite.user_id !== user.id));
     setProperties(propertyResult.data || []);
   }, [client, demo, homeId, user?.id, myEmail, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setSelectedId(null); setReports([]); setPhotos([]); setShowForm(false); load(); }, [load]);
+  useEffect(() => { setMissing(null); setSelectedId(null); setReports([]); setPhotos([]); setShowForm(false); load(); }, [load]);
 
   const lease = useMemo(() => own.find(l => l.id === selectedId) || rented.find(l => l.id === selectedId) || null, [own, rented, selectedId]);
   const role = lease ? (own.some(l => l.id === lease.id) ? 'landlord' : 'tenant') : null;
@@ -85,7 +86,7 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   async function createLease(event) {
     event.preventDefault();
     const result = normalizeLease(form);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     if (result.value.tenant_email === myEmail) { onNotify(tr('rental.error.self'),{error:true}); return; }
     if (demo) { const id = uid(); setOwn(list => [{ ...result.value, id, status: 'invited', tenant_id: null }, ...list]); setSelectedId(id); }
     else {
@@ -162,7 +163,10 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
     if (!(await askConfirm(tr('rental.signConfirm')))) return;
     if (demo) setReports(list => list.map(r => (r.id === report.id ? { ...r, landlord_signed_at: new Date().toISOString() } : r)));
     else {
-      const { error } = await client.rpc('v49_sign_report', { target: report.id });
+      // Si firma il testo che si ha davanti: se nel frattempo è cambiato, si rilegge (v97).
+      let { error } = await client.rpc('v49_sign_report', { target: report.id, seen: report.updated_at });
+      if (error && ['PGRST202', '42883'].includes(error.code)) ({ error } = await client.rpc('v49_sign_report', { target: report.id }));
+      if (error?.code === '55000') { onNotify(tr('rental.changed'), { error: true }); await loadReports(); return; }
       if (error) { onNotify(friendlyError(error, tr),{error:true}); return; }
       await loadReports();
     }
@@ -249,7 +253,8 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   return <div className="extra-main rental">
     <div className="page-heading"><div><div className="eyebrow">{tr('rental.eyebrow')}</div><h1>{tr('nav.rental')}</h1><p>{tr('rental.help')}</p></div>
       {(demo || canWrite) && !missing && !showForm && <button className="btn btn-primary" onClick={() => setShowForm(true)}><Plus size={18} /> {tr('rental.new')}</button>}</div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('rental.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('rental.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('rental.demo')}</p></div>}
     <div className="informative"><KeyRound size={17} /><p>{tr('rental.privacy')}</p></div>
     {invites.length > 0 && <section className="panel extra-panel rental-invites"><h2><Mail size={19} /> {tr('rental.invites')}</h2>
@@ -309,8 +314,4 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.rental.json).
-export default function Rental(props) {
-  const { t } = useLanguage();
-  const ready = useSection('rental');
-  return ready ? <RentalSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('rental', RentalSection);

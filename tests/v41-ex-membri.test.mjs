@@ -30,6 +30,7 @@ function tableMock({ probeError = null, owned = [], documents = [] } = {}) {
       select(cols) { q.cols = cols; return q; },
       eq(k, v) { q.filters[k] = v; return q; },
       not(k) { q.filters['!null:' + k] = true; return q; },
+      order(k) { assert.equal(k, 'id', 'pagine in ordine unico'); q.sorted = true; return q; },
       async limit() {
         if (table === 'home_documents') return { data: [], error: probeError };
         return { data: owned.filter(h => h.owner_id === q.filters.owner_id), error: null };

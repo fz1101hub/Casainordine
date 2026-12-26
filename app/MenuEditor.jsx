@@ -4,7 +4,7 @@
 // hanno «Annulla».
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Eye, ListFilter, PanelLeft, Star, X } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, withSection } from './LanguageProvider';
 import { MENU_TOP, MENU_GROUPS } from '../lib/menu-groups.mjs';
 import { ALWAYS_SHOWN, MENU_LIMITS, moveFavorite, normalizeMenu, onlyEssential, sameMenu, setShown, showAll, toggleFavorite } from '../lib/menu-preferences.mjs';
 
@@ -46,7 +46,4 @@ function Editor({ prefs, onChange, focus, onFocused, onNotify }) {
 }
 
 // I testi arrivano quando si aprono le Impostazioni (lib/i18n-dicts/<lingua>.menu.json).
-export default function MenuEditor(props) {
-  const { t } = useLanguage();
-  return useSection('menu') ? <Editor {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('menu', Editor);

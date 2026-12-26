@@ -122,9 +122,10 @@ try {
   await main.getByRole('button', { name: tr('automation.resumeNamed', { name: 'Rinnovi' }), exact: true }).click();
   await page.waitForTimeout(800);
   check(fake.rows('home_automations').find(r => r.name === 'Rinnovi')?.paused === false, 'riattivata');
+  // La data dell'avviso è il giorno di preavviso (30 giorni prima del 21 dicembre): così due regole sullo stesso contratto avvisano entrambe.
   await nightly();
   const annaSecond = alertsOf(A), brunoSecond = alertsOf(B);
-  check(annaSecond.length === 2 && annaSecond.some(a => a.title === tr('server.automation.renewal', { name: 'Enel' }) && a.event_date === '2026-12-21') && brunoSecond.length === 1,
+  check(annaSecond.length === 2 && annaSecond.some(a => a.title === tr('server.automation.renewal', { name: 'Enel' }) && a.event_date === '2026-11-21') && brunoSecond.length === 1,
     `notte 2: il rinnovo di Enel solo ad Anna, nessun doppione (${annaSecond.map(a => a.title).join(' | ')}; Bruno ${brunoSecond.length})`);
 
   // L'avviso in Notifiche e backup.

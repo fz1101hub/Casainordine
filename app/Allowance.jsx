@@ -5,7 +5,8 @@
 // aggiungono con «Fatto» (v80_chore_done). Obiettivi con i soldi messi da parte, movimenti con «Annulla».
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PiggyBank, Plus, Minus, Target, Pencil, Trash2, Info, PartyPopper, RotateCcw, ArrowDownToLine, ArrowUpFromLine } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -27,7 +28,7 @@ function AllowanceSection({ client, demo, user, homeId, canWrite, members = [], 
   const { t: tr, date, money, locale } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [children, setChildren] = useState([]), [entries, setEntries] = useState([]), [goals, setGoals] = useState([]);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [form, setForm] = useState(null), [move, setMove] = useState(null), [goalForm, setGoalForm] = useState(null), [full, setFull] = useState({});
   const today = todayRome(), writable = demo || canWrite;
   const euro = cents => money(Number(cents) / 100);
@@ -45,7 +46,7 @@ function AllowanceSection({ client, demo, user, homeId, canWrite, members = [], 
     if (!fresh()) return;
     if (list.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow), { error: true });
+      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(list.error, trNow), { error: true }); }
       return;
     }
     const ids = (list.data || []).map(a => a.id);
@@ -57,7 +58,7 @@ function AllowanceSection({ client, demo, user, homeId, canWrite, members = [], 
     if (moves.error || targets.error) { notifyNow(friendlyError(moves.error || targets.error, trNow), { error: true }); return; }
     setMissing(false); setChildren(list.data || []); setEntries(moves.data || []); setGoals(targets.data || []);
   }, [client, demo, homeId, user?.id, canWrite, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setChildren([]); setEntries([]); setGoals([]); setForm(null); setMove(null); setGoalForm(null); setFull({}); load(); }, [load]);
+  useEffect(() => { setMissing(null); setChildren([]); setEntries([]); setGoals([]); setForm(null); setMove(null); setGoalForm(null); setFull({}); load(); }, [load]);
 
   const cards = useMemo(() => [...children].sort((a, b) => a.name.localeCompare(b.name)).map(child => ({ child, sum: allowanceSummary(child, entries, goals, today) })), [children, entries, goals, today]);
   const failed = error => { if (error) onNotify(friendlyError(error, tr), { error: true }); return Boolean(error); };
@@ -199,7 +200,8 @@ function AllowanceSection({ client, demo, user, homeId, canWrite, members = [], 
   return <section className="panel extra-panel allowance">
     <h2><PiggyBank size={19} /> {tr('allowance.title')}</h2>
     <p className="muted">{tr('allowance.help')}</p>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('allowance.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('allowance.migration')}</p></div>}
     {!missing && <>
       {loading ? <p className="muted">{tr('general.loading')}</p> : !cards.length ? !form && <p className="muted">{tr('allowance.empty')}</p> :
       <ul className="allowance-list">{cards.map(({ child, sum }) => <li key={child.id} className="allowance-card">
@@ -269,8 +271,4 @@ function AllowanceSection({ client, demo, user, homeId, canWrite, members = [], 
 }
 
 // I testi arrivano quando si apre «Risparmi e paghetta» (lib/i18n-dicts/<lingua>.allowance.json).
-export default function Allowance(props) {
-  const { t } = useLanguage();
-  const ready = useSection('allowance');
-  return ready ? <AllowanceSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('allowance', AllowanceSection);

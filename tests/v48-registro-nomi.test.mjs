@@ -19,7 +19,7 @@ test('Registro: nomi dei membri e degli ex membri al posto dell’identificativo
 });
 
 test('Registro: azioni a parole in 6 lingue', () => {
-  assert.match(hub, /\{auditAction\(a\.action\)\} · \{a\.summary\}/);
+  assert.match(hub, /\{auditAction\(a\.action\)\} · \{PRIVATE_SUMMARY\.has\(a\.source_table\)\?t\('undo\.kind\.'\+a\.source_table\):a\.summary\}/);
   for (const action of ['INSERT', 'UPDATE', 'DELETE', 'RESTORE']) {
     const it = translate('it', `audit.action.${action}`);
     assert.notEqual(it, `audit.action.${action}`);

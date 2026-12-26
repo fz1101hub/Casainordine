@@ -141,7 +141,8 @@ test('letture a blocchi: lo stesso numero con 3 bollette o con 600', async () =>
   assert.ok(reads(big) <= 18, `letture con 600 bollette: ${reads(big)}`);
   // Prima erano più letture per ogni bolletta e persona: migliaia.
   const writes = Object.values(big.calls.write).reduce((x, y) => x + y, 0);
-  assert.ok(writes <= 12, `scritture in blocco: ${writes}`);
+  // Gli esiti delle push si scrivono ogni 60 persone (1.200 invii: 20 scritture): un giro fermato a metà non li rimanda.
+  assert.ok(writes <= 30, `scritture in blocco: ${writes}`);
 });
 
 test('senza lingue niente invii; senza profili niente di niente', async () => {

@@ -87,7 +87,7 @@ export default function PersonalizedHome({
  useEffect(()=>{let active=true;const run=async()=>{
   if(demo||!client){if(active){setExtras(demo&&sampleExtras?sampleExtras:blankExtras());setExtraError('');setExtraLoading(false);}return;}
   setExtraLoading(true);setExtraError('');
-  const scope=q=>homeId?q.eq('home_id',homeId):q.is('home_id',null);
+  const scope=q=>homeId?q.eq('home_id',homeId):q.eq('user_id',user?.id).is('home_id',null);
   const work=[
    homeId?client.from('home_shopping').select('id,title,quantity,checked').eq('home_id',homeId).order('checked').order('created_at',{ascending:false}).limit(100):Promise.resolve({data:[],error:null}),
    scope(client.from('maintenance_assets').select('id,name,next_service_on')).order('created_at',{ascending:false}).limit(150),
@@ -101,7 +101,7 @@ export default function PersonalizedHome({
   setExtraLoading(false);
   const first=results.find(r=>r.error);
   if(first){console.error('[home]',first.error?.message||first.error);setExtraError(trNow('home.extraUnavailable'));}
- };run();return()=>{active=false};},[client,demo,homeId,refreshKey,sampleExtras,trNow]);
+ };run();return()=>{active=false};},[client,demo,user?.id,homeId,refreshKey,sampleExtras,trNow]);
  const openBills=useMemo(()=>bills.filter(b=>!b.paid_at).slice().sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999')),[bills]);
  const openTasks=useMemo(()=>tasks.filter(t=>!t.done_at).slice().sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999')),[tasks]);
  const uncheckedShopping=extras.shopping.filter(x=>!x.checked);
@@ -148,7 +148,7 @@ export default function PersonalizedHome({
    // Solo se è ancora come sullo schermo: un altro membro può averla già spuntata o tolta.
    const {data:changed,error:updateError}=await client.from('home_shopping').update({checked:!item.checked}).eq('id',item.id).eq('home_id',homeId).eq('checked',Boolean(item.checked)).select('id');
    if(updateError)throw updateError;
-   if(!changed?.length){onNotify(tr('v32.flow.changedByOther'));refresh();return;}
+   if(!changed?.length){onNotify(tr('v32.flow.changedByOther'),{error:true});refresh();return;}
    setExtras(old=>({...old,shopping:old.shopping.map(x=>x.id===item.id?{...x,checked:!item.checked}:x)}));
    onNotify(tr('home.shoppingUpdated'));
   }catch(e){console.error('[home]',e?.message||e);setExtraError(tr('home.shoppingFailed'));}
@@ -245,7 +245,7 @@ export default function PersonalizedHome({
    <small>{tr('home.editor.privacy')}</small>
   </section>}
   {showToday&&!prefsLoading&&!demo&&<HomeToday client={client} user={user} homeId={homeId} canWrite={canWrite} refreshKey={refreshKey} onNavigate={onNavigate} onNotify={onNotify}/>}
-  <WhatsNew onNavigate={onNavigate}/>
+  <WhatsNew onNavigate={onNavigate} createdAt={user?.created_at||null}/>
   {extraError&&<p className="home3-warning" role="status">{extraError}</p>}
   {prefsLoading?<div className="panel home3-loading"><Clock size={18}/> {tr('home.loading')}</div>:
    <div className={'home3-grid '+(expanded?'home3-expanded':'home3-compact')}>

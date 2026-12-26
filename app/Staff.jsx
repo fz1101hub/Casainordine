@@ -5,7 +5,9 @@
 // pagati. Gli avvisi li manda il lavoro giornaliero (lib/staff-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HandCoins, UserRound, Clock, Wallet, Landmark, Pencil, Trash2, Info } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { showForm } from './form-focus';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -26,7 +28,7 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   const { t: tr, locale, date } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [workers, setWorkers] = useState([]), [entries, setEntries] = useState([]);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const today = todayRome(), thisYear = Number(today.slice(0, 4));
   const [form, setForm] = useState(blankWorker()), [entry, setEntry] = useState(null), [year, setYear] = useState(thisYear);
   const writable = demo || canWrite;
@@ -47,7 +49,7 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     if (!fresh()) return;
     if (list.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow), { error: true });
+      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(list.error, trNow), { error: true }); }
       return;
     }
     const from = `${Number(todayRome().slice(0, 4)) - 1}-01-01`;
@@ -58,7 +60,7 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     if (rows.error) { notifyNow(friendlyError(rows.error, trNow), { error: true }); return; }
     setMissing(false); setWorkers(list.data || []); setEntries(rows.data || []);
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setWorkers([]); setEntries([]); setForm(blankWorker()); setEntry(null); load(); }, [load]);
+  useEffect(() => { setMissing(null); setWorkers([]); setEntries([]); setForm(blankWorker()); setEntry(null); load(); }, [load]);
 
   const entriesBy = useMemo(() => { const m = new Map(); for (const e of entries) { if (!m.has(e.worker_id)) m.set(e.worker_id, []); m.get(e.worker_id).push(e); } return m; }, [entries]);
   const payText = w => (w.pay_cents ? tr(w.pay_type === 'monthly' ? 'staff.perMonth' : 'staff.perHour', { amount: money(w.pay_cents) }) : '');
@@ -158,7 +160,8 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 
   return <div className="extra-main staff">
     <div className="page-heading"><div><div className="eyebrow">{tr('staff.eyebrow')}</div><h1>{tr('nav.staff')}</h1><p>{tr('staff.help')}</p></div></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('staff.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('staff.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('staff.demo')}</p></div>}
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('staff.readOnly')}</p></div>}
     {!missing && <div className="extra-layout">
@@ -179,7 +182,7 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
                 {!worker.remind && <small>{tr('staff.noReminder')}</small>}
               </div>
               {writable && <div className="extra-buttons">
-                <button className="icon-button" aria-label={tr('staff.editAria', { name: worker.name })} title={tr('staff.edit')} onClick={() => setForm({ ...blankWorker(), ...worker, pay: worker.pay_cents ? (worker.pay_cents / 100).toFixed(2) : '', weekly_hours: worker.weekly_hours ?? '', started_on: worker.started_on || '', ended_on: worker.ended_on || '' })}><Pencil size={16} /></button>
+                <button className="icon-button" aria-label={tr('staff.editAria', { name: worker.name })} title={tr('staff.edit')} onClick={() => { setForm({ ...blankWorker(), ...worker, pay: worker.pay_cents ? (worker.pay_cents / 100).toFixed(2) : '', weekly_hours: worker.weekly_hours ?? '', started_on: worker.started_on || '', ended_on: worker.ended_on || '' }); showForm('staff-form'); }}><Pencil size={16} /></button>
                 <button className="icon-button danger" aria-label={tr('staff.deleteAria', { name: worker.name })} title={tr('staff.delete')} onClick={() => removeWorker(worker)}><Trash2 size={16} /></button>
               </div>}
             </div>
@@ -214,7 +217,7 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 
       <section className="panel extra-panel">
         <h2><HandCoins size={19} /> {tr(form.id ? 'staff.editTitle' : 'staff.add')}</h2>
-        {!writable ? <p className="muted">{tr('staff.readOnlyForm')}</p> : <form className="extra-form" onSubmit={saveWorker}>
+        {!writable ? <p className="muted">{tr('staff.readOnlyForm')}</p> : <form id="staff-form" className="extra-form" onSubmit={saveWorker}>
           <div className="extra-row">
             <Field label={tr('staff.name')}><input required minLength={2} maxLength={STAFF_LIMITS.name} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></Field>
             <Field label={tr('staff.roleLabel')}><select value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))}>{STAFF_ROLES.map(r => <option key={r} value={r}>{tr('staff.role.' + r)}</option>)}</select></Field>
@@ -266,8 +269,4 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.staff.json).
-export default function Staff(props) {
-  const { t } = useLanguage();
-  const ready = useSection('staff');
-  return ready ? <StaffSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('staff', StaffSection);

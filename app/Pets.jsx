@@ -5,7 +5,9 @@
 // e spese. I promemoria e l'avviso del cibo che finisce li manda il lavoro giornaliero (lib/pet-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PawPrint, CalendarCheck, Clock, Pencil, Trash2, Plus, Info, Check, NotebookPen, ShoppingBasket, Archive, RotateCcw, Phone, Scale } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { showForm } from './form-focus';
+import { readFailed } from './read-state';
 import ShowMore from './ShowMore';
 import OlderHistory from './OlderHistory';
 import { historyStart, mergeById } from '../lib/history-window.mjs';
@@ -74,7 +76,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
   // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [pets, setPets] = useState([]), [tasks, setTasks] = useState([]), [log, setLog] = useState([]), [stock, setStock] = useState([]), [shopping, setShopping] = useState([]);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [form, setForm] = useState(blankPet()), [proposal, setProposal] = useState([]);
   const [open, setOpen] = useState({}), [taskForm, setTaskForm] = useState(null), [extra, setExtra] = useState(null), [logForm, setLogForm] = useState(null), [fullLog, setFullLog] = useState({});
   const [agendaShown, setAgendaShown] = useState(40); // voci dell'agenda mostrate
@@ -94,7 +96,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     if (!fresh()) return;
     if (list.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow),{error:true});
+      if (MISSING_TABLE.has(list.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(list.error, trNow),{error:true}); }
       return;
     }
     const ids = (list.data || []).map(p => p.id);
@@ -113,7 +115,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     setMissing(false); setPets(list.data || []); setTasks(plan.data || []); setLog(done.data || []);
     setOlderFrom(ids.length ? historyStart(todayRome()) : null);
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setPets([]); setTasks([]); setLog([]); setStock([]); setShopping([]); setForm(blankPet()); setProposal([]); setTaskForm(null); setExtra(null); setLogForm(null); load(); }, [load]);
+  useEffect(() => { setMissing(null); setPets([]); setTasks([]); setLog([]); setStock([]); setShopping([]); setForm(blankPet()); setProposal([]); setTaskForm(null); setExtra(null); setLogForm(null); load(); }, [load]);
 
   const petsById = useMemo(() => new Map(pets.map(p => [p.id, p])), [pets]);
   const activePets = useMemo(() => pets.filter(p => !p.ended_on).sort((a, b) => a.name.localeCompare(b.name, locale)), [pets, locale]);
@@ -172,7 +174,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
   async function savePet(event) {
     event.preventDefault();
     const result = normalizePet(form, today);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     const chosen = form.id ? [] : proposal.filter(p => p.use);
     for (const item of chosen) { const check = normalizePetTask(item); if (check.error) { onNotify(`${item.title || tr('pets.taskTitle')}: ${tr(check.error)}`); return; } }
     if (!form.id && pets.length >= PET_LIMITS.petsPerSpace) { onNotify(tr('pets.error.limit'),{error:true}); return; }
@@ -207,7 +209,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     setForm({ id: pet.id, preset: pet.preset || '', name: pet.name, species: pet.species, breed: pet.breed || '', sex: pet.sex || '', birth_on: pet.birth_on || '', neutered: !!pet.neutered,
       microchip: pet.microchip || '', weight_kg: pet.weight_kg ?? '', food_stock_item_id: pet.food_stock_item_id || '', food_daily: pet.food_daily ?? '', vet_name: pet.vet_name || '', vet_phone: pet.vet_phone || '', notes: pet.notes || '' });
     setProposal([]);
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    showForm('pet-form');
   }
 
   async function deletePet(pet) {
@@ -239,7 +241,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     const { petId, id, ...input } = taskForm;
     const old = id ? tasks.find(t => t.id === id) : null;
     const result = normalizePetTask({ ...input, last_done_on: old?.last_done_on || null });
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     setWorking(true);
     try {
       if (!id) {
@@ -278,7 +280,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     query = task.next_on ? query.eq('next_on', task.next_on) : query.is('next_on', null);
     const { data, error } = await query.select('id');
     if (error) { onNotify(friendlyError(error, tr),{error:true}); return false; }
-    if (!data?.length) { onNotify(tr('v32.flow.changedByOther')); await load(); return false; }
+    if (!data?.length) { onNotify(tr('v32.flow.changedByOther'),{error:true}); await load(); return false; }
     setTasks(list => list.map(t => (t.id === task.id ? { ...t, ...patch } : t)));
     return true;
   }
@@ -342,7 +344,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
     event.preventDefault();
     const { petId, ...input } = logForm;
     const result = normalizePetLog(input, today);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     setWorking(true);
     try {
       if (!(await writeLog(petId, result.value))) return;
@@ -477,7 +479,8 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
 
   return <div className="extra-main garden pets">
     <div className="page-heading"><div><div className="eyebrow">{tr('pets.eyebrow')}</div><h1>{tr('nav.pets')}</h1><p>{tr('pets.help')}</p></div></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('pets.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('pets.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('pets.demo')}</p></div>}
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('pets.readOnly')}</p></div>}
     {!missing && <div className="extra-layout">
@@ -507,7 +510,7 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
 
         <h2 className="garden-form-title"><PawPrint size={19} /> {tr(form.id ? 'pets.editPet' : 'pets.newPet')}</h2>
         {!writable ? <p className="muted">{tr('pets.readOnly')}</p> :
-        <form className="extra-form" onSubmit={savePet}>
+        <form id="pet-form" className="extra-form" onSubmit={savePet}>
           {!form.id && <Field label={tr('pets.preset')}><select value={form.preset} onChange={e => choosePreset(e.target.value)}>
             <option value="">{tr('pets.presetNone')}</option>{presetChoices.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select></Field>}
           {!form.id && <small className="muted">{tr('pets.presetHelp')}</small>}
@@ -560,8 +563,4 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.pets.json).
-export default function Pets(props) {
-  const { t } = useLanguage();
-  const ready = useSection('pets');
-  return ready ? <PetsSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('pets', PetsSection);

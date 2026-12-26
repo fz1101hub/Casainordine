@@ -5,7 +5,9 @@
 // ogni ora /api/cron/waste (lib/waste-alerts.mjs), all'ora scelta qui (preferenza personale).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Recycle, CalendarDays, CalendarX2, Sofa, BellRing, Pencil, Trash2, Plus, Info, Check } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { showForm } from './form-focus';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
@@ -29,7 +31,7 @@ function WasteSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   const { t: tr, locale, date } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [rules, setRules] = useState([]), [days, setDays] = useState([]), [hour, setHour] = useState(20), [evening, setEvening] = useState(null);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const today = todayRome();
   const [form, setForm] = useState(blankRule()), [dayForm, setDayForm] = useState(blankDay(today));
   const writable = demo || canWrite;
@@ -57,13 +59,13 @@ function WasteSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     setLoading(false);
     const failed = r.error || d.error;
     if (failed) {
-      if (MISSING_TABLE.has(failed.code)) setMissing(true); else notifyNow(friendlyError(failed, trNow), { error: true });
+      if (MISSING_TABLE.has(failed.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(failed, trNow), { error: true }); }
       return;
     }
     setMissing(false); setRules(r.data || []); setDays(d.data || []);
     setHour(wasteHour(p.error ? null : p.data?.waste_hour)); setEvening(eveningHour(p.data?.evening_hour));
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setRules([]); setDays([]); setForm(blankRule()); setDayForm(blankDay(todayRome())); load(); }, [load]);
+  useEffect(() => { setMissing(null); setRules([]); setDays([]); setForm(blankRule()); setDayForm(blankDay(todayRome())); load(); }, [load]);
 
   const calendar = useMemo(() => collectionsBetween(rules, days, today, addDaysISO(today, DAYS_SHOWN - 1)), [rules, days, today]);
   const tomorrow = calendar.find(c => c.date === addDaysISO(today, 1));
@@ -186,7 +188,8 @@ function WasteSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 
   return <div className="extra-main waste">
     <div className="page-heading"><div><div className="eyebrow">{tr('waste.eyebrow')}</div><h1>{tr('nav.waste')}</h1><p>{tr('waste.help')}</p></div></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('waste.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('waste.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('waste.demo')}</p></div>}
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('waste.readOnly')}</p></div>}
     {!missing && <div className="extra-layout">
@@ -227,12 +230,12 @@ function WasteSection({ client, demo, user, homeId, canWrite, onNotify = () => {
               <small>{next ? tr('waste.next', { date: label(next) }) : tr('waste.noNext')}{rule.remind ? '' : ` · ${tr('waste.noReminder')}`}</small>
               {rule.notes && <small>{rule.notes}</small>}</div>
             {writable && <div className="extra-buttons">
-              <button className="icon-button" aria-label={tr('waste.editAria', { name: name(rule) })} title={tr('waste.edit')} onClick={() => setForm({ ...blankRule(), ...rule, weekdays: (rule.weekdays || []).map(Number), start_on: rule.start_on || '' })}><Pencil size={16} /></button>
+              <button className="icon-button" aria-label={tr('waste.editAria', { name: name(rule) })} title={tr('waste.edit')} onClick={() => { setForm({ ...blankRule(), ...rule, weekdays: (rule.weekdays || []).map(Number), start_on: rule.start_on || '' }); showForm('waste-form'); }}><Pencil size={16} /></button>
               <button className="icon-button danger" aria-label={tr('waste.deleteAria', { name: name(rule) })} title={tr('waste.delete')} onClick={() => deleteRule(rule)}><Trash2 size={16} /></button>
             </div>}
           </div>;
         })}
-        {writable && <form className="extra-form" onSubmit={saveRule}>
+        {writable && <form id="waste-form" className="extra-form" onSubmit={saveRule}>
           <h3>{tr(form.id ? 'waste.editRule' : 'waste.addRule')}</h3>
           <div className="extra-row">
             <Field label={tr('waste.kindLabel')}><select value={form.kind} onChange={e => setForm(f => ({ ...f, kind: e.target.value }))}>
@@ -293,8 +296,4 @@ function WasteSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.waste.json).
-export default function Waste(props) {
-  const { t } = useLanguage();
-  const ready = useSection('waste');
-  return ready ? <WasteSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('waste', WasteSection);

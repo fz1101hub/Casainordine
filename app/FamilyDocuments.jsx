@@ -5,7 +5,8 @@
 // scansioni dei documenti. Gli avvisi li manda il lavoro giornaliero (lib/document-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { IdCard, Plus, Pencil, Trash2, Info, RefreshCw, School } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { notifyDeleted } from './use-undo-delete';
@@ -25,7 +26,7 @@ function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () 
   // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [docs, setDocs] = useState([]), [people, setPeople] = useState([]);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [form, setForm] = useState(null), [renew, setRenew] = useState(null);
   const today = todayRome();
   const writable = demo || canWrite;
@@ -43,10 +44,10 @@ function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () 
     ]);
     if (!fresh()) return;
     setLoading(false);
-    if (list.error) { if (MISSING_TABLE.has(list.error.code)) setMissing(true); else notifyNow(friendlyError(list.error, trNow),{error:true}); return; }
+    if (list.error) { if (MISSING_TABLE.has(list.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(list.error, trNow),{error:true}); } return; }
     setMissing(false); setDocs(list.data || []); setPeople(names.error ? [] : names.data || []);
   }, [client, demo, scope, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setDocs([]); setForm(null); setRenew(null); load(); }, [load]);
+  useEffect(() => { setMissing(null); setDocs([]); setForm(null); setRenew(null); load(); }, [load]);
   // Prova senza account: i documenti restano in questo browser.
   const keepDemo = list => { if (demo) { try { localStorage.setItem(DEMO_KEY, JSON.stringify(list)); } catch { /* spazio pieno: restano solo in memoria */ } } return list; };
 
@@ -63,7 +64,7 @@ function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () 
     event.preventDefault();
     const { id, ...input } = form;
     const result = normalizeDocument(input);
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     if (!id && docs.length >= DOC_LIMITS.perSpace) { onNotify(tr('iddocs.error.limit'),{error:true}); return; }
     setWorking(true);
     try {
@@ -111,7 +112,8 @@ function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () 
   return <div className="extra-main iddocs">
     <div className="page-heading"><div><div className="eyebrow">{tr('iddocs.eyebrow')}</div><h1>{tr('nav.iddocs')}</h1><p>{tr('iddocs.help')}</p></div></div>
     <div className="informative"><Info size={17} /><p>{tr(homeId ? 'iddocs.privacyHome' : 'iddocs.privacyPersonal')}</p></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('iddocs.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('iddocs.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('iddocs.demo')}</p></div>}
     {!demo && !missing && !canWrite && <div className="informative"><Info size={17} /><p>{tr('iddocs.readOnly')}</p></div>}
     {!missing && <div className="extra-layout">
@@ -167,8 +169,4 @@ function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () 
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.iddocs.json).
-export default function FamilyDocuments(props) {
-  const { t } = useLanguage();
-  const ready = useSection('iddocs');
-  return ready ? <DocumentsSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('iddocs', DocumentsSection);

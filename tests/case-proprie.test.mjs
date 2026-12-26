@@ -16,6 +16,6 @@ test('elenco delle case: solo le righe dell\'utente', () => {
 
 test('la prova nel browser copre l\'invito in sola lettura', () => {
   const script = readFileSync(new URL('../scripts/prove-con-accesso.mjs', import.meta.url), 'utf8');
-  for (const step of ["selectOption('viewer')", "'Accetta invito'", 'sola lettura a questa casa', 'chi legge non può aggiungere bollette'])
+  for (const step of ["selectOption('viewer')", "Accetta l\\'invito", 'sola lettura a questa casa', 'chi legge non vede i comandi per aggiungere, pagare, modificare o eliminare'])
     assert.ok(script.includes(step), step);
 });

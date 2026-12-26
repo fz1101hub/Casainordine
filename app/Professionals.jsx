@@ -4,7 +4,9 @@
 import { selectIn } from '../lib/select-all.mjs';
 import { useCallback, useEffect, useState } from 'react';
 import { HardHat, Phone, Mail, Pencil, Trash2, Info, Lock } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { showForm } from './form-focus';
+import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { notifyDeleted } from './use-undo-delete';
@@ -25,7 +27,7 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
   const day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
   const [list, setList] = useState([]), [notes, setNotes] = useState({}), [events, setEvents] = useState([]), [assets, setAssets] = useState([]);
   const [drafts, setDrafts] = useState({}), [open, setOpen] = useState(null);
-  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(false), [working, setWorking] = useState(false);
+  const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [form, setForm] = useState(blank());
   const writable = demo || canWrite;
   const tradeLabel = trade => (TRADES.includes(trade) ? tr('professional.trade.' + trade) : trade);
@@ -39,7 +41,7 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
     if (!fresh()) return;
     if (people.error) {
       setLoading(false);
-      if (MISSING_TABLE.has(people.error.code)) setMissing(true); else notifyNow(friendlyError(people.error, trNow),{error:true});
+      if (MISSING_TABLE.has(people.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(people.error, trNow),{error:true}); }
       return;
     }
     const ids = (people.data || []).map(p => p.id);
@@ -54,12 +56,12 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
     setNotes(Object.fromEntries((own.data || []).map(n => [n.professional_id, n.note])));
     setEvents(done.data || []); setAssets(items.data || []);
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setList([]); setNotes({}); setEvents([]); setOpen(null); setForm(blank()); load(); }, [load]);
+  useEffect(() => { setMissing(null); setList([]); setNotes({}); setEvents([]); setOpen(null); setForm(blank()); load(); }, [load]);
 
   async function save(event) {
     event.preventDefault();
     const result = normalizeProfessional({ ...form, trade: form.trade === OTHER ? form.customTrade : form.trade });
-    if (result.error) { onNotify(tr(result.error)); return; }
+    if (result.error) { onNotify(tr(result.error),{error:true}); return; }
     const value = result.value;
     if (demo) {
       setList(items => form.id ? items.map(p => (p.id === form.id ? { ...p, ...value } : p)) : [...items, { ...value, id: uid() }]);
@@ -79,7 +81,7 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
   function edit(person) {
     const known = TRADES.includes(person.trade);
     setForm({ id: person.id, name: person.name, trade: known ? person.trade : OTHER, customTrade: known ? '' : person.trade, phone: person.phone || '', email: person.email || '', notes: person.notes || '' });
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    showForm('professional-form');
   }
 
   async function remove(person) {
@@ -112,13 +114,14 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
 
   return <div className="extra-main professionals">
     <div className="page-heading"><div><div className="eyebrow">{tr('professional.eyebrow')}</div><h1>{tr('nav.professionals')}</h1><p>{tr('professional.help')}</p></div></div>
-    {missing && <div className="informative"><Info size={17} /><p>{tr('professional.migration')}</p></div>}
+    {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
+    {missing === true && <div className="informative"><Info size={17} /><p>{tr('professional.migration')}</p></div>}
     {demo && <div className="informative"><Info size={17} /><p>{tr('professional.demo')}</p></div>}
     {!missing && <div className="extra-layout">
       <section className="panel extra-panel">
         <h2><HardHat size={19} /> {tr(form.id ? 'professional.edit' : 'professional.new')}</h2>
         {!writable ? <p className="muted">{tr('professional.readOnly')}</p> :
-        <form className="extra-form" onSubmit={save}>
+        <form id="professional-form" className="extra-form" onSubmit={save}>
           <Field label={tr('professional.name')}><input required minLength={2} maxLength={PROFESSIONAL_LIMITS.name} value={form.name} placeholder={tr('professional.namePlaceholder')} onChange={e => set({ name: e.target.value })} /></Field>
           <div className="extra-row">
             <Field label={tr('professional.trade')}><select value={form.trade} onChange={e => set({ trade: e.target.value })}>
@@ -178,8 +181,4 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.professional.json).
-export default function Professionals(props) {
-  const { t } = useLanguage();
-  const ready = useSection('professional');
-  return ready ? <ProfessionalsSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('professional', ProfessionalsSection);

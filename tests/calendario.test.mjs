@@ -57,7 +57,7 @@ test('ical.js legge gli eventi: titoli e date come sono stati scritti, nessun gi
   assert.equal(long.uid, 'bill-b-lunga@casainordine');
   // Promemoria 3 giorni prima, che non occupa la giornata.
   const alarm = long.component.getFirstSubcomponent('valarm');
-  assert.equal(alarm.getFirstPropertyValue('trigger').toString(), '-P3D');
+  assert.equal(alarm.getFirstPropertyValue('trigger').toString(), '-P2DT15H');
   assert.equal(long.component.getFirstPropertyValue('transp'), 'TRANSPARENT');
   assert.equal(long.component.getFirstPropertyValue('dtstamp').toString(), '2026-11-23T18:00:00Z');
   // Il calendario dice quanto spesso ricaricarlo e in che fuso orario è.

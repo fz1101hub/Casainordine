@@ -24,6 +24,7 @@ test('ogni eliminazione dell\'app ha «Annulla» o un motivo per non averlo', ()
     mail_oauth_states: 'collegamento di una casella', mail_connections: 'accesso a una casella: si ricollega', mail_connection_attempts: 'collegamento di una casella',
     mail_payment_evidence: 'dati di una casella scollegata', mail_payment_trusted_senders: 'mittente: si rimette con un tocco', mail_bill_senders: 'mittente: si rimette con un tocco',
     account_cleanup_jobs: 'coda interna del server', push_deferred: 'coda interna del server', home_audit_log: 'pulizia notturna del server', home_recycle_bin: 'il cestino stesso, dopo 30 giorni',
+    user_alerts: 'pulizia notturna del server: avvisi di più di un anno fa', reminders: 'pulizia notturna del server', push_delivery_log: 'pulizia notturna del server', reminder_email_log: 'pulizia notturna del server',
   };
   const files = [...readdirSync(new URL('../app/', import.meta.url), { recursive: true }).map(f => `app/${f}`), ...readdirSync(new URL('../lib/', import.meta.url)).map(f => `lib/${f}`)].filter(f => /\.(m?js|jsx)$/.test(f));
   const found = new Set();
@@ -39,8 +40,8 @@ test('ogni eliminazione dell\'app ha «Annulla» o un motivo per non averlo', ()
 test('regole del cestino: stesse tabelle, voci principali e testi in tutte le lingue', () => {
   // Le regole di tutte le migrazioni, dalla v88: ognuna vale come l'ha scritta l'ultima.
   const rules = binRules();
-  // Le undici tabelle più vecchie hanno il loro ripristino in v20_restore_deleted.
-  const older = ['bills', 'house_tasks', 'home_shopping', 'home_contracts', 'meter_readings', 'home_vehicles', 'home_expenses', 'maintenance_assets', 'home_inventory_items', 'home_savings_goals', 'pagopa_notices'];
+  // Le dieci tabelle più vecchie hanno il loro ripristino in v20_restore_deleted (le bollette dalla v97 no).
+  const older = ['house_tasks', 'home_shopping', 'home_contracts', 'meter_readings', 'home_vehicles', 'home_expenses', 'maintenance_assets', 'home_inventory_items', 'home_savings_goals', 'pagopa_notices'];
   assert.deepEqual(Object.keys(rules).sort(), UNDOABLE_TABLES.filter(t => !older.includes(t)).sort());
   for (const [table, rule] of Object.entries(rules)) {
     if (rule.parent) assert.ok(rules[rule.parent.table] && /ripristina prima/.test(rule.parent.missing), `${table}: voce a cui appartiene`);
