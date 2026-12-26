@@ -114,6 +114,7 @@
     "test:grocery-prices": "node scripts/prove-prezzi-spesa.mjs",
     "test:links16": "node scripts/prove-collega-giro16.mjs",
     "test:car-use": "node scripts/prove-uso-auto.mjs",
+    "test:subscriptions": "node scripts/prove-abbonamenti.mjs",
     "test:audit-natale": "node scripts/prove-audit-natale.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",

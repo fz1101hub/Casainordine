@@ -78,6 +78,7 @@ const Chores=lazy(()=>import('./Chores'));
 const Staff=lazy(()=>import('./Staff'));
 const FamilyDocuments=lazy(()=>import('./FamilyDocuments'));
 const Installments=lazy(()=>import('./Installments'));
+const Subscriptions=lazy(()=>import('./Subscriptions'));
 const Agenda=lazy(()=>import('./Agenda'));
 const YearReport=lazy(()=>import('./YearReport'));
 const Taxes=lazy(()=>import('./Taxes'));
@@ -1176,6 +1177,7 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='staff'&&<Staff client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='iddocs'&&<FamilyDocuments client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onProcedure={wanted=>{setProcedureIntent(wanted);changePage('procedures');}}/>}
         {tab==='agenda'&&<Agenda client={client} demo={demo} user={user} homeId={activeHomeId} demoData={demo?{bills:data.bills,tasks:data.tasks}:null} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onOpen={changePage} onNotify={notify}/>}
+        {tab==='contracts'&&<Subscriptions client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='installments'&&<Installments client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='taxes'&&<Taxes client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='year'&&<YearReport client={client} demo={demo} user={user} homeId={activeHomeId} bills={bills} utilities={utilities} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onOpen={changePage} onNotify={notify}/>}
