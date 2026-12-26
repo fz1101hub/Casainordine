@@ -111,6 +111,7 @@
     "test:fuel": "node scripts/prove-carburante.mjs",
     "test:procedures": "node scripts/prove-pratiche.mjs",
     "test:appliances": "node scripts/prove-consumi-apparecchi.mjs",
+    "test:grocery-prices": "node scripts/prove-prezzi-spesa.mjs",
     "test:audit-natale": "node scripts/prove-audit-natale.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",
