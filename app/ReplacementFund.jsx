@@ -4,7 +4,7 @@
 import { selectIn } from '../lib/select-all.mjs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PiggyBank, Info, TriangleAlert } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
@@ -118,8 +118,4 @@ function ReplacementSection({ client, demo, user, homeId, canWrite, onNotify = (
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.replacement.json).
-export default function ReplacementFund(props) {
-  const { t } = useLanguage();
-  const ready = useSection('replacement');
-  return ready ? <ReplacementSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('replacement', ReplacementSection);

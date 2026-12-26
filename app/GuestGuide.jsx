@@ -4,7 +4,7 @@
 // chi bada alla casa. La pagina che si apre dal link è app/ospiti/[token]/page.jsx.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpenText, Copy, Eye, EyeOff, Info, KeyRound, Link2, MapPin, Pencil, Phone, Plus, Printer, Share2, Trash2, Wifi, X } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -222,7 +222,4 @@ function GuideSection({ client, demo, user, homeId, homeName, canWrite, onNotify
 }
 
 // I testi arrivano quando si apre la sezione (lib/i18n-dicts/<lingua>.guide.json).
-export default function GuestGuide(props) {
-  const { t } = useLanguage();
-  return useSection('guide') ? <GuideSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('guide', GuideSection);

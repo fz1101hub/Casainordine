@@ -4,7 +4,7 @@
 import { selectIn } from '../lib/select-all.mjs';
 import { useCallback, useEffect, useState } from 'react';
 import { HardHat, Phone, Mail, Pencil, Trash2, Info, Lock } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { showForm } from './form-focus';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
@@ -181,8 +181,4 @@ function ProfessionalsSection({ client, demo, user, homeId, canWrite, onNotify =
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.professional.json).
-export default function Professionals(props) {
-  const { t } = useLanguage();
-  const ready = useSection('professional');
-  return ready ? <ProfessionalsSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('professional', ProfessionalsSection);

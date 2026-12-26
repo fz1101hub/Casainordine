@@ -4,7 +4,7 @@
 // (lib/automations.mjs), quindi la prova mostra davvero cosa farà la regola.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Zap, FlaskConical, Pause, Play, Trash2, Info } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, withSection } from './LanguageProvider';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { notifyDeleted } from './use-undo-delete';
@@ -208,8 +208,4 @@ function AutomationsSection({ client, demo, user, homeId, canWrite, bills = [], 
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.automation.json).
-export default function Automations(props) {
-  const { t } = useLanguage();
-  const ready = useSection('automation');
-  return ready ? <AutomationsSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('automation', AutomationsSection);

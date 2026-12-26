@@ -20,4 +20,17 @@ set role anon;
 select pg_temp.refused('chi non ha fatto l''accesso nemmeno', $$select * from public.cron_runs$$, array['42501']);
 reset role;
 insert into results select 'RLS attiva', relrowsecurity from pg_class where oid='public.cron_runs'::regclass;
+-- Chi esce: le attività che aveva restano, senza persona, e si possono modificare.
+insert into auth.users(id,email) values ('00000000-0000-0000-0000-00000000000a','a@x.it'),('00000000-0000-0000-0000-00000000000b','b@x.it');
+insert into public.homes(id,name,owner_id) values ('10000000-0000-0000-0000-000000000001','Casa','00000000-0000-0000-0000-00000000000a');
+insert into public.home_members(home_id,user_id,email,role) values ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a','a@x.it','owner'),('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000b','b@x.it','editor') on conflict do nothing;
+insert into public.house_tasks(id,user_id,home_id,title,assigned_to) values ('30000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-00000000000a','10000000-0000-0000-0000-000000000001','Caldaia','00000000-0000-0000-0000-00000000000b');
+delete from public.home_members where user_id='00000000-0000-0000-0000-00000000000b';
+insert into results select 'attività di chi è uscito: senza persona', (select assigned_to is null from public.house_tasks where title='Caldaia');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', false);
+set role authenticated;
+update public.house_tasks set title='Caldaia, revisione' where title='Caldaia';
+reset role;
+insert into results select 'e si modifica', (select count(*)=1 from public.house_tasks where title='Caldaia, revisione');
+insert into results select 'chi esce resta tra gli ex membri', (select count(*)=1 from public.home_former_members where user_id='00000000-0000-0000-0000-00000000000b');
 select test, case when ok then 'ok' else 'NO' end from results;

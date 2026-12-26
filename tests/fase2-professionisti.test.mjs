@@ -69,7 +69,7 @@ test('Collegamenti: menu, sezione, registro delle manutenzioni senza la colonna 
   assert.ok(SEARCH_SOURCES.some(source => source.table === 'home_professionals' && source.tab === 'professionals'));
   const ui = read('app/Professionals.jsx');
   assert.match(ui, /upsert\(\{ professional_id: person\.id, note: text \}, \{ onConflict: 'professional_id,user_id' \}\)/);
-  assert.match(ui, /useSection\('professional'\)/);
+  assert.match(ui, /withSection\('professional', /);
 });
 
 test('Testi dei professionisti nelle 6 lingue', () => {

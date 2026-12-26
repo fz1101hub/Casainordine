@@ -4,7 +4,7 @@
 // dati lo dice. Nessun punteggio complessivo: niente da sommare o pesare a occhio.
 import { useEffect, useMemo, useState } from 'react';
 import { Gauge, ArrowRight, Info } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, withSection } from './LanguageProvider';
 import { todayRome } from '../lib/dates.mjs';
 import { controlIndicators } from '../lib/control.mjs';
 
@@ -71,8 +71,4 @@ function ControlSection({ client, demo, user, homeId, bills = [], tasks = [], on
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.control.json).
-export default function Control(props) {
-  const { t } = useLanguage();
-  const ready = useSection('control');
-  return ready ? <ControlSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('control', ControlSection);

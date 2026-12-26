@@ -4,7 +4,7 @@
 import { selectIn } from '../lib/select-all.mjs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Hammer, Plus, Trash2, Pencil, FileText, Camera, Info, Check } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -337,8 +337,4 @@ function ProjectsSection({ client, demo, user, homeId, canWrite, onNotify = () =
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.project.json).
-export default function Projects(props) {
-  const { t } = useLanguage();
-  const ready = useSection('project');
-  return ready ? <ProjectsSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('project', ProjectsSection);

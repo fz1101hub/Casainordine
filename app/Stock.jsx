@@ -5,7 +5,7 @@
 // consuma prima quello che scade prima.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Package, Minus, Plus, Pencil, Trash2, ShoppingBasket, Copy, Info, CalendarClock, Check, X } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { showForm } from './form-focus';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
@@ -267,8 +267,4 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.stock.json).
-export default function Stock(props) {
-  const { t } = useLanguage();
-  const ready = useSection('stock');
-  return ready ? <StockSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('stock', StockSection);

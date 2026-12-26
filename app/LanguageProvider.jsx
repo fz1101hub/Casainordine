@@ -174,7 +174,8 @@ export function LoadProblem({onRetry,text='general.loadFailed'}){
 // Una sezione che si apre a parte con i suoi testi (lib/i18n-dicts/<lingua>.<sezione>.json): finché non
 // sono arrivati si vede «Caricamento…». Così i testi delle sezioni non pesano sulla prima pagina
 // (scripts/prove-telefono-lento.mjs, limite del JavaScript della prima visita).
-export function withSection(section,Component){
+// options.loading, options.failed: che cosa si vede mentre arrivano i testi e se non arrivano (ricevono le proprietà).
+export function withSection(section,Component,{loading:Loading=SectionLoading,failed:Failed=LoadProblem}={}){
  function SectionTexts(props){
   const {ready,failed}=useSectionTexts(section);
   const current=useLanguage();
@@ -184,7 +185,7 @@ export function withSection(section,Component){
   if(ready&&shown!==current)setShown(current);
   const value=ready?current:shown;
   if(value)return <LanguageContext.Provider value={value}><Component {...props}/></LanguageContext.Provider>;
-  return failed?<LoadProblem/>:<SectionLoading/>;
+  return failed?<Failed {...props}/>:<Loading {...props}/>;
  }
  SectionTexts.displayName=`WithSection(${section})`;
  return SectionTexts;

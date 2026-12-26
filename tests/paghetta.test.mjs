@@ -102,9 +102,9 @@ test('avviso del mattino: prima si segnano, poi un avviso per casa a chi può sc
     home_allowance_entries: [{ id: 'e1', allowance_id: 'luca', kind: 'allowance', on_date: TODAY, amount_cents: 500 }, { id: 'e2', allowance_id: 'sara', kind: 'allowance', on_date: TODAY, amount_cents: 300 }, { id: 'e3', allowance_id: 'luca', kind: 'chore', on_date: TODAY, amount_cents: 50 }],
     home_allowances: [luca, { ...luca, id: 'sara', name: 'Sara' }], home_members: [{ home_id: 'h1', user_id: 'anna', role: 'owner' }, { home_id: 'h1', user_id: 'luca-u', role: 'viewer' }], user_language_preferences: [], user_alerts: [],
   };
-  const admin = { rpc: async (name, args) => { calls.push([name, args]); return { data: 2, error: null }; }, from: name => { const filters = []; let written = null; const add = f => { filters.push(f); return b; };
-    const b = { select: () => b, order: () => b, range: () => b, eq: (c, v) => add(r => r[c] === v), in: (c, vs) => add(r => vs.includes(r[c])), upsert: rows => { written = rows; db[name].push(...rows); return b; },
-      then: (ok, no) => Promise.resolve({ data: written || (db[name] || []).filter(r => filters.every(f => f(r))), error: null }).then(ok, no) }; return b; } };
+  const admin = { rpc: async (name, args) => { calls.push([name, args]); return { data: 2, error: null }; }, from: name => { const filters = []; let written = null, head = false; const add = f => { filters.push(f); return b; };
+    const b = { select: (_, o) => { head = Boolean(o?.head); return b; }, lte: (c, v) => add(r => r[c] <= v), order: () => b, range: () => b, eq: (c, v) => add(r => r[c] === v), in: (c, vs) => add(r => vs.includes(r[c])), upsert: rows => { written = rows; db[name].push(...rows); return b; },
+      then: (ok, no) => Promise.resolve({ data: written || (db[name] || []).filter(r => filters.every(f => f(r))), count: head ? (db[name] || []).filter(r => filters.every(f => f(r))).length : null, error: null }).then(ok, no) }; return b; } };
   const counts = { errors: [] };
   await processAllowanceAlerts(admin, TODAY, counts, { configuredPush: () => false });
   assert.deepEqual(calls, [['v89_allowance_credit', { p_day: TODAY, p_everywhere: true }]]);

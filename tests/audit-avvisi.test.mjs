@@ -121,9 +121,12 @@ test('riepilogo settimanale o mensile saltato: si recupera nei due giorni dopo, 
   assert.deepEqual(['2027-01-11', '2027-01-12', '2027-01-13', '2027-01-14'].map(d => missedSummaryDay(weekly, d)), [null, '2027-01-11', '2027-01-11', null]);
   assert.equal(missedSummaryDay({ summary_frequency: 'monthly', summary_month_day: 1 }, '2027-02-02'), '2027-02-01'); assert.equal(missedSummaryDay({ summary_frequency: 'daily' }, '2027-02-02'), null);
   fake.seed('bills', [{ id: 'b', user_id: 'anna', home_id: null, title: 'Luce', supplier: 'Enel', amount: 10, due_date: '2027-01-15', paid_at: null }]);
-  const run = async today => { const counts = { errors: [], summaries_created: 0, summary_push_sent: 0, summary_emails_sent: 0 }; await processSummaries(admin, [weekly], { today, appUrl: '', counts }); return counts.summaries_created; };
+  // lastRun: domenica 10, cioè lunedì il lavoro non è girato.
+  const run = async (today, lastRun = '2027-01-10') => { const counts = { errors: [], summaries_created: 0, summary_push_sent: 0, summary_emails_sent: 0 }; await processSummaries(admin, [weekly], { today, appUrl: '', counts, lastRun }); return counts.summaries_created; };
   assert.equal(await run('2027-01-12'), 0, 'mai ricevuto uno: aspetta il prossimo lunedì');
   fake.seed('bill_summaries', [{ id: 'vecchio', user_id: 'anna', summary_date: '2027-01-04' }]);
+  assert.equal(await run('2027-01-12', '2027-01-11'), 0, 'lunedì il lavoro è girato e non c\'era niente da dire: non è saltato');
+  assert.equal(await run('2027-01-12', null), 0, 'non si sa quando è girato: niente recuperi');
   assert.equal(await run('2027-01-12'), 1); assert.equal(await run('2027-01-13'), 0, 'recuperato: una volta sola');
 });
 
@@ -147,6 +150,9 @@ test('numeri delle tessere: gli spazi non finiscono nel codice a barre, un EAN s
 });
 
 test('giorno degli avvisi con anticipo: dipende solo dalla data della voce', () => {
-  assert.deepEqual(['2027-01-10', '2027-01-11', '2027-01-13', '2027-01-14', '2027-01-15'].map(today => alertDate('2027-01-14', 3, today)), [null, '2027-01-14', '2027-01-13', '2027-01-13', null]);
+  assert.deepEqual(['2027-01-10', '2027-01-11', '2027-01-13', '2027-01-14', '2027-01-15'].map(today => alertDate('2027-01-14', 3, today)), [null, '2027-01-11', '2027-01-14', '2027-01-14', null]);
+  // Spostato di un giorno dopo il primo avviso: la vigilia della data nuova non trova la sua data già usata.
+  const used = alertDate('2027-01-14', 3, '2027-01-11');
+  for (let n = 1; n <= 10; n++) { const moved = `2027-01-${14 + n}`; assert.notEqual(alertDate(moved, 3, `2027-01-${13 + n}`), used, moved); }
   assert.deepEqual([alertDate('2027-01-14', 1, '2027-01-13'), alertDate('2027-01-14', 0, '2027-01-14'), alertDate('2027-01-14', 0, '2027-01-13')], ['2027-01-14', '2027-01-14', null]);
 });

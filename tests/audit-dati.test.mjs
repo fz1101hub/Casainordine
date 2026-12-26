@@ -89,3 +89,14 @@ test('casa con un contratto attivo: si capisce il perché anche nelle altre ling
   const error = { code: 'P0001', message: 'C\'è un contratto d\'affitto attivo con un inquilino: segnalo come finito, poi elimina la casa.' };
   assert.equal(friendlyError(error, key => key), 'errors.activeLease');
 });
+
+test('un codice fatto di cifre è un testo: gli zeri davanti contano (secondo controllo)', () => {
+  assert.deepEqual(changedFields({ account_reference: '12345' }, { account_reference: '0012345' }), { account_reference: '0012345' });
+  assert.deepEqual(changedFields({ amount: 10, quantity: '1' }, { amount: '10.00', quantity: '1' }), {}, 'un importo uguale scritto in un altro modo no');
+});
+
+test('ogni sezione arriva con withSection: cambiando lingua resta aperta, senza rete lo dice (secondo controllo)', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  for (const file of readdirSync(new URL('../app/', import.meta.url)).filter(f => f.endsWith('.jsx') && f !== 'LanguageProvider.jsx'))
+    assert.doesNotMatch(readFileSync(new URL(`../app/${file}`, import.meta.url), 'utf8'), /useSection\('\w+'\)\s*\?\s*<|const ready ?= ?useSection\('/, file);
+});

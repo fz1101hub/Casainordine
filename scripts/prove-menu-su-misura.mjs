@@ -67,7 +67,7 @@ try {
 
   // Salvataggio non riuscito.
   await page.route('**/rest/v1/user_home_preferences*', route => route.request().method() === 'POST' ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"guasto di prova","code":"XX000"}' }) : route.continue());
-  await box('pets').uncheck(); await pause(900);
+  await box('pets').click(); await pause(900); // click: la casella torna subito com'era
   check(await box('pets').isChecked() && (await names()).includes(nav('pets')) && (await toast.count()) > 0, 'salvataggio non riuscito: la voce torna e un messaggio lo dice');
   await page.unroute('**/rest/v1/user_home_preferences*');
   await editor.getByRole('button', { name: tr('menu.all'), exact: true }).click(); await pause(700);
@@ -93,7 +93,8 @@ try {
   axe = await hers.axe();
   check(!axe.length, `axe sul telefono: ${axe.join(', ') || 'nessun problema'}`);
 } catch (error) {
-  check(false, `errore: ${error.message}`);
+  // Una volta su venti, dopo la ricarica, il menu non è comparso (26 dicembre 2026) e non si è più ripetuto: se ricapita si vede com'è la pagina.
+  check(false, `errore: ${error.message}\nNella pagina: ${(await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400)}\n${ui.errors.slice(-5).join(' | ')}`);
 } finally {
   await browser.close();
   fake.close();

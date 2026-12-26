@@ -3,7 +3,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {History,House,MailWarning,ShieldAlert,Trash2,WifiOff,RefreshCw,Wallet,ScanLine} from 'lucide-react';
 import {todayRome} from '../lib/dates.mjs';
 import {formatV20Date, formatTimestampForDevice} from '../lib/v20-timestamp.mjs';
-import {useLanguage,useSection,LoadProblem} from './LanguageProvider';
+import {useLanguage,useSection,LoadProblem,withSection} from './LanguageProvider';
 import {keepUnread} from './read-state';
 import {textGroup} from '../lib/i18n-core.mjs';
 import {friendlyError} from '../lib/friendly-error.mjs';
@@ -22,16 +22,15 @@ import HistoryFilters, { historyTableLabel } from './HistoryFilters';
 const today=todayRome;
 function Field({label,children}){return <label className="extra-field">{label}{children}</label>}
 function Item({children,action}){return <div className="extra-item"><div>{children}</div>{action}</div>}
-// I testi della sezione arrivano quando la apri (lib/i18n-dicts/<lingua>.v20.json).
 // Voci di cui il registro non dice il nome (v97): il tipo, nella lingua di chi legge.
 const PRIVATE_SUMMARY=new Set(['home_gifts','health_therapies','health_appointments','health_expenses','home_notes']);
-export default function V20Section(props){
- const ready=useSection('v20');
- // Nomi dei rifiuti nel cestino: il dizionario della sezione «waste».
+// Nomi dei rifiuti nel cestino: il dizionario della sezione «waste».
+function V20Section(props){
  const inHistory=props.tab==='history',wasteReady=useSection(inHistory?'waste':null)&&inHistory;
- const {t}=useLanguage();
- return ready?<V20Hub {...props} wasteReady={wasteReady}/>:<p className="import-progress" role="status">{t('general.loading')}</p>;
+ return <V20Hub {...props} wasteReady={wasteReady}/>;
 }
+// I testi della sezione arrivano quando la apri (lib/i18n-dicts/<lingua>.v20.json).
+export default withSection('v20',V20Section);
 function V20Hub({client,user,homeId,canWrite,demo,bills=[],utilities=[],tab,wasteReady=false,onNotify=()=>{},onRefresh=()=>{}}){
  const {money,date:formatDate,locale,t}=useLanguage();
  // Messaggi sempre con la pagina di adesso (app/use-stable.js); t cambia solo con la lingua.
@@ -174,9 +173,11 @@ function V20Hub({client,user,homeId,canWrite,demo,bills=[],utilities=[],tab,wast
  }
  // Si aggiunge a quello che c'è adesso nel database: due versamenti da pagine diverse restano due (v97).
  async function addSaving(g,amount){
-  const {error}=await client.rpc('v97_add_saving',{goal:g.id,amount});
+  const {data,error}=await client.rpc('v97_add_saving',{goal:g.id,amount});
   if(error&&['PGRST202','42883'].includes(error.code)){change('home_savings_goals',g.id,{current_amount:Math.round((Number(g.current_amount)+amount)*100)/100},ui.savingsUpdated);return;}
   if(error){onNotify(friendlyError(error,t),{error:true});return;}
+  // Nessuna riga: nel frattempo l'obiettivo è stato eliminato, o non si può più scrivere.
+  if(data===null){onNotify(t('v32.flow.changedByOther'),{error:true});await load();return;}
   onNotify(ui.savingsUpdated);await load();
  }
  async function saveFraud(){if(!activeBill||!riskPreview)return;

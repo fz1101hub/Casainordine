@@ -115,7 +115,7 @@ test('Dizionari per il browser: una lingua alla volta, sezione V20 a parte, nien
   assert.match(provider, /import\(`\.\.\/lib\/i18n-dicts\/\$\{lang\}\.json`\)/);
   assert.match(provider, /import\(`\.\.\/lib\/i18n-dicts\/\$\{lang\}\.\$\{section\}\.json`\)/);
   assert.match(provider, /loadSection\(language,MAIN_TEXTS\)/);
-  assert.match(read('app/V20Hub.jsx'), /const ready=useSection\('v20'\)/);
+  assert.match(read('app/V20Hub.jsx'), /withSection\('v20',V20Section\)/);
   // Sezioni con i testi a parte (1° dicembre 2026): si aprono solo quando sono arrivati.
   for (const [file, section] of [['app/Agenda.jsx', 'agenda'], ['app/YearReport.jsx', 'year'], ['app/ConfigStatus.jsx', 'config'], ['app/V21Hub.jsx', 'sos']])
     assert.match(read(file), new RegExp(`export default withSection\\('${section}'`), file);

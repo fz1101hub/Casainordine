@@ -5,7 +5,7 @@
 // I promemoria li manda il lavoro giornaliero (lib/garden-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Sprout, CalendarCheck, CalendarDays, Clock, BellOff, Pencil, Trash2, Plus, Info, Check, NotebookPen, ShoppingBasket, ShieldAlert, LayoutGrid, Archive, RotateCcw, Camera, CloudSun, Snowflake, CloudRain, Search } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { showForm } from './form-focus';
 import { readFailed } from './read-state';
 import ShowMore from './ShowMore';
@@ -838,8 +838,4 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.garden.json).
-export default function Garden(props) {
-  const { t } = useLanguage();
-  const ready = useSection('garden');
-  return ready ? <GardenSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('garden', GardenSection);

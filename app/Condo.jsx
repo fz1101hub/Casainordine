@@ -4,7 +4,7 @@
 // rate in «Rate e scadenze». L'avviso delle assemblee lo manda il lavoro giornaliero (lib/condo-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building, CalendarClock, Gavel, Hammer, Phone, Mail, MapPin, Clock, Pencil, Trash2, Plus, Info, X, FileText, Calculator, CalendarRange } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { scrollBehavior } from './form-focus';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
@@ -375,8 +375,4 @@ function CondoSection({ client, demo, user, homeId, canWrite, onOpen = () => {},
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.condo.json).
-export default function Condo(props) {
-  const { t } = useLanguage();
-  const ready = useSection('condo');
-  return ready ? <CondoSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('condo', CondoSection);

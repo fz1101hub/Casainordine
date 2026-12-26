@@ -179,3 +179,31 @@ test('stato dei lavori: bene, con errori, interrotto, in ritardo, mai partito', 
     { job: 'health', started_at: at(45), finished_at: at(45), ok: true, problems: 0 }, { job: 'waste', started_at: at(30), finished_at: at(29), ok: false, problems: 3 }], now).map(j => [j.job, j.state]));
   assert.deepEqual(states, { daily: 'ok', mail: 'stopped', health: 'late', waste: 'problems', push: 'never' });
 });
+
+// ===== Secondo controllo (26 dicembre 2026): difetti trovati nelle correzioni. =====
+test('un blocco di email ancora in lavorazione (409) non ferma quelli dopo', async () => {
+  process.env.RESEND_API_KEY = 're_prova'; process.env.RESEND_FROM = 'Casa <casa@example.org>';
+  const calls = [];
+  globalThis.fetch = async (url, init) => { const first = JSON.parse(init.body)[0].to; calls.push(first); return first === 'p0@example.org' ? new Response('{}', { status: 409 }) : Response.json({ data: [] }); };
+  const results = await sendEmailBatch(Array.from({ length: 250 }, (_, n) => ({ to: `p${n}@example.org`, subject: 's', html: 'h', text: `t${n}`, headers: {} })), { wait: async () => {} });
+  globalThis.fetch = realFetch;
+  assert.deepEqual(calls, ['p0@example.org', 'p0@example.org', 'p0@example.org', 'p100@example.org', 'p200@example.org']);
+  assert.equal(results.filter(r => r.error).length, 100); assert.equal(results.filter(r => r.sent).length, 150);
+});
+
+test('un lavoro che risponde «non è andato bene» non risulta riuscito, anche senza un elenco di errori', async () => {
+  const lines = [];
+  await runCron(admin, 'mail', async () => ({ status: 200, body: { ok: false, failures: 3 } }), { log: l => lines.push(l), now: () => Date.parse('2026-12-26T07:00:00Z') });
+  assert.deepEqual([fake.rows('cron_runs')[0].ok, fake.rows('cron_runs')[0].problems, fake.rows('cron_runs')[0].done_on], [false, 1, '2026-12-26']); assert.equal(lines.length, 1);
+  await runCron(admin, 'mail', async () => { throw new Error('fermo'); }, { log: () => {}, now: () => Date.parse('2026-12-27T07:00:00Z') });
+  assert.equal(fake.rows('cron_runs')[0].done_on, '2026-12-26', 'un giro fallito non conta come arrivato in fondo');
+});
+
+test('un messaggio della bacheca tolto la sera non arriva la mattina dopo', async () => {
+  fake.seed('push_deferred', ['tolto', 'resta'].map(id => ({ user_id: 'bruno', dedupe_key: `alert:note:${id}:2026-12-25`, kind: 'note', payload: { title: 'anna in bacheca', body: id }, created_on: '2026-12-25', home_id: null })));
+  fake.seed('home_notes', [{ id: 'resta', body: 'resta' }]);
+  fake.seed('push_subscriptions', [{ id: 'd', user_id: 'bruno', endpoint: 'https://push.example/d', p256dh: 'x', auth_secret: 'y' }]);
+  const sent = [];
+  const result = await runDeferredPushes(admin, { today: '2026-12-26', now: new Date('2026-12-26T08:10:00Z'), push: { configured: () => true, send: async (_, payload) => sent.push(payload.body) } });
+  assert.deepEqual(sent, ['resta'], JSON.stringify(result.body)); assert.equal(fake.rows('push_deferred').length, 0);
+});

@@ -4,7 +4,7 @@
 // disegnano nel telefono (lib/barcode.mjs, qrcode); l'avviso lo manda lib/voucher-alerts.mjs.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Check, CreditCard, Info, Pencil, Plus, QrCode, RotateCcw, Ticket, Trash2, X } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
@@ -189,7 +189,4 @@ function CardsSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 }
 
 // I testi arrivano quando si apre la sezione (lib/i18n-dicts/<lingua>.cards.json).
-export default function Cards(props) {
-  const { t } = useLanguage();
-  return useSection('cards') ? <CardsSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('cards', CardsSection);

@@ -5,7 +5,7 @@
 // ogni ora /api/cron/waste (lib/waste-alerts.mjs), all'ora scelta qui (preferenza personale).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Recycle, CalendarDays, CalendarX2, Sofa, BellRing, Pencil, Trash2, Plus, Info, Check } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { showForm } from './form-focus';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
@@ -296,8 +296,4 @@ function WasteSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.waste.json).
-export default function Waste(props) {
-  const { t } = useLanguage();
-  const ready = useSection('waste');
-  return ready ? <WasteSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('waste', WasteSection);

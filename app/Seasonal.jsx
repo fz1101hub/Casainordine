@@ -3,7 +3,7 @@
 // da segnare come fatte (una volta per stagione) o aggiungere alle attività con la scadenza della stagione.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SunSnow, Check, ListPlus, Undo2, Info } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
@@ -161,8 +161,4 @@ function SeasonalSection({ client, demo, user, homeId, canWrite, onNotify = () =
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.seasonal.json).
-export default function Seasonal(props) {
-  const { t } = useLanguage();
-  const ready = useSection('seasonal');
-  return ready ? <SeasonalSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('seasonal', SeasonalSection);

@@ -5,7 +5,7 @@
 // e spese. I promemoria e l'avviso del cibo che finisce li manda il lavoro giornaliero (lib/pet-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PawPrint, CalendarCheck, Clock, Pencil, Trash2, Plus, Info, Check, NotebookPen, ShoppingBasket, Archive, RotateCcw, Phone, Scale } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { showForm } from './form-focus';
 import { readFailed } from './read-state';
 import ShowMore from './ShowMore';
@@ -563,8 +563,4 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.pets.json).
-export default function Pets(props) {
-  const { t } = useLanguage();
-  const ready = useSection('pets');
-  return ready ? <PetsSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('pets', PetsSection);

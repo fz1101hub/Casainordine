@@ -6,9 +6,11 @@ import { nextToast, TOAST_PAIR_MS } from '../lib/toast.mjs';
 test('errore di ricarica e poi «salvato»: si vedono tutti e due, prima la riuscita, ed è un errore', () => {
   const failed = nextToast(null, 'Non riesco a ricaricare i dati: rete assente.', { error: true, now: 1000 });
   assert.deepEqual(failed, { text: 'Non riesco a ricaricare i dati: rete assente.', error: true, at: 1000 });
-  const both = nextToast(failed, 'Pagamento registrato.', { now: 1200 });
+  const both = nextToast(failed, 'Pagamento registrato.', { now: 1200, sameAction: true });
   assert.equal(both.text, 'Pagamento registrato. Non riesco a ricaricare i dati: rete assente.');
   assert.equal(both.error, true);
+  // Anche con una rete lenta: conta che sia la stessa azione, non quanto tempo è passato.
+  assert.equal(nextToast(failed, 'Voce eliminata.', { now: 9000, sameAction: true }).error, true);
   // Un altro messaggio subito dopo non si accoda ancora: sostituisce.
   assert.deepEqual(nextToast(both, 'Bolletta salvata.', { now: 1300 }), { text: 'Bolletta salvata.', error: false, at: 1300 });
 });

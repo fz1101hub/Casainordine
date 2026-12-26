@@ -6,7 +6,7 @@ import {useEffect,useRef} from 'react';
 // sezione aperta e ogni finestra è una voce; l'indirizzo non cambia. Una finestra chiusa con i suoi pulsanti lascia
 // una voce che non serve più (spare): la prende la sezione o la finestra che si apre subito dopo, altrimenti si toglie.
 const layers=[];
-let spare=0,skip=0,moving=false,tidyTimer=null,arriving=null,openPage=null,page='dashboard';
+let spare=0,skip=0,moving=false,tidyTimer=null,safety=null,arriving=null,openPage=null,page='dashboard';
 // Next.js tiene nella voce un suo segno (__NA) e, se tornando indietro non lo trova, ricarica tutta la pagina. Lo copia
 // dalla voce corrente, che può non averlo (un collegamento «#…» ne crea una vuota): qui si ricorda l'ultimo buono.
 let inner={};
@@ -15,7 +15,7 @@ const entry=layer=>{
  if(now?.__NA){const {casa:_,...rest}=now;inner=rest;}
  return {...inner,casa:layer?{page,layer:true}:{page}};
 };
-const stop=()=>{moving=false;};
+const stop=()=>{moving=false;clearTimeout(safety);};
 function place(state){
  if(moving){setTimeout(()=>place(state),20);return;}
  if(spare>0){spare--;window.history.replaceState(state,'');}else window.history.pushState(state,'');
@@ -26,7 +26,7 @@ function tidy(){
   if(spare<=0||moving)return;
   const count=spare;spare=0;skip++;moving=true;
   window.history.go(-count);
-  setTimeout(()=>{if(moving){skip=0;stop();}},600);
+  clearTimeout(safety);safety=setTimeout(()=>{skip=0;stop();},600);
  },80);
 }
 function onPop(event){

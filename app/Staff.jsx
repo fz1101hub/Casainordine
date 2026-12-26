@@ -5,7 +5,7 @@
 // pagati. Gli avvisi li manda il lavoro giornaliero (lib/staff-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HandCoins, UserRound, Clock, Wallet, Landmark, Pencil, Trash2, Info } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { showForm } from './form-focus';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
@@ -269,8 +269,4 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.staff.json).
-export default function Staff(props) {
-  const { t } = useLanguage();
-  const ready = useSection('staff');
-  return ready ? <StaffSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('staff', StaffSection);

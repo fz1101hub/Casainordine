@@ -5,7 +5,7 @@
 // sempre, che controlla i doppioni. Si apre dalla Home e dalla ricerca.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CalendarHeart, ListChecks, MessageSquareText, Mic, ReceiptText, ShoppingBasket, X } from 'lucide-react';
-import { useLanguage, useSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import DecimalInput from './DecimalInput';
 import { askConfirm } from './ConfirmDialog';
 import { useBackLayer } from './use-back';
@@ -34,7 +34,7 @@ function QuickForm({ client, demo, user, homeId, spaceName, initial = '', onClos
     field.current?.focus();
     return () => { release(); setTimeout(() => { if (document.activeElement === document.body) before?.focus?.(); }, 0); };
   }, []);
-  // Chiudere con una frase scritta si conferma, come ogni modulo (lib/unsaved.mjs).
+  // Chiudere con una frase scritta si conferma, come ogni modulo (lib/unsaved.mjs). preventDefault: senza, il browser con lo stesso Esc chiude anche la domanda appena aperta.
   async function leave() { if (text.trim() && !busy && !(await askConfirm(tr('unsaved.modalConfirm'), { danger: true, confirmLabel: tr('unsaved.discard'), cancelLabel: tr('unsaved.stay') }))) { field.current?.focus(); return; } onClose(); }
   useBackLayer(true, leave);
   const write = next => { setText(next); setEdits({}); };
@@ -72,7 +72,7 @@ function QuickForm({ client, demo, user, homeId, spaceName, initial = '', onClos
   const input = (key, label, kind = 'text', more = {}) => <Field label={tr(label)}><input type={kind} value={value(key)} onChange={e => edit({ [key]: e.target.value })} {...more} /></Field>;
   const title = input('title', 'quick.title', 'text', { required: true, maxLength: QUICK_LIMITS.title });
 
-  return <div ref={overlay} className="modal-overlay quick-overlay" onMouseDown={e => { if (e.target === e.currentTarget && !text) onClose(); }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); leave(); } }}>
+  return <div ref={overlay} className="modal-overlay quick-overlay" onMouseDown={e => { if (e.target === e.currentTarget && !text) onClose(); }} onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); leave(); } }}>
     <form className="quick-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} onSubmit={submit}>
       <div className="quick-head"><h2 id={titleId}>{tr('quick.heading')}</h2><button type="button" className="icon-button" aria-label={tr('quick.close')} title={tr('quick.close')} onClick={leave}><X size={20} /></button></div>
       <Field label={tr('quick.phrase')}><input ref={field} type="text" value={text} maxLength={QUICK_LIMITS.text} autoComplete="off" enterKeyHint="done" placeholder={tr('quick.placeholder')} onChange={e => write(e.target.value)} /></Field>
@@ -90,4 +90,9 @@ function QuickForm({ client, demo, user, homeId, spaceName, initial = '', onClos
 }
 
 // I testi arrivano quando si apre la finestra (lib/i18n-dicts/<lingua>.quick.json).
-export default function QuickAdd(props) { return useSection('quick') ? <QuickForm {...props} /> : null; }
+// Senza rete la finestra si apre lo stesso e lo dice, invece di non fare niente.
+function QuickProblem({ onClose }) {
+  const { t } = useLanguage();
+  return <div className="modal-overlay quick-overlay"><div className="quick-dialog"><LoadProblem /><button type="button" className="btn btn-soft" onClick={onClose}>{t('ui.close')}</button></div></div>;
+}
+export default withSection('quick', QuickForm, { loading: () => null, failed: QuickProblem });

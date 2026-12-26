@@ -33,5 +33,6 @@ test('quanto vale una notifica per un telefono spento, e quanto è urgente', () 
   assert.deepEqual(pushLife('evening', new Date('2027-01-10T20:00:00Z')), { TTL: 10800, urgency: 'normal' });
   assert.deepEqual(pushLife('bill', new Date('2027-07-10T06:00:00Z')), { TTL: 57600, urgency: 'normal' });
   assert.equal(pushLife('evening', new Date('2027-01-10T22:50:00Z')).TTL, 1800, 'mai meno di mezz\'ora');
-  assert.deepEqual(pushLife('health'), { TTL: 3600, urgency: 'high' }); assert.equal(pushLife('note').TTL, 86400);
+  assert.deepEqual(pushLife('health', undefined, true), { TTL: 3600, urgency: 'high' }, 'una medicina adesso');
+  assert.deepEqual(pushLife('health', new Date('2027-01-10T17:00:00Z')), { TTL: 21600, urgency: 'normal' }, '«domani hai una visita» vale fino a mezzanotte'); assert.equal(pushLife('note').TTL, 86400);
 });

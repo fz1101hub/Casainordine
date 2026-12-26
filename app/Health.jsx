@@ -8,7 +8,7 @@
 // nel 730 (HealthExpenses.jsx) e bilanci di salute del pediatra accanto al calendario vaccinale.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ShieldCheck, HeartPulse, Pill, Stethoscope, Plus, Pencil, Trash2, Info, Check, X, Undo2, UserPlus, ShoppingBasket, BellRing, CalendarClock, Syringe, Printer, Receipt, ClipboardCheck } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -649,8 +649,4 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.health.json).
-export default function Health(props) {
-  const { t } = useLanguage();
-  const ready = useSection('health');
-  return ready ? <HealthSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('health', HealthSection);

@@ -6,7 +6,7 @@
 // mattino lo manda il lavoro giornaliero (lib/chore-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Repeat, Check, ArrowLeftRight, Pencil, Trash2, Plus, Info, ArrowUp, X } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
@@ -260,8 +260,4 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
 }
 
 // I testi arrivano quando si apre «Attività casa» (lib/i18n-dicts/<lingua>.chores.json).
-export default function Chores(props) {
-  const { t } = useLanguage();
-  const ready = useSection('chores');
-  return ready ? <ChoresSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('chores', ChoresSection);

@@ -4,7 +4,7 @@
 // regali e budget sono nascosti a lei: lo fa il database, qui glielo si dice soltanto.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Cake, Gift, Heart, PartyPopper, Sparkles, Pencil, Trash2, Plus, Info, Check, Undo2, ExternalLink, EyeOff } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { showForm } from './form-focus';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
@@ -288,8 +288,4 @@ function OccasionsSection({ client, demo, user, homeId, canWrite, members = [], 
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.occasions.json).
-export default function Occasions(props) {
-  const { t } = useLanguage();
-  const ready = useSection('occasions');
-  return ready ? <OccasionsSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('occasions', OccasionsSection);

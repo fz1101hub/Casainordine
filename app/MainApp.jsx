@@ -260,10 +260,18 @@ export default function MainApp({initialRecovery=false}) {
   const [ratePlan,setRatePlan]=useState(null), [ratePaste,setRatePaste]=useState(''), [rateUnit,setRateUnit]=useState(''), [rateSupplier,setRateSupplier]=useState('Condominio'), [billPaste,setBillPaste]=useState('');
 
   // {error:true}: il messaggio è un errore (non si perde sotto un «Salvato» che arriva subito dopo).
+  const touchedAt=useRef(0),noticedAt=useRef(0);
+  useEffect(()=>{
+    const touch=()=>{touchedAt.current=Date.now();};
+    window.addEventListener('pointerdown',touch,true);window.addEventListener('keydown',touch,true);
+    return ()=>{window.removeEventListener('pointerdown',touch,true);window.removeEventListener('keydown',touch,true);};
+  },[]);
   const notify = (txt,{error=false,action=null}={})=>{
     // Un salvataggio rifiutato: quello che c'è scritto nel modulo torna «da salvare» (lib/unsaved.mjs).
-    if(txt)(error?submitFailed:submitDone)();
-    setToast(old=>{const next=nextToast(old,txt,{error});return action&&next?{...next,action}:next;});};
+    // Stessa azione: dall'ultimo avviso nessuno ha toccato lo schermo o la tastiera (lib/toast.mjs).
+    const sameAction=touchedAt.current<noticedAt.current;noticedAt.current=Date.now();
+    if(txt){if(error)submitFailed();else submitDone(sameAction);}
+    setToast(old=>{const next=nextToast(old,txt,{error,sameAction});return action&&next?{...next,action}:next;});};
   const homesSeq=useRef(0), dataSeq=useRef(0), dataHome=useRef(undefined), leavingRef=useRef(false), homesRead=useRef(false);
   // Dati caricati almeno una volta: prima «Per cominciare» compariva per un attimo anche a chi ha già
   // bollette, mentre si caricavano.
@@ -285,7 +293,8 @@ export default function MainApp({initialRecovery=false}) {
     setHomes(allowed);
     // Si riapre lo spazio usato l'ultima volta su questo dispositivo, se la casa c'è ancora: prima si tornava sempre
     // in «Privato», e quello che si aggiungeva non lo vedeva nessuno (audit del 25 dicembre 2026).
-    const last=homesRead.current?null:readLastSpace(uid);homesRead.current=true;
+    // Il QR di un oggetto (?asset=) decide lui lo spazio.
+    const last=homesRead.current||new URLSearchParams(window.location.search).has('asset')?null:readLastSpace(uid);homesRead.current=true;
     const opening=last&&allowed.some(h=>h.home_id===last)?last:null;
     if(opening){setDataLoaded(false);setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
     setActiveHomeId(old=>old?(allowed.some(h=>h.home_id===old)?old:null):opening);
@@ -850,7 +859,7 @@ export default function MainApp({initialRecovery=false}) {
         amount:extracted.amount??suggested.amount??'',due_date:extracted.due_date||suggested.due_date||'',
         paid:false,keep_file:keepFilePreference(),source:'document',external_id:fingerprint,mail_doc_id:document.id,import_file:file.name,
         import_document_type:extracted.documentType,ibanCandidate:extracted.ibanCandidate,mailSender:document.sender||'',mailSenderAuth:suggested.sender_auth==='reported_fail'?'fail':'unknown',import_warnings:[...(extracted.warnings||[]).map(key=>tr(key)),...(suggested.learned_supplier_hint?[tr(suggested.sender_match==='exact'?'import.senderHintExact':'import.senderHintDomain',{supplier:suggested.learned_supplier_hint})]:[]),...(suggested.sender_auth==='reported_fail'?[tr('import.senderAuthFailed')]:[])]});
-      setModal('bill');notify(tr('v32.feedback.27'),{error:true});
+      setModal('bill');notify(tr('v32.feedback.27'));
     }catch(e){notify(tr('v32.import.emailReadError',{detail:friendlyError(e,tr)}),{error:true});}
     finally{setDocumentState({busy:false,message:''});}
   }

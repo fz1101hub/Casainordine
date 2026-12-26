@@ -52,8 +52,8 @@ test('avvisi: giorni di anticipo, il giorno prima, ogni ripetizione, mai due vol
   const on = (e, today) => pendingEvents([e], today).map(p => [p.event_date, p.date, p.days]);
   const once = event('c', 'Cena', '2027-01-14', { remind_days: 3 });
   assert.deepEqual([on(once, '2027-01-10'), on(once, TODAY), on(once, '2027-01-12'), on(once, '2027-01-13'), on(once, '2027-01-14'), on(once, '2027-01-15')],
-    [[], [['2027-01-14', '2027-01-14', 3]], [['2027-01-14', '2027-01-14', 2]], [['2027-01-13', '2027-01-14', 1]], [['2027-01-13', '2027-01-14', 0]], []]);
-  assert.deepEqual(on({ ...once, on_date: '2027-01-20', remind_days: 9 }, TODAY), [['2027-01-20', '2027-01-20', 9]], 'spostato: un avviso nuovo per la data nuova');
+    [[], [['2027-01-11', '2027-01-14', 3]], [['2027-01-11', '2027-01-14', 2]], [['2027-01-14', '2027-01-14', 1]], [['2027-01-14', '2027-01-14', 0]], []]);
+  assert.deepEqual(on({ ...once, on_date: '2027-01-20', remind_days: 9 }, TODAY), [['2027-01-11', '2027-01-20', 9]], 'spostato: un avviso nuovo per la data nuova');
   const weekly = event('w', 'Coro', '2026-12-28', { repeats: 'week' });
   assert.deepEqual(on(weekly, '2027-01-17'), [['2027-01-18', '2027-01-18', 1]]);
   assert.deepEqual(on(event('x', 'X', '2027-01-20', { remind_days: null }), '2027-01-20'), []);

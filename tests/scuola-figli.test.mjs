@@ -76,10 +76,10 @@ test('avvisi: nei giorni di anticipo e il giorno prima, una volta sola, finché 
   const due = event('v', 'test', 'Storia', '2027-01-15', { remind_days: 3 });
   const on = today => pendingSchool([due], today).map(p => [p.event_date, p.days]);
   assert.deepEqual(on(MON), []);
-  assert.deepEqual(on(TUE), [['2027-01-15', 3]]);
-  assert.deepEqual(on('2027-01-13'), [['2027-01-15', 2]], 'giro saltato: la stessa data, non parte due volte');
-  assert.deepEqual(on('2027-01-14'), [['2027-01-14', 1]]);
-  assert.deepEqual(on('2027-01-15'), [['2027-01-14', 0]]);
+  assert.deepEqual(on(TUE), [['2027-01-12', 3]]);
+  assert.deepEqual(on('2027-01-13'), [['2027-01-12', 2]], 'giro saltato: la stessa data, non parte due volte');
+  assert.deepEqual(on('2027-01-14'), [['2027-01-15', 1]]);
+  assert.deepEqual(on('2027-01-15'), [['2027-01-15', 0]]);
   assert.deepEqual(on('2027-01-16'), []);
   assert.deepEqual(pendingSchool([{ ...due, done_on: MON }, { ...due, remind_days: null }], TUE), []);
   assert.deepEqual(pendingSchool([{ ...due, remind_days: 0 }], '2027-01-15').map(p => p.event_date), ['2027-01-15']);

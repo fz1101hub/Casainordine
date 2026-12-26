@@ -13,7 +13,8 @@ export function lazyPart(load,{loading:Loading=SectionLoading}={}){
  return function LazyPart(props){
   const [,redraw]=useState(0),[failed,setFailed]=useState(false),[attempt,setAttempt]=useState(0);
   useEffect(()=>{
-   if(Ready)return undefined;
+   // Arrivato fra il disegno e questo momento: basta ridisegnare.
+   if(Ready){redraw(n=>n+1);return undefined;}
    let live=true,timer=null;
    const done=()=>{if(live){setFailed(false);redraw(n=>n+1);}};
    get().then(done,()=>{if(live)timer=setTimeout(()=>get().then(done,()=>{if(live)setFailed(true);}),1500);});

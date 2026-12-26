@@ -4,7 +4,7 @@
 // gite e chiusure. I figli non hanno bisogno di un account. L'avviso lo manda lib/school-alerts.mjs.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { GraduationCap, CalendarDays, CalendarClock, Dumbbell, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Check, RotateCcw, Info, Backpack, Car } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -251,7 +251,4 @@ function SchoolSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 const KEY = { home_students: 'students', home_student_slots: 'slots', home_student_rides: 'rides', home_student_events: 'events' };
 
 // I testi arrivano quando si apre la sezione (lib/i18n-dicts/<lingua>.school.json).
-export default function School(props) {
-  const { t } = useLanguage();
-  return useSection('school') ? <SchoolSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('school', SchoolSection);

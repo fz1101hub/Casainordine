@@ -4,7 +4,7 @@
 // foto. Verbali d'ingresso e d'uscita con stanze, letture e foto, firmati da entrambe le parti.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { KeyRound, Plus, Trash2, Camera, PenLine, Info, Check, Mail } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -314,8 +314,4 @@ function RentalSection({ client, demo, user, homeId, canWrite, onNotify = () => 
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.rental.json).
-export default function Rental(props) {
-  const { t } = useLanguage();
-  const ready = useSection('rental');
-  return ready ? <RentalSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('rental', RentalSection);

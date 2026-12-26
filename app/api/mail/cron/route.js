@@ -58,5 +58,6 @@ async function readMailboxes(admin){
   const historyCutoff=new Date(Date.now()-365*86400000).toISOString();
   await admin.from('mail_payment_evidence').delete().eq('status','pending').lt('created_at',receiptsCutoff);
   await admin.from('mail_payment_evidence').delete().in('status',['dismissed','confirmed','auto_confirmed']).lt('created_at',historyCutoff);
-  return {status:200,body:{ok:results.every(x=>!x.error),connections:results.length,documents_found:results.reduce((n,x)=>n+x.imported,0),payment_candidates:results.reduce((n,x)=>n+(x.payment_candidates||0),0),payments_confirmed:results.reduce((n,x)=>n+(x.payments_confirmed||0),0),expired_documents:expired,failures:results.filter(x=>x.error).length}};
+  const failures=results.filter(x=>x.error).length;
+  return {status:200,body:{ok:!failures,errors:failures?[`${failures} caselle su ${results.length} non lette`]:[],connections:results.length,documents_found:results.reduce((n,x)=>n+x.imported,0),payment_candidates:results.reduce((n,x)=>n+(x.payment_candidates||0),0),payments_confirmed:results.reduce((n,x)=>n+(x.payments_confirmed||0),0),expired_documents:expired,failures}};
 }

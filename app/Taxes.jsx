@@ -5,7 +5,7 @@
 // commercialista. Non calcola il rimborso: mostra le regole principali e rimanda al commercialista.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Receipt, Plus, Pencil, Trash2, Info, Download, Printer, AlertTriangle, FileText, Inbox, FileSpreadsheet } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import ShowMore from './ShowMore';
 import { askConfirm } from './ConfirmDialog';
@@ -308,8 +308,4 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.taxes.json).
-export default function Taxes(props) {
-  const { t } = useLanguage();
-  const ready = useSection('taxes');
-  return ready ? <TaxesSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('taxes', TaxesSection);

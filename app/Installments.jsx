@@ -7,7 +7,7 @@
 // impegno detraibile compaiono tra le proposte delle Spese detraibili.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Plus, Pencil, Trash2, Info, Check, Undo2, Wallet, Archive, RotateCcw } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -333,8 +333,4 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
 }
 
 // I testi della sezione arrivano quando la si apre (lib/i18n-dicts/<lingua>.inst.json).
-export default function Installments(props) {
-  const { t } = useLanguage();
-  const ready = useSection('inst');
-  return ready ? <InstallmentsSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('inst', InstallmentsSection);

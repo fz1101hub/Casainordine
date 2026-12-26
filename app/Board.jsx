@@ -5,7 +5,7 @@
 // lib/event-alerts.mjs e lib/note-alerts.mjs.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarHeart, Check, Info, MapPin, MessageSquareText, Pencil, Pin, PinOff, Plus, Repeat, Trash2, Users } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -164,7 +164,4 @@ function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [
 }
 
 // I testi arrivano quando si apre la sezione (lib/i18n-dicts/<lingua>.board.json).
-export default function Board(props) {
-  const { t } = useLanguage();
-  return useSection('board') ? <BoardSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('board', BoardSection);

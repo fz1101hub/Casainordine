@@ -5,7 +5,7 @@
 // aggiungono con «Fatto» (v80_chore_done). Obiettivi con i soldi messi da parte, movimenti con «Annulla».
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PiggyBank, Plus, Minus, Target, Pencil, Trash2, Info, PartyPopper, RotateCcw, ArrowDownToLine, ArrowUpFromLine } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
@@ -271,8 +271,4 @@ function AllowanceSection({ client, demo, user, homeId, canWrite, members = [], 
 }
 
 // I testi arrivano quando si apre «Risparmi e paghetta» (lib/i18n-dicts/<lingua>.allowance.json).
-export default function Allowance(props) {
-  const { t } = useLanguage();
-  const ready = useSection('allowance');
-  return ready ? <AllowanceSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('allowance', AllowanceSection);

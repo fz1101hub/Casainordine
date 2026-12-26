@@ -5,7 +5,7 @@
 // le Scorte: quelli da comprare si aggiungono alla lista solo dopo la conferma (lib/meals.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { UtensilsCrossed, CalendarClock, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Copy, ShoppingBasket, X, Info } from 'lucide-react';
-import { useLanguage, useSection, LoadProblem } from './LanguageProvider';
+import { useLanguage, useSection, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -235,8 +235,4 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
 }
 
 // I testi arrivano quando si apre la lista della spesa (lib/i18n-dicts/<lingua>.meals.json).
-export default function MealPlan(props) {
-  const { t } = useLanguage();
-  const ready = useSection('meals');
-  return ready ? <MealPlanSection {...props} /> : <p className="import-progress" role="status">{t('general.loading')}</p>;
-}
+export default withSection('meals', MealPlanSection);
