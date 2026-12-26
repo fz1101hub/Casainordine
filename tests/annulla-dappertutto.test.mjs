@@ -44,7 +44,7 @@ test('regole del cestino: stesse tabelle, voci principali e testi in tutte le li
   const older = ['house_tasks', 'home_shopping', 'home_contracts', 'meter_readings', 'home_vehicles', 'home_expenses', 'maintenance_assets', 'home_inventory_items', 'home_savings_goals', 'pagopa_notices'];
   assert.deepEqual(Object.keys(rules).sort(), UNDOABLE_TABLES.filter(t => !older.includes(t)).sort());
   for (const [table, rule] of Object.entries(rules)) {
-    if (rule.parent) assert.ok(rules[rule.parent.table] && /ripristina prima/.test(rule.parent.missing), `${table}: voce a cui appartiene`);
+    if (rule.parent) assert.ok((rules[rule.parent.table] || older.includes(rule.parent.table)) && /ripristina prima/.test(rule.parent.missing), `${table}: voce a cui appartiene`);
     // I nomi delle righe collegate non coprono quelli delle colonne usate per il titolo.
     for (const as of [...(rule.children || []), ...(rule.links || [])].map(x => x.as)) assert.ok(!['title', 'name', 'label', 'notes', 'kind'].includes(as), `${table}.${as}`);
   }

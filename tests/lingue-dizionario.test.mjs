@@ -93,7 +93,7 @@ test('Il browser non scarica il dizionario intero: nessun componente lo importa'
 test('Dizionari per il browser: una lingua alla volta, sezione V20 a parte, niente testi del server', () => {
   const all = dictionaries();
   assert.deepEqual(Object.keys(all), LANGS);
-  assert.deepEqual(SECTIONS, ['v20', 'automation', 'professional', 'seasonal', 'stock', 'project', 'replacement', 'rental', 'control', 'garden', 'pets', 'taxes', 'health', 'iddocs', 'inst', 'agenda', 'year', 'config', 'sos', 'waste', 'chores', 'staff', 'meals', 'occasions', 'condo', 'allowance', 'loans', 'menu', 'school', 'guide', 'board', 'cards', 'quick', 'purchases', 'trips', 'contacts']);
+  assert.deepEqual(SECTIONS, ['v20', 'automation', 'professional', 'seasonal', 'stock', 'project', 'replacement', 'rental', 'control', 'garden', 'pets', 'taxes', 'health', 'iddocs', 'inst', 'agenda', 'year', 'config', 'sos', 'waste', 'chores', 'staff', 'meals', 'occasions', 'condo', 'allowance', 'loans', 'menu', 'school', 'guide', 'board', 'cards', 'quick', 'purchases', 'trips', 'contacts', 'fuel']);
   for (const lang of LANGS) {
     const { app, [MAIN_TEXTS]: main, v20, automation, offline, server } = all[lang];
     // Prima visita: solo i testi dell'accesso; il resto dell'app a parte (1° dicembre 2026).

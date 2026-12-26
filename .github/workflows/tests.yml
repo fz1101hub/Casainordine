@@ -377,6 +377,9 @@ jobs:
       - name: Rubrica di famiglia
         timeout-minutes: 4
         run: node scripts/prove-rubrica.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Rifornimenti e consumi dell'auto
+        timeout-minutes: 4
+        run: node scripts/prove-carburante.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Correzioni dell'audit di Natale (Indietro, errori, telefono, sola lettura)
         timeout-minutes: 4
         run: node scripts/prove-audit-natale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)

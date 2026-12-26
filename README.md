@@ -85,6 +85,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 69. `migrate_v99_acquisti_resi.sql`: acquisti con i pacchi in arrivo, il termine per il reso e i rimborsi in attesa, notifiche e avviso `purchase`.
 70. `migrate_v100_viaggi_valigie.sql`: viaggi con le prenotazioni e la valigia per persona, notifiche e avviso `trip`.
 71. `migrate_v101_rubrica.sql`: rubrica di famiglia: pediatra, maestre, nonni e vicini, con i numeri da chiamare con un tocco.
+72. `migrate_v102_carburante.sql`: rifornimenti dei veicoli, con consumo medio, costo al chilometro e spesa di un anno.
 
 Ogni script è in una sola transazione e si può rieseguire subito dopo averlo eseguito, non dopo quelli successivi: rimetterebbe le versioni di allora di elenchi e funzioni (per esempio le sezioni ammesse nel cestino). Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 
