@@ -105,6 +105,7 @@
     "test:evening": "node scripts/prove-avviso-sera.mjs",
     "test:quick": "node scripts/prove-aggiunta-rapida.mjs",
     "test:share": "node scripts/prove-condividi.mjs",
+    "test:purchases": "node scripts/prove-acquisti-resi.mjs",
     "test:audit-natale": "node scripts/prove-audit-natale.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",

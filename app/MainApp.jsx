@@ -5,7 +5,7 @@ import {
   Plus, Search, CheckCircle2, CalendarDays, LogOut, ArrowUpRight, TrendingDown,
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
-  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, HandCoins, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
+  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, HandCoins, PackageCheck, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
   Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, BookOpenText, MessageSquareText, Ticket, Pencil,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
@@ -69,6 +69,7 @@ const School=lazy(()=>import('./School'));
 const GuestGuide=lazy(()=>import('./GuestGuide'));
 const Board=lazy(()=>import('./Board'));
 const Cards=lazy(()=>import('./Cards'));
+const Purchases=lazy(()=>import('./Purchases'));
 const QuickAdd=lazy(()=>import('./QuickAdd'));
 const Chores=lazy(()=>import('./Chores'));
 const Staff=lazy(()=>import('./Staff'));
@@ -112,6 +113,7 @@ const menu = [
   {id:'household',icon:Users},
   {id:'board',icon:MessageSquareText},
   {id:'cards',icon:Ticket},
+  {id:'purchases',icon:PackageCheck},
   {id:'school',icon:GraduationCap},
   {id:'guide',icon:BookOpenText},
   {id:'budget',icon:Wallet},
@@ -1152,6 +1154,7 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='guide'&&<GuestGuide client={client} demo={demo} user={user} homeId={activeHomeId} homeName={homeMembership?.homes?.name||''} canWrite={canWrite} onNotify={notify}/>}
         {tab==='board'&&<Board key={'board'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} owner={!activeHomeId||homeMembership?.role==='owner'} members={homeMembers} former={formerMembers} onOpen={changePage} onNotify={notify}/>}
         {tab==='cards'&&<Cards client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='purchases'&&<Purchases client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onWarranty={fields=>{setCaptureIntent({kind:'purchase',fields,file:null});changePage('maintenance');}}/>}
         {tab==='condo'&&<Condo client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onOpen={changePage} onNotify={notify}/>}
         {tab==='occasions'&&<Occasions client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/>}
         {tab==='waste'&&<Waste client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}

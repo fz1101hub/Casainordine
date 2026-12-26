@@ -98,7 +98,7 @@ async function householdEvents(admin,userId,homes,today){
  };
  const out=[];
  const back=addDaysISO(today,-7),year=addDaysISO(today,365);
- const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances,loans,students,events,cards,tasks,contracts,priceLocks,assets,meters]=await Promise.all([
+ const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances,loans,students,events,cards,tasks,contracts,priceLocks,assets,meters,purchases]=await Promise.all([
   scoped('home_waste_rules','id,user_id,home_id,kind,label,weekdays,every_weeks,start_on'),
   scoped('home_waste_days','id,user_id,home_id,type,rule_id,on_date,to_date,notes,done',q=>q.or(`on_date.gte.${today},to_date.gte.${today}`)),
   scoped('home_chores','id,user_id,home_id,title,every_days,next_on,people,turn',q=>q.lte('next_on',addDaysISO(today,30))),
@@ -127,8 +127,10 @@ async function householdEvents(admin,userId,homes,today){
   scoped('home_contracts','id,user_id,home_id,supplier,service,renewal_on',q=>q.gte('renewal_on',today).lte('renewal_on',year)),
   scoped('home_contracts','id,user_id,home_id,supplier,service,price_locked_until',q=>q.gte('price_locked_until',today).lte('price_locked_until',year)),
   scoped('maintenance_assets','id,user_id,home_id,name,next_service_on,warranty_until',q=>q.or(`next_service_on.gte.${back},warranty_until.gte.${today}`)),
-  scoped('meter_reminders','id,user_id,home_id,meter_name,next_due_on',q=>q.gte('next_due_on',back).lte('next_due_on',year))]);
- for(const item of agendaItems({tasks,contracts,priceLocks,assets,meters},{from:back,to:year,today}))out.push({uid:`agenda-${item.id}`,date:item.date,key:'event',params:{agenda:item}});
+  scoped('meter_reminders','id,user_id,home_id,meter_name,next_due_on',q=>q.gte('next_due_on',back).lte('next_due_on',year)),
+  // Pacchi, resi e rimborsi (dalla v99).
+  scoped('home_purchases','id,user_id,home_id,title,shop,amount_cents,bought_on,arrives_on,arrived_on,return_by,returned_on,refund_cents,refund_by,refunded_on,kept_on',q=>q.is('refunded_on',null).is('kept_on',null).or(`arrived_on.is.null,return_by.gte.${today},returned_on.not.is.null`))]);
+ for(const item of agendaItems({tasks,contracts,priceLocks,assets,meters,purchases},{from:back,to:year,today}))out.push({uid:`agenda-${item.id}`,date:item.date,key:'event',params:{agenda:item}});
  const rulesBy=bySpace(rules),daysBy=bySpace(days);
  for(const space of new Set([...rulesBy.keys(),...daysBy.keys()]))for(const e of wasteEvents(rulesBy.get(space)||[],daysBy.get(space)||[],today,addDaysISO(today,60)))
   out.push({uid:`waste-${space.replace(':','-')}-${e.id}`,date:e.date,...(e.sub==='bulky'?{key:e.notes?'bulkyNotes':'bulky',params:{notes:e.notes}}:{key:'waste',params:{wasteRules:e.rules}})});
