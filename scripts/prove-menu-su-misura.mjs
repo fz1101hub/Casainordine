@@ -89,7 +89,10 @@ try {
   await hers.page.locator('.nav-customize').click(); await hers.page.locator('main .menu-editor').waitFor(); await hers.page.waitForTimeout(500);
   const wide = await hers.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check(wide <= 0 && !(await hers.page.locator('.sidebar-show').count()), `il menu si chiude, niente scorrimento di lato (${wide})`);
-  if (process.env.SCATTI) { await hers.page.screenshot({ path: `${process.env.SCATTI}/menu-telefono.png` }); await hers.openMenu(); await hers.page.waitForTimeout(600); await hers.page.locator('nav.nav').evaluate(n => n.scrollTo(0, 0)); await hers.page.screenshot({ path: `${process.env.SCATTI}/menu-aperto.png` }); await hers.page.locator('.mobile-backdrop').click({ position: { x: 380, y: 400 } }); }
+  if (process.env.SCATTI) { await hers.page.screenshot({ path: `${process.env.SCATTI}/menu-telefono.png` }); await hers.openMenu(); await hers.page.waitForTimeout(600); await hers.page.locator('nav.nav').evaluate(n => n.scrollTo(0, 0)); await hers.page.screenshot({ path: `${process.env.SCATTI}/menu-aperto.png` }); await hers.page.keyboard.press('Escape'); await hers.page.waitForTimeout(400); }
+  // Aperto il menu, un tocco fuori lo chiude: da inerte lo sfondo non riceveva più i tocchi.
+  await hers.openMenu(); await hers.page.waitForTimeout(500); await hers.page.locator('.mobile-backdrop').click({ position: { x: 380, y: 400 }, timeout: 5000 }).catch(() => {}); await hers.page.waitForTimeout(400);
+  check(!(await hers.page.locator('.sidebar-show').count()), 'un tocco fuori dal menu lo chiude');
   axe = await hers.axe();
   check(!axe.length, `axe sul telefono: ${axe.join(', ') || 'nessun problema'}`);
 } catch (error) {
