@@ -93,7 +93,7 @@ try {
   axe = await hers.axe();
   check(!axe.length, `axe sul telefono: ${axe.join(', ') || 'nessun problema'}`);
 } catch (error) {
-  // Una volta su venti, dopo la ricarica, il menu non è comparso (26 dicembre 2026) e non si è più ripetuto: se ricapita si vede com'è la pagina.
+  // Se la pagina non è quella attesa, si vede che cosa mostra.
   check(false, `errore: ${error.message}\nNella pagina: ${(await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400)}\n${ui.errors.slice(-5).join(' | ')}`);
 } finally {
   await browser.close();

@@ -99,16 +99,20 @@ export function LanguageProvider({children}){
  const [,setLoaded]=useState(0);
  // I testi non arrivano (senza rete): si riprova da soli e dopo due volte la pagina lo dice (app/page.jsx).
  const [textsFailed,setTextsFailed]=useState(false);
+ const mainReady=Boolean(sections[language+'.'+MAIN_TEXTS]);
+ const ready=Boolean(dictionaries[language])&&(!mainWanted||mainReady);
  useEffect(()=>{
   if(typeof document!=='undefined')document.documentElement.lang=language;
   const main=mainWanted&&!sections[language+'.'+MAIN_TEXTS];
-  if(dictionaries[language]&&!main)return;
+  // Arrivati fra il disegno e questo momento (li scarica anche preloadMainTexts): si ridisegna. Prima nessuno lo faceva,
+  // e circa un'apertura su cento restava su «Caricamento della tua casa…» (26 dicembre 2026).
+  if(dictionaries[language]&&!main){if(!ready)setLoaded(n=>n+1);return;}
   const options={onDone:()=>{setTextsFailed(false);setLoaded(n=>n+1);},onFail:tries=>{if(tries>1)setTextsFailed(true);}};
   const stops=[];
   if(!dictionaries[language])stops.push(keepTrying(()=>loadDictionary(language),options));
   if(main)stops.push(keepTrying(()=>loadSection(language,MAIN_TEXTS),options));
   return()=>stops.forEach(stop=>stop());
- },[language,mainWanted]);
+ },[language,mainWanted,ready]);
  const wantMainTexts=useCallback(()=>setMainWanted(true),[]);
  const setLanguage=useCallback(async(code)=>{
   const next=normalizeLanguage(code);
@@ -130,8 +134,6 @@ export function LanguageProvider({children}){
    return false;
   }
  },[accountId]);
- const mainReady=Boolean(sections[language+'.'+MAIN_TEXTS]);
- const ready=Boolean(dictionaries[language])&&(!mainWanted||mainReady);
  // I testi stanno nei dizionari fuori da React: «ready» rifà le funzioni quando arriva quello della
  // lingua scelta, così chi le usa ridisegna con le parole giuste. Per il resto cambiano solo con la
  // lingua (non, per esempio, con un errore di salvataggio): le sezioni che rileggono i dati quando
@@ -158,11 +160,13 @@ function useSectionTexts(section){
  const {language}=useLanguage();
  const id=language+'.'+section;
  const [,setLoaded]=useState(0),[failedId,setFailedId]=useState('');
- useEffect(()=>{
-  if(!section||sections[id])return undefined;
-  return keepTrying(()=>loadSection(language,section),{onDone:()=>{setFailedId('');setLoaded(n=>n+1);},onFail:tries=>{if(tries>1)setFailedId(id);}});
- },[id,language,section]);
  const ready=!section||Boolean(sections[id]);
+ useEffect(()=>{
+  if(!section)return undefined;
+  // Come sopra: arrivati subito dopo il disegno.
+  if(sections[id]){if(!ready)setLoaded(n=>n+1);return undefined;}
+  return keepTrying(()=>loadSection(language,section),{onDone:()=>{setFailedId('');setLoaded(n=>n+1);},onFail:tries=>{if(tries>1)setFailedId(id);}});
+ },[id,language,section,ready]);
  return {ready,failed:!ready&&failedId===id};
 }
 export function SectionLoading(){const {t}=useLanguage();return <p className="import-progress" role="status">{t('general.loading')}</p>;}

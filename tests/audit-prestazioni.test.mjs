@@ -207,3 +207,12 @@ test('un messaggio della bacheca tolto la sera non arriva la mattina dopo', asyn
   const result = await runDeferredPushes(admin, { today: '2026-12-26', now: new Date('2026-12-26T08:10:00Z'), push: { configured: () => true, send: async (_, payload) => sent.push(payload.body) } });
   assert.deepEqual(sent, ['resta'], JSON.stringify(result.body)); assert.equal(fake.rows('push_deferred').length, 0);
 });
+
+// Una volta su cento circa l'app restava su «Caricamento della tua casa…»: i testi arrivavano fra il disegno e l'effetto
+// che li aspetta, e nessuno ridisegnava (26 dicembre 2026, riprodotto ricaricando la pagina con ritardi di pochi ms).
+test('testi arrivati fra il disegno e il controllo: si ridisegna', async () => {
+  const { readFileSync } = await import('node:fs'), source = readFileSync(new URL('../app/LanguageProvider.jsx', import.meta.url), 'utf8');
+  assert.match(source, /if\(dictionaries\[language\]&&!main\)\{if\(!ready\)setLoaded\(n=>n\+1\);return;\}/, 'testi dell\'app');
+  assert.match(source, /if\(sections\[id\]\)\{if\(!ready\)setLoaded\(n=>n\+1\);return undefined;\}/, 'testi di una sezione');
+  assert.match(readFileSync(new URL('../app/lazy-part.jsx', import.meta.url), 'utf8'), /if\(Ready\)\{redraw\(n=>n\+1\);return undefined;\}/, 'il codice di una sezione');
+});
