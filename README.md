@@ -88,6 +88,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 72. `migrate_v102_carburante.sql`: rifornimenti dei veicoli, con consumo medio, costo al chilometro e spesa di un anno.
 73. `migrate_v103_pratiche.sql`: pratiche (ISEE, passaporto, residenza…) con i documenti da raccogliere, la scadenza e l'appuntamento, notifiche e avviso `procedure`.
 74. `migrate_v104_consumi_apparecchi.sql`: apparecchi elettrici di casa con quanto si usano: consumo e costo stimati di un anno.
+75. `migrate_v105_prezzi_spesa.sql`: quanto costa ogni prodotto in ogni negozio, al chilo, al litro o al pezzo.
 
 Ogni script è in una sola transazione e si può rieseguire subito dopo averlo eseguito, non dopo quelli successivi: rimetterebbe le versioni di allora di elenchi e funzioni (per esempio le sezioni ammesse nel cestino). Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 
