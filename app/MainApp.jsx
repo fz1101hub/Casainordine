@@ -260,16 +260,16 @@ export default function MainApp({initialRecovery=false}) {
   const [ratePlan,setRatePlan]=useState(null), [ratePaste,setRatePaste]=useState(''), [rateUnit,setRateUnit]=useState(''), [rateSupplier,setRateSupplier]=useState('Condominio'), [billPaste,setBillPaste]=useState('');
 
   // {error:true}: il messaggio è un errore (non si perde sotto un «Salvato» che arriva subito dopo).
-  const touchedAt=useRef(0),noticedAt=useRef(0);
+  const touched=useRef(true);
   useEffect(()=>{
-    const touch=()=>{touchedAt.current=Date.now();};
+    const touch=()=>{touched.current=true;};
     window.addEventListener('pointerdown',touch,true);window.addEventListener('keydown',touch,true);
     return ()=>{window.removeEventListener('pointerdown',touch,true);window.removeEventListener('keydown',touch,true);};
   },[]);
   const notify = (txt,{error=false,action=null}={})=>{
     // Un salvataggio rifiutato: quello che c'è scritto nel modulo torna «da salvare» (lib/unsaved.mjs).
     // Stessa azione: dall'ultimo avviso nessuno ha toccato lo schermo o la tastiera (lib/toast.mjs).
-    const sameAction=touchedAt.current<noticedAt.current;noticedAt.current=Date.now();
+    const sameAction=!touched.current;touched.current=false;
     if(txt){if(error)submitFailed();else submitDone(sameAction);}
     setToast(old=>{const next=nextToast(old,txt,{error,sameAction});return action&&next?{...next,action}:next;});};
   const homesSeq=useRef(0), dataSeq=useRef(0), dataHome=useRef(undefined), leavingRef=useRef(false), homesRead=useRef(false);
