@@ -262,7 +262,7 @@ export default function MainApp({initialRecovery=false}) {
   const [supplierForm,setSupplierForm]=useState({name:'',category:'Luce',sender_email:''});
   const [recovery,setRecovery]=useState(false);
   useEffect(()=>{if(initialRecovery)setRecovery(true);},[initialRecovery]);
-  const [capture,setCapture]=useState(null),[captureIntent,setCaptureIntent]=useState(null);
+  const [procedureIntent,setProcedureIntent]=useState(null),[capture,setCapture]=useState(null),[captureIntent,setCaptureIntent]=useState(null);
   // File letto per la bolletta in corso (da conservare nell'archivio) e bollette che hanno il file originale.
   const [documentFile,setDocumentFile]=useState(null),[billFiles,setBillFiles]=useState(()=>new Map());
   const [ratePlan,setRatePlan]=useState(null), [ratePaste,setRatePaste]=useState(''), [rateUnit,setRateUnit]=useState(''), [rateSupplier,setRateSupplier]=useState('Condominio'), [billPaste,setBillPaste]=useState('');
@@ -1169,12 +1169,12 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='purchases'&&<Purchases client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onWarranty={fields=>{setCaptureIntent({kind:'purchase',fields,file:null});changePage('maintenance');}}/>}
         {tab==='trips'&&<Trips client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onNavigate={changePage}/>}
         {tab==='contacts'&&<Contacts client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onNavigate={changePage}/>}
-        {tab==='procedures'&&<Procedures client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='procedures'&&<Procedures client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} intent={procedureIntent} onIntentDone={()=>setProcedureIntent(null)} onNavigate={changePage}/>}
         {tab==='condo'&&<Condo client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onOpen={changePage} onNotify={notify}/>}
         {tab==='occasions'&&<Occasions client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/>}
         {tab==='waste'&&<Waste client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='staff'&&<Staff client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
-        {tab==='iddocs'&&<FamilyDocuments client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='iddocs'&&<FamilyDocuments client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onProcedure={wanted=>{setProcedureIntent(wanted);changePage('procedures');}}/>}
         {tab==='agenda'&&<Agenda client={client} demo={demo} user={user} homeId={activeHomeId} demoData={demo?{bills:data.bills,tasks:data.tasks}:null} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onOpen={changePage} onNotify={notify}/>}
         {tab==='installments'&&<Installments client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='taxes'&&<Taxes client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}

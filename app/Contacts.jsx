@@ -21,8 +21,8 @@ function ContactsSection({ client, demo, user, homeId, canWrite, onNotify = () =
     let live = true;
     const scope = q => (homeId ? q.eq('home_id', homeId) : q.eq('user_id', user.id).is('home_id', null)).order('id').limit(300);
     // Sono un di più: se non si leggono, la rubrica resta com'è.
-    Promise.all([scope(client.from('home_professionals').select('id,name,trade,phone,email')), scope(client.from('home_condos').select('id,name,admin_name,admin_phone,admin_email,admin_hours'))])
-      .then(([p, c]) => { if (live) setLinked(linkedContacts({ professionals: p.data || [], condos: c.data || [] })); }, () => {});
+    Promise.all([scope(client.from('home_professionals').select('id,name,trade,phone,email')), scope(client.from('home_condos').select('id,name,admin_name,admin_phone,admin_email,admin_hours')), scope(client.from('home_students').select('id,name,school,class_name,contact'))])
+      .then(([p, c, s]) => { if (live) setLinked(linkedContacts({ professionals: p.data || [], condos: c.data || [], students: s.data || [] })); }, () => {});
     return () => { live = false; };
   }, [client, demo, homeId, user?.id]);
 
