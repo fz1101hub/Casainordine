@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { BACKUP_MAIN, BACKUP_TABLES, BACKUP_EXCLUDED, collectBackupTables } from '../lib/backup-tables.mjs';
+import { BACKUP_MAIN, BACKUP_TABLES, BACKUP_EXCLUDED, collectBackupTables, collectMainRows } from '../lib/backup-tables.mjs';
 import { safeBackup } from '../lib/home-insights.mjs';
 import { TRANSLATIONS } from '../lib/i18n.mjs';
 
@@ -84,6 +84,18 @@ test('lettura: spazio, impostazioni personali, tabelle collegate, percorsi dei f
   assert.equal(client.calls.filter(c => c.name === 'home_decision_votes').length, 0);
 });
 
+test('le prime sezioni si rileggono al momento del backup, e un errore lo ferma', async () => {
+  const db = { bills: Array.from({ length: 1200 }, (_, i) => ({ id: String(i).padStart(5, '0'), home_id: 'h1', user_id: 'u2' })), meter_readings: [{ id: 'm1', home_id: 'h1', user_id: 'u1' }, { id: 'm2', home_id: null, user_id: 'u1' }] };
+  const main = await collectMainRows(fakeClient(db), { homeId: 'h1', userId: 'u1' });
+  assert.deepEqual(Object.keys(main), ['bills', 'utilities', 'properties', 'documents', 'meters', 'meterReminders', 'contracts', 'assets', 'events', 'receipts']);
+  assert.deepEqual([main.bills.length, main.meters.map(m => m.id)], [1200, ['m1']]);
+  assert.deepEqual((await collectMainRows(fakeClient(db), { userId: 'u1' })).meters.map(m => m.id), ['m2'], 'spazio personale');
+  assert.deepEqual(Object.keys(await collectMainRows(fakeClient(db), { homeId: 'h1', userId: 'u1', only: ['bills'] })), ['bills']);
+  await assert.rejects(collectMainRows(fakeClient(db, { missing: ['meter_readings'] }), { homeId: 'h1', userId: 'u1' }), 'senza le letture non è un backup');
+  const source = readFileSync(new URL('../app/HomeExtra.jsx', import.meta.url), 'utf8'), from = source.indexOf('async function exportData('), body = source.slice(from, source.indexOf('\n }\n', from));
+  assert.doesNotMatch(body, /\brows\./, 'mai i dati che la pagina ha già, che possono essere incompleti');
+});
+
 test('spazio personale: righe senza casa e contratti in cui si è inquilini', async () => {
   const db = { home_leases: [{ id: 'mio', home_id: null, user_id: 'u1' }, { id: 'affitto', home_id: 'hX', tenant_id: 'u1' }, { id: 'altro', home_id: 'hX', tenant_id: 'u2' }] };
   const { tables } = await collectBackupTables(fakeClient(db), { homeId: null, userId: 'u1' });
@@ -108,7 +120,7 @@ test('file di backup: versione 2, senza percorsi privati, nota su ciò che manca
   assert.equal(out.version, 2);
   assert.equal('storage_path' in out.documents[0], false);
   const page = readFileSync(new URL('../app/HomeExtra.jsx', import.meta.url), 'utf8');
-  assert.match(page, /collectBackupTables\(client,\{homeId:homeId\|\|null,userId:user\?\.id,known:\{maintenance_assets:rows\.assets\}\}\)/);
+  assert.match(page, /collectBackupTables\(client,\{homeId:homeId\|\|null,userId:user\?\.id,known:\{maintenance_assets:main\.assets\}\}\)/);
   // Backup JSON o .zip con i file (in quello .zip i file dei documenti ci sono).
   assert.match(page, /bundle\.not_included=tr\(zipTools\?'extra\.backup\.zipNotIncluded':'extra\.backup\.notIncluded'\)/);
   for (const [lang, dict] of Object.entries(TRANSLATIONS)) assert.ok((dict['extra.backup.notIncluded'] || '').length > 60, lang);

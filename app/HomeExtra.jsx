@@ -16,7 +16,7 @@ import {keepUnread} from './read-state';
 import ShowMore from './ShowMore';
 import {menuGroupOf} from '../lib/menu-groups.mjs';
 import { friendlyError } from '../lib/friendly-error.mjs';
-import { collectBackupTables } from '../lib/backup-tables.mjs';
+import { collectBackupTables, collectMainRows } from '../lib/backup-tables.mjs';
 import { askConfirm } from './ConfirmDialog';
 import BackupRestore from './BackupRestore';
 import DecimalInput from './DecimalInput';
@@ -181,22 +181,23 @@ export default function HomeExtra({client,demo,user,homeId,canWrite,bills=[],uti
  const docFiltered=rows.documents.filter(d=>{const b=billsById.get(d.bill_id),p=properties.find(p=>p.id===d.property_id);return `${d.name} ${d.doc_type} ${d.notes} ${d.created_at} ${b?.supplier||''} ${b?.amount||''} ${b?.due_date||''} ${p?.label||''}`.toLowerCase().includes(docSearch.toLowerCase())});
  async function exportData(format){
   const stamp=todayRome();
-  if(format==='csv'){downloadBlob(`casa-in-ordine-bollette-${stamp}.csv`,'\ufeff'+serializeCsv(bills,[{key:'title',label:tr('form.description')},{key:'supplier',label:tr('form.supplier')},{key:'category',label:tr('form.category')},{key:'amount',label:tr('extra.print.amount')+' EUR',decimals:2},{key:'due_date',label:tr('extra.print.due')},{key:'paid_at',label:tr('extra.backup.csv.paidAt')},{key:'consumption_value',label:tr('extra.backup.csv.consumption'),decimals:null},{key:'consumption_unit',label:tr('extra.backup.csv.unit')}]),'text/csv;charset=utf-8');return;}
+  if(format==='csv'){try{const list=client?(await collectMainRows(client,{homeId:homeId||null,userId:user?.id,only:['bills']})).bills.sort((a,b)=>String(a.due_date||'').localeCompare(String(b.due_date||''))):bills;downloadBlob(`casa-in-ordine-bollette-${stamp}.csv`,'\ufeff'+serializeCsv(list,[{key:'title',label:tr('form.description')},{key:'supplier',label:tr('form.supplier')},{key:'category',label:tr('form.category')},{key:'amount',label:tr('extra.print.amount')+' EUR',decimals:2},{key:'due_date',label:tr('extra.print.due')},{key:'paid_at',label:tr('extra.backup.csv.paidAt')},{key:'consumption_value',label:tr('extra.backup.csv.consumption'),decimals:null},{key:'consumption_unit',label:tr('extra.backup.csv.unit')}]),'text/csv;charset=utf-8');}catch(e){onNotify(friendlyError(e,tr),{error:true});}return;}
   if((format!=='json'&&format!=='zip')||working)return;
   try{
    setWorking(true);
    // Con i file (scelta del 23 novembre): lib/backup-files.mjs, caricato solo qui.
    const zipTools=format==='zip'?await import('../lib/backup-files.mjs'):null;
-   const documents=zipTools?await zipTools.listSpaceDocuments(client,{homeId:homeId||null,userId:user?.id}):rows.documents;
+   const documents=zipTools?await zipTools.listSpaceDocuments(client,{homeId:homeId||null,userId:user?.id}):null;
    if(zipTools){
     const size=zipTools.filesSize(documents);
     if(size>zipTools.MAX_ZIP_BYTES){onNotify(tr('extra.backup.zipTooBig',{size:Math.ceil(size/1048576)}));return;}
     if(size>zipTools.LARGE_ZIP_BYTES&&!(await askConfirm(tr('extra.backup.zipLarge',{size:Math.ceil(size/1048576)}))))return;
    }
    // Tutte le sezioni dello spazio (lib/backup-tables.mjs); le regole di accesso restano il filtro.
-   const {tables,missing}=await collectBackupTables(client,{homeId:homeId||null,userId:user?.id,known:{maintenance_assets:rows.assets}});
+   const main=await collectMainRows(client,{homeId:homeId||null,userId:user?.id});
+   const {tables,missing}=await collectBackupTables(client,{homeId:homeId||null,userId:user?.id,known:{maintenance_assets:main.assets}});
    const {data:profile}=await client.from('profiles').select('*').eq('id',user?.id).maybeSingle();
-   const bundle=safeBackup({notice:tr(zipTools?'extra.backup.zipNotice':'extra.backup.fileNotice'),bills,utilities,properties:rows.properties,documents,meters:rows.meters,meterReminders:rows.meterSchedules,contracts:rows.contracts,assets:rows.assets,events:rows.events,receipts:rows.receipts});
+   const bundle=safeBackup({notice:tr(zipTools?'extra.backup.zipNotice':'extra.backup.fileNotice'),...main,...(documents?{documents}:{})});
    bundle.household=tables;bundle.profile=profile||null;bundle.scope={home_id:homeId||null};bundle.not_included=tr(zipTools?'extra.backup.zipNotIncluded':'extra.backup.notIncluded');if(missing.length)bundle.missing_sections=missing;
    if(!zipTools){downloadBlob(`casa-in-ordine-${stamp}.json`,JSON.stringify(bundle,null,2),'application/json;charset=utf-8');onNotify(tr('extra.backup.done'));return;}
    setZipProgress({done:0,total:documents.filter(d=>d.storage_path).length});
