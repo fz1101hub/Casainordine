@@ -98,7 +98,7 @@ async function householdEvents(admin,userId,homes,today){
  };
  const out=[];
  const back=addDaysISO(today,-7),year=addDaysISO(today,365);
- const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances,loans,students,events,cards,tasks,contracts,priceLocks,assets,meters,purchases,trips]=await Promise.all([
+ const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances,loans,students,events,cards,tasks,contracts,priceLocks,assets,meters,purchases,trips,procedures]=await Promise.all([
   scoped('home_waste_rules','id,user_id,home_id,kind,label,weekdays,every_weeks,start_on'),
   scoped('home_waste_days','id,user_id,home_id,type,rule_id,on_date,to_date,notes,done',q=>q.or(`on_date.gte.${today},to_date.gte.${today}`)),
   scoped('home_chores','id,user_id,home_id,title,every_days,next_on,people,turn',q=>q.lte('next_on',addDaysISO(today,30))),
@@ -131,9 +131,11 @@ async function householdEvents(admin,userId,homes,today){
   // Pacchi, resi e rimborsi (dalla v99).
   scoped('home_purchases','id,user_id,home_id,title,shop,amount_cents,bought_on,arrives_on,arrived_on,return_by,returned_on,refund_cents,refund_by,refunded_on,kept_on',q=>q.is('refunded_on',null).is('kept_on',null).or(`arrived_on.is.null,return_by.gte.${today},returned_on.not.is.null`)),
   // Viaggi (dalla v100).
-  scoped('home_trips','id,user_id,home_id,title,place,starts_on,ends_on',q=>q.gte('ends_on',back).lte('starts_on',year))]);
+  scoped('home_trips','id,user_id,home_id,title,place,starts_on,ends_on',q=>q.gte('ends_on',back).lte('starts_on',year)),
+  // Pratiche (dalla v103).
+  scoped('home_procedures','id,user_id,home_id,title,who,office,status,due_on,appointment_on,appointment_time',q=>q.neq('status','done'))]);
  const tripBookings=trips.length?await readIn(admin,'home_trip_bookings','id,trip_id,kind,title,on_date,at_time,place','trip_id',trips.map(t=>t.id),q=>q.gte('on_date',back).lte('on_date',year).order('id')):[];
- for(const item of agendaItems({tasks,contracts,priceLocks,assets,meters,purchases,trips,tripBookings},{from:back,to:year,today}))out.push({uid:`agenda-${item.id}`,date:item.date,key:'event',params:{agenda:item}});
+ for(const item of agendaItems({tasks,contracts,priceLocks,assets,meters,purchases,trips,tripBookings,procedures},{from:back,to:year,today}))out.push({uid:`agenda-${item.id}`,date:item.date,key:'event',params:{agenda:item}});
  const rulesBy=bySpace(rules),daysBy=bySpace(days);
  for(const space of new Set([...rulesBy.keys(),...daysBy.keys()]))for(const e of wasteEvents(rulesBy.get(space)||[],daysBy.get(space)||[],today,addDaysISO(today,60)))
   out.push({uid:`waste-${space.replace(':','-')}-${e.id}`,date:e.date,...(e.sub==='bulky'?{key:e.notes?'bulkyNotes':'bulky',params:{notes:e.notes}}:{key:'waste',params:{wasteRules:e.rules}})});
