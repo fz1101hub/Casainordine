@@ -67,6 +67,7 @@ const NO_SINGULAR = {
   'v32.import.bankAlreadyCount': 'il numero è dopo i due punti: «saltati: 1» va bene',
   'garden.tasksAdded': 'il numero è dopo i due punti: «aggiunti al piano: 1» va bene',
   'waste.calendarNone': 'sempre 14 giorni (DAYS_SHOWN in app/Waste.jsx), mai 1',
+  'appliances.shareEstimate': 'si mostra solo da tre mesi in su (householdKwh in lib/appliances.mjs)',
 };
 test('nessun testo con un numero senza singolare', () => {
   const it = TRANSLATIONS.it;
