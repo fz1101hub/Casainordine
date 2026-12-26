@@ -12,6 +12,7 @@ import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { changedFields } from '../lib/changed-fields.mjs';
 import { notifyDeleted } from './use-undo-delete';
+import { groupFor, priceGroups } from '../lib/grocery-prices.mjs';
 import { STOCK_UNITS, STOCK_LIMITS, normalizeStockItem, stockStatus, stepFor, adjustQuantity, shoppingProposal, sortStock, titleKey } from '../lib/stock.mjs';
 import { FOOD_PLACES, FOOD_LIMITS, REMIND_CHOICES, normalizeExpiries, lotRows, lotsOf, consumeLots, useSoon as foodToUse } from '../lib/food.mjs';
 import { todayRome } from '../lib/dates.mjs';
@@ -25,11 +26,11 @@ const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
 function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
-  const { t: tr, locale, date } = useLanguage();
+  const { t: tr, locale, date, money } = useLanguage();
   const today = todayRome();
   // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
-  const [items, setItems] = useState([]), [shopping, setShopping] = useState([]);
+  const [items, setItems] = useState([]), [shopping, setShopping] = useState([]), [prices, setPrices] = useState([]);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [form, setForm] = useState(blank());
   // Prima della v84 le colonne delle scadenze non ci sono: il modulo resta quello di prima.
@@ -44,9 +45,11 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     if (demo || !client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     const scope = query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user.id).is('home_id', null));
-    const [stock, list] = await Promise.all([
+  const [stock, list, points] = await Promise.all([
       scope(client.from('home_stock_items').select('*')).order('name').limit(STOCK_LIMITS.perSpace),
       homeId ? client.from('home_shopping').select('title').eq('home_id', homeId).eq('checked', false).limit(300) : { data: [] },
+      // Sono un di più: senza prezzi (o senza la migrazione) la proposta resta com'è.
+      scope(client.from('home_price_points').select('id,product,shop,price_cents,amount,unit,promo,seen_on,created_at')).order('seen_on', { ascending: false }).limit(1000),
     ]);
     if (!fresh()) return;
     setLoading(false);
@@ -55,12 +58,14 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
       return;
     }
     setMissing(false); setItems(stock.data || []);
-    setHasExpiry(!stock.data?.length || 'expiries' in stock.data[0]); setShopping((list.data || []).map(row => row.title));
+    setHasExpiry(!stock.data?.length || 'expiries' in stock.data[0]); setShopping((list.data || []).map(row => row.title)); setPrices(points.data || []);
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
-  useEffect(() => { setMissing(null); setItems([]); setShopping([]); setForm(blank()); load(); }, [load]);
+  useEffect(() => { setMissing(null); setItems([]); setShopping([]); setPrices([]); setForm(blank()); load(); }, [load]);
 
   const sorted = useMemo(() => sortStock(items), [items]);
   const proposal = useMemo(() => shoppingProposal(items, shopping), [items, shopping]);
+  // «Meno caro da…» accanto a quello che sta finendo, solo con almeno due negozi da confrontare (lib/grocery-prices.mjs).
+  const groups = useMemo(() => priceGroups(prices, today), [prices, today]), cheapest = name => { const g = groupFor(name, groups); return g && g.shops.length > 1 ? tr('stock.cheapest', { shop: g.best.shop, price: `${money(g.best.price)}/${tr('stock.per.' + g.unit)}` }) : ''; };
   const toBuy = proposal.filter(entry => !entry.inList);
   const soon = useMemo(() => foodToUse(items, today), [items, today]);
   const day = iso => date(iso, { day: 'numeric', month: 'short', year: iso.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' });
@@ -200,7 +205,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
           <h2><ShoppingBasket size={19} /> {tr('stock.toBuy')}</h2>
           <p className="muted">{tr(homeId ? 'stock.proposalHelp' : 'stock.proposalHelpPersonal')}</p>
           <ul>{proposal.map(({ item, status, inList }) => <li key={item.id}>
-            <span><b>{item.name}</b> · {amount(item.usual_buy, item.unit)} <span className={`extra-pill stock-${status}`}>{statusLabel(status)}</span></span>
+            <span><b>{item.name}</b> · {amount(item.usual_buy, item.unit)} <span className={`extra-pill stock-${status}`}>{statusLabel(status)}</span>{cheapest(item.name) && <small className="stock-cheapest">{cheapest(item.name)}</small>}</span>
             {homeId && canWrite && !demo && (inList ? <small className="muted">{tr('stock.inList')}</small>
               : <button className="btn btn-soft" aria-label={tr('stock.addToListNamed', { name: item.name })} onClick={() => addToShopping([{ item }])}><Plus size={15} /> {tr('stock.addToList')}</button>)}
           </li>)}</ul>

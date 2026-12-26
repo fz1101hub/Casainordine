@@ -11,12 +11,12 @@ import { todayRome } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
-import { PROCEDURE_KINDS, PROCEDURE_LIMITS, daysTo, docOrder, newDocs, nextDate, normalizeProcedure, parseDocs, procedureGroups } from '../lib/procedures.mjs';
+import { PROCEDURE_KINDS, PROCEDURE_LIMITS, daysTo, docOrder, newDocs, nextDate, normalizeProcedure, parseDocs, procedureGroups, renewsDocument, sameProcedure } from '../lib/procedures.mjs';
 
 const BLANK = { id: null, kind: 'isee', title: '', who: '', office: '', due_on: '', appointment_on: '', appointment_time: '', reference: '', notes: '', remind: true, list: true };
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
-function ProceduresSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
+function ProceduresSection({ client, demo, user, homeId, canWrite, onNotify = () => {}, intent = null, onIntentDone = () => {}, onNavigate = () => {} }) {
   const { t: tr, date } = useLanguage();
   const { rows, loading, missing, working, writable, load, saving, save, remove, failed } = useSpaceRows({ client, demo, user, homeId, canWrite, onNotify, tr, table: 'home_procedures' });
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), begin = useLatestRequest();
@@ -33,6 +33,12 @@ function ProceduresSection({ client, demo, user, homeId, canWrite, onNotify = ()
   }, [client, demo, ids, begin, notifyNow, trNow]);
   useEffect(() => { loadDocs(); }, [loadDocs]);
 
+  // Da «Documenti di famiglia»: la pratica già compilata, oppure quella già aperta per la stessa persona.
+  const startIntent = useStableCallback(wanted => {
+    const same = sameProcedure(rows, wanted); onIntentDone();
+    if (same) { setForm(null); setOpen(same.id); notifyNow(tr('procedures.already', { title: same.title })); } else if (writable) setForm({ ...BLANK, ...wanted });
+  });
+  useEffect(() => { if (intent && !loading && missing === false) startIntent(intent); }, [intent, loading, missing, startIntent]);
   const groups = useMemo(() => procedureGroups(rows, today), [rows, today]), docsOf = id => docs.filter(d => d.procedure_id === id).sort(docOrder);
   const set = patch => setForm(f => ({ ...f, ...patch }));
   async function addDocs(id, titles) {
@@ -93,7 +99,7 @@ function ProceduresSection({ client, demo, user, homeId, canWrite, onNotify = ()
       {p.reference && <small>{tr('procedures.referenceIs', { code: p.reference })}</small>}{shown && !p.appointment_on && p.office && <small>{p.office}</small>}{shown && p.notes && <small className="trip-notes">{p.notes}</small>}</div>
       {writable && shown && <div className="extra-buttons"><button type="button" className="icon-button" aria-label={tr('procedures.editNamed', { title: p.title })} title={tr('procedures.edit')} onClick={() => setForm({ ...BLANK, ...p, due_on: p.due_on || '', appointment_on: p.appointment_on || '', appointment_time: clock(p.appointment_time) })}><Pencil size={16} /></button><button type="button" className="icon-button danger" aria-label={tr('procedures.deleteNamed', { title: p.title })} title={tr('procedures.delete')} onClick={() => drop(p)}><Trash2 size={16} /></button></div>}</div>
       {form?.id === p.id && procedureForm()}
-      {shown && <>{p.status !== 'done' && p.kind !== 'other' && <p className="muted procedure-hint">{tr('procedures.hint.' + p.kind)}</p>}
+      {shown && <>{p.status === 'done' && renewsDocument(p) && <p className="procedure-hint"><button type="button" className="text-link" onClick={() => onNavigate('iddocs')}>{tr('procedures.updateDocument')}</button></p>}{p.status !== 'done' && p.kind !== 'other' && <p className="muted procedure-hint">{tr('procedures.hint.' + p.kind)}</p>}
         <div className="trip-who"><h3>{tr('procedures.docsTitle')}</h3>{list.length > 0 && <progress max={list.length} value={have} aria-label={tr('procedures.docsTitle')} />}
           {list.length ? <ul>{list.map(d => <li key={d.id}><label className={d.have ? 'packed' : ''}><input type="checkbox" checked={d.have} disabled={!writable} onChange={() => tick(d)} /> <span>{d.title}</span></label>{writable && <button type="button" className="icon-button danger" aria-label={tr('procedures.deleteNamed', { title: d.title })} title={tr('procedures.delete')} onClick={() => dropDoc(d)}><Trash2 size={14} /></button>}</li>)}</ul> : <p className="muted">{tr('procedures.noDocs')}</p>}
           {list.length > 0 && p.kind !== 'other' && <small className="muted">{tr('procedures.disclaimer')}</small>}</div>

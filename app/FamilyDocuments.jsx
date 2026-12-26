@@ -4,7 +4,7 @@
 // con la scadenza e il preavviso. «Rinnovato» chiede solo la nuova scadenza. Niente numeri né
 // scansioni dei documenti. Gli avvisi li manda il lavoro giornaliero (lib/document-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { IdCard, Plus, Pencil, Trash2, Info, RefreshCw, School } from 'lucide-react';
+import { FileCheck2, IdCard, Plus, Pencil, Trash2, Info, RefreshCw, School } from 'lucide-react';
 import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
@@ -13,6 +13,7 @@ import { notifyDeleted } from './use-undo-delete';
 import { todayRome } from '../lib/dates.mjs';
 import { selectAll } from '../lib/select-all.mjs';
 import { DOC_KINDS, DOC_NOTICE, NOTICE_CHOICES, DOC_LIMITS, normalizeDocument, documentAgenda, holderSuggestions, suggestedRenewal, schoolEnrollments } from '../lib/family-documents.mjs';
+import { procedureForDocument } from '../lib/procedures.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
@@ -21,7 +22,7 @@ const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(
 const blank = () => ({ id: null, holder: '', kind: 'identity_card', label: '', expires_on: '', no_expiry: false, notice_days: DOC_NOTICE.identity_card, notes: '' });
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
-function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
+function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}, onProcedure = null }) {
   const { t: tr, date } = useLanguage();
   // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
@@ -126,6 +127,7 @@ function DocumentsSection({ client, demo, user, homeId, canWrite, onNotify = () 
             <small><span className={`extra-pill iddocs-pill-${a.state}`}>{stateText(a)}</span>{a.doc.expires_on ? ' · ' + tr('iddocs.noticeShort', { days: a.doc.notice_days }) : ''}</small>
             {a.doc.notes && <small>{a.doc.notes}</small>}</span>
           {writable && <span className="extra-buttons">
+            {onProcedure && (a.state === 'renew' || a.state === 'expired') && procedureForDocument(a.doc, today) && <button className="btn btn-soft" aria-label={tr('iddocs.procedureAria', { what: what(a.doc), holder: a.doc.holder })} onClick={() => onProcedure(procedureForDocument(a.doc, today))}><FileCheck2 size={15} /> {tr('iddocs.procedure')}</button>}
             {a.doc.expires_on && <button className="btn btn-soft" aria-label={tr('iddocs.renewAria', { what: what(a.doc), holder: a.doc.holder })} onClick={() => { setForm(null); setRenew({ id: a.doc.id, expires_on: suggestedRenewal(a.doc, today) }); }}><RefreshCw size={15} /> {tr('iddocs.renew')}</button>}
             <button className="icon-button" aria-label={tr('iddocs.editAria', { what: what(a.doc), holder: a.doc.holder })} title={tr('iddocs.edit')} onClick={() => { setRenew(null); setForm({ ...a.doc, expires_on: a.doc.expires_on || '', no_expiry: !a.doc.expires_on }); }}><Pencil size={16} /></button>
             <button className="icon-button danger" aria-label={tr('iddocs.deleteAria', { what: what(a.doc), holder: a.doc.holder })} title={tr('iddocs.delete')} onClick={() => remove(a.doc)}><Trash2 size={16} /></button>

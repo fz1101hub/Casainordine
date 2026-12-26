@@ -33,13 +33,14 @@ function YearReport({ client, demo, user, homeId, bills = [], utilities = [], sp
     // L'anno scelto e quello prima (per il confronto).
     const from = `${year - 1}-01-01`, to = `${year}-12-31`;
     const scope = query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user.id).is('home_id', null));
-    const [expenses, plans, people, pets, projects, taxItems] = await Promise.all([
+    const [expenses, plans, people, pets, projects, taxItems, fuelLogs] = await Promise.all([
       homeId ? selectAll(count => client.from('home_expenses').select('id,amount,incurred_on,category', count ? { count: 'exact' } : undefined).eq('home_id', homeId).gte('incurred_on', from).lte('incurred_on', to).order('id')) : { data: [] },
       scope(client.from('payment_plans').select('id,title,ended_on')).limit(300),
       scope(client.from('health_people').select('id')).limit(100),
       scope(client.from('home_pets').select('id')).limit(100),
       scope(client.from('home_projects').select('id')).limit(300),
       selectAll(count => scope(client.from('home_tax_items').select('id,tax_year,amount_cents', count ? { count: 'exact' } : undefined)).eq('tax_year', year).order('id')),
+      homeId ? selectAll(count => client.from('home_fuel_logs').select('id,total_cents,on_date', count ? { count: 'exact' } : undefined).eq('home_id', homeId).gte('on_date', from).lte('on_date', to).order('id')) : { data: [] },
     ]);
     if (!fresh()) return;
     const ids = result => safe(result).map(r => r.id);
@@ -54,9 +55,9 @@ function YearReport({ client, demo, user, homeId, bills = [], utilities = [], sp
     ]);
     if (!fresh()) return;
     // Una sezione che manca (migrazione non fatta) resta vuota; gli altri errori si dicono.
-    const failed = [expenses, plans, people, pets, projects, taxItems, installments, healthExpenses, petLog, projectExpenses, upcoming].find(r => r?.error && !MISSING.has(r.error.code));
+    const failed = [expenses, plans, people, pets, projects, taxItems, fuelLogs, installments, healthExpenses, petLog, projectExpenses, upcoming].find(r => r?.error && !MISSING.has(r.error.code));
     if (failed) notifyNow(friendlyError(failed.error, trNow),{error:true});
-    setSources({ expenses: safe(expenses), plans: safe(plans), installments: safe(installments), healthExpenses: safe(healthExpenses), petLog: safe(petLog), projectExpenses: safe(projectExpenses), taxItems: safe(taxItems), upcoming: safe(upcoming) });
+    setSources({ expenses: safe(expenses), plans: safe(plans), installments: safe(installments), healthExpenses: safe(healthExpenses), petLog: safe(petLog), projectExpenses: safe(projectExpenses), taxItems: safe(taxItems), fuelLogs: safe(fuelLogs), upcoming: safe(upcoming) });
     setLoading(false);
   }, [client, demo, homeId, user?.id, year, beginLoad, notifyNow, trNow]);
   useEffect(() => { setSources(EMPTY); load(); }, [load]);
