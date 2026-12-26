@@ -1257,6 +1257,7 @@ body:has(.toast) .modal-overlay{align-items:flex-start}body:has(.toast) .modal-o
 
 /* Tessere e buoni (25 dicembre 2026): il codice sempre nero su bianco, anche con il tema scuro. */
 .agenda-voucher{--agenda-color:var(--t-bd-b45309)}
+.agenda-purchase{--agenda-color:var(--t-bg-2f6db5)}.purchases-refund{display:flex;align-items:center;gap:.4rem;margin:1rem 0 .2rem;font-size:15px}.purchases small a{display:inline-flex;align-items:center;gap:.25rem;min-height:24px}
 .cards-list{list-style:none;margin:0 0 .9rem;padding:0}.cards-row{padding:.8rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.cards-row:first-child{border-top:0}
 .cards-head{display:flex;justify-content:space-between;gap:.7rem;align-items:flex-start}.cards-head>div:first-child{min-width:0;display:flex;flex-direction:column;gap:.2rem}.cards-head .extra-buttons{flex:none}
 .cards small{font-size:12px;color:var(--muted);line-height:1.5}.cards .extra-pill{font-size:12px;display:inline-block}.cards-soon{background:var(--t-bg-fff8e8);color:var(--t-fg-825d24)}
