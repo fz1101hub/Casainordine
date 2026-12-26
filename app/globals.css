@@ -1261,6 +1261,8 @@ body:has(.toast) .modal-overlay{align-items:flex-start}body:has(.toast) .modal-o
 /* Rifornimenti e consumi (26 dicembre 2026) */
 .fuel-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem;margin:1rem 0}.fuel-stat{border:1px solid var(--line);border-radius:10px;padding:.7rem .8rem;min-width:0}.fuel-stat dt{font-size:12px;color:var(--muted)}.fuel-stat dd{margin:.2rem 0 0;display:flex;flex-direction:column;gap:.15rem}.fuel-stat b{font-size:17px}
 .fuel>.btn{margin:.4rem 0 .8rem}.fuel>.extra-field{max-width:320px;margin-bottom:.6rem}
+/* Chi usa l'auto (26 dicembre 2026) */
+.agenda-car{--agenda-color:var(--t-bg-5e9f77)}.car-now{list-style:none;margin:.6rem 0 1rem;padding:0;display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.car-now li{border:1px solid var(--line);border-left-width:5px;border-radius:10px;padding:.6rem .8rem;overflow-wrap:anywhere}.car-now li.free{border-left-color:var(--t-bg-5e9f77)}.car-now li.busy{border-left-color:var(--t-bd-b45309)}.car-now small{display:block;margin-top:.2rem}.caruse .car-clash{display:flex;gap:.35rem;align-items:flex-start;color:var(--t-fg-9a5b12)}.car-clash svg{flex:none;margin-top:.15rem}.caruse>.btn{align-self:flex-start;width:auto}
 /* Prezzi della spesa (26 dicembre 2026) */
 .stock-cheapest{display:block;color:var(--t-fg-256a42);margin-top:.15rem}
 .hub-panel.prices{margin-top:1rem}.hub-panel.prices>.btn{align-self:flex-start;justify-self:start;width:auto}.price-groups>li>b,.price-groups>li>small{display:block}.price-groups>li>small{margin-top:.2rem}.hub-item>.hub-checkbox{margin-right:auto}
