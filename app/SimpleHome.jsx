@@ -38,7 +38,7 @@ function SimpleHomePage({ client, demo, user, homeId, canWrite, tiles = [], refr
     {!demo && <HomeToday client={client} user={user} homeId={homeId} canWrite={canWrite} refreshKey={refreshKey} onNavigate={onNavigate} onNotify={onNotify} />}
     <nav className="simple-tiles" aria-label={tr('simple.sections')}>{tiles.map(({ id, icon: Icon, label, note }) => <button key={id} type="button" onClick={() => onNavigate(id)}><Icon size={34} aria-hidden="true" /><b>{label}</b>{note && <small>{note}</small>}</button>)}</nav>
     <section className="simple-phones" aria-labelledby="simple-phones"><h2 id="simple-phones"><Phone size={22} aria-hidden="true" /> {tr('simple.call')}</h2>
-      <ul>{phones.map(c => <li key={c.id}><a href={telLink(c.phone)}><Phone size={24} aria-hidden="true" /><span><b>{c.name}</b>{c.role && <small>{c.role}</small>}</span></a></li>)}
+      <ul>{phones.map(c => <li key={c.id}><a className="btn-primary" href={telLink(c.phone)}><Phone size={24} aria-hidden="true" /><span><b>{c.name}</b>{c.role && <small>{c.role}</small>}</span></a></li>)}
         <li><a className="simple-sos" href={`tel:${EMERGENCY_NUMBER}`}><Siren size={24} aria-hidden="true" /><span><b>{EMERGENCY_NUMBER}</b><small>{tr('simple.emergency')}</small></span></a></li></ul>
       {!phones.length && !demo && <p className="muted">{tr('simple.phonesHelp')}</p>}</section>
     <button type="button" className="btn btn-soft simple-exit" onClick={leave}>{tr('simple.exit')}</button>
