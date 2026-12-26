@@ -283,7 +283,9 @@ export default function MainApp({initialRecovery=false}) {
   const homesSeq=useRef(0), dataSeq=useRef(0), dataHome=useRef(undefined), leavingRef=useRef(false), homesRead=useRef(false);
   // Dati caricati almeno una volta: prima «Per cominciare» compariva per un attimo anche a chi ha già
   // bollette, mentre si caricavano.
-  const [dataLoaded,setDataLoaded]=useState(false);
+  // homesReady: si sa già quale casa si riapre. Le case e i dati si leggono insieme: finché non arrivano le case, dataLoaded
+  // può parlare di «Privato» anche quando un attimo dopo si apre un'altra casa.
+  const [dataLoaded,setDataLoaded]=useState(false),[homesReady,setHomesReady]=useState(false);
   // Ultimo caricamento dei dati riuscito (per ricaricare tornando all'app, vedi più sotto).
   const lastLoad=useRef(Date.now());
   const reloadHomes=useCallback(async()=>{
@@ -296,6 +298,7 @@ export default function MainApp({initialRecovery=false}) {
     const uid=session?.user?.id;if(!uid)return;
     const {data:membership,error}=await client.from('home_members').select('home_id,role,homes(id,name,owner_id)').eq('user_id',uid).order('joined_at');
     if(seq!==homesSeq.current)return;
+    setHomesReady(true);
     if(error){if(error.code!=='42P01')notify(trNow('v32.flow.homesError',{error:friendlyError(error,trNow)}),{error:true});return;}
     const allowed=membership||[];
     setHomes(allowed);
@@ -304,7 +307,8 @@ export default function MainApp({initialRecovery=false}) {
     // Il QR di un oggetto (?asset=) decide lui lo spazio.
     const last=homesRead.current||new URLSearchParams(window.location.search).has('asset')?null:readLastSpace(uid);homesRead.current=true;
     const opening=last&&allowed.some(h=>h.home_id===last)?last:null;
-    if(opening){setDataLoaded(false);setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
+    // I dati di «Privato» ancora in arrivo si scartano (dataSeq): non sono quelli della casa che si apre.
+    if(opening){dataSeq.current++;setDataLoaded(false);setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
     setActiveHomeId(old=>old?(allowed.some(h=>h.home_id===old)?old:null):opening);
   },[client,trNow]);
   const reload = useCallback(async()=>{
@@ -849,7 +853,9 @@ export default function MainApp({initialRecovery=false}) {
   }
   // Arrivato da «Condividi» di un'altra app (public/sw.js): un file si legge come quelli scelti qui, un testo apre
   // l'aggiunta rapida. Se prima bisogna entrare resta da parte (sessionStorage), poi si apre.
-  const sharedReady=demo||(Boolean(user)&&dataLoaded);
+  // Si aspetta anche di sapere in quale casa si è (homesReady): con la rete lenta un PDF si apriva in «Privato», anche a
+  // chi nella sua casa può solo leggere (26 dicembre 2026, prova in CI).
+  const sharedReady=demo||(Boolean(user)&&homesReady&&dataLoaded);
   useEffect(()=>{
     const state=new URLSearchParams(window.location.search).get('condiviso');if(!state)return;
     window.history.replaceState(window.history.state,'',window.location.pathname);
@@ -1105,7 +1111,7 @@ export default function MainApp({initialRecovery=false}) {
   // Lo spazio già aperto non si svuota: i dati si rileggono solo quando lo spazio cambia. Toccando di nuovo la casa in
   // «Famiglia e inviti» bollette e attività sparivano fino alla ricarica (26 dicembre 2026).
   const openHome=useRef(activeHomeId);openHome.current=activeHomeId;
-  async function switchHome(id){if(!(await confirmLeave()))return;if(user?.id)saveLastSpace(user.id,id);const next=id||null;setTab(next?'dashboard':'household');if(next===openHome.current)return;setActiveHomeId(next);setDataLoaded(false);setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
+  async function switchHome(id){if(!(await confirmLeave()))return;if(user?.id)saveLastSpace(user.id,id);const next=id||null;setTab(next?'dashboard':'household');if(next===openHome.current)return;dataSeq.current++;setActiveHomeId(next);setDataLoaded(false);setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
   // QR codes contain only the asset UUID. Resolve its home via RLS after login.
   // Never bypass the user's membership permissions or infer an inaccessible home.
   const assetHandled=useRef(false);
@@ -1181,7 +1187,7 @@ export default function MainApp({initialRecovery=false}) {
         {['monitor','fraud','pagopa','history','moving','savings','offline'].includes(tab)&&<V20Hub client={client} user={user} homeId={activeHomeId} canWrite={canWrite} demo={demo} bills={bills} utilities={utilities} tab={tab} onNotify={notify} onRefresh={reload}/>}
         {tab==='savings'&&<Allowance client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/>}
         {tab==='inventory'&&<Loans client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
-        {tab==='dashboard'&&<PersonalizedHome client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} bills={bills} highBills={high} utilities={utilities} tasks={tasks} loaded={demo||dataLoaded} displayName={displayName} dataVersion={quickVersion} onQuickAdd={canWrite?()=>openQuick(''):null} onNavigate={changePage} onNewBill={()=>openModal('bill')} onNewTask={()=>openModal('task')} onPay={pay} onToggleTask={toggleTask} onRefresh={reload} onNotify={notify}/>}
+        {tab==='dashboard'&&<PersonalizedHome client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} bills={bills} highBills={high} utilities={utilities} tasks={tasks} loaded={demo||(homesReady&&dataLoaded)} displayName={displayName} dataVersion={quickVersion} onQuickAdd={canWrite?()=>openQuick(''):null} onNavigate={changePage} onNewBill={()=>openModal('bill')} onNewTask={()=>openModal('task')} onPay={pay} onToggleTask={toggleTask} onRefresh={reload} onNotify={notify}/>}
         {tab==='overview'&&<>
           <div className="page-heading"><div><div className="eyebrow">{tr('overview.eyebrow')}</div><h1>{tr('home.greeting',{who:displayName?`, ${displayName}`:''})} <span className="wave">✳</span></h1><p>{tr('overview.subtitle')}</p></div><button className="btn btn-primary" onClick={()=>openModal('bill')}><Plus size={18}/> {tr('home.widget.bills.new')}</button></div>
           <div className="stat-grid"><div className="stat-card"><div className="stat-top"><span>{tr('overview.totalDue')}</span><span className="stat-icon coral"><Wallet size={20}/></span></div><strong>{money(dueAmount)}</strong><small><span className="small-dot orange"/>{tr('overview.openCount',{count:open.length})}</small></div>
