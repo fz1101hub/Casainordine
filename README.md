@@ -4,6 +4,7 @@
 
 Cosa cambia per chi usa l'app:
 
+- Su Android, con l'app installata, **Condividi** da un'altra app manda un PDF, una foto o un testo a Casa in Ordine (`share_target` nel manifesto). Il file lo prende `public/sw.js` e resta sul telefono finché l'app non lo apre, al massimo un'ora; il server non lo riceve. Safari su iPhone non offre questa funzione.
 - **Esci** chiude la sessione solo su questo dispositivo, funziona anche senza rete e stacca il dispositivo dalle notifiche dell'account che esce.
 - Il collegamento di Gmail o Outlook va completato nello stesso browser in cui è stato avviato. Se il browser non conserva il cookie (per esempio la web app sulla schermata Home di iPhone che apre l'accesso in Safari), si può collegare solo la casella con lo stesso indirizzo, già verificato, dell'account.
 - La **conferma automatica dei pagamenti** richiede anche che Gmail o Outlook riportino DMARC superato per il dominio del mittente; con le caselle IMAP la conferma resta sempre manuale. In una casa condivisa serve il ruolo di proprietario o editor.

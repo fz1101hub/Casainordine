@@ -449,6 +449,7 @@ export default function MainApp({initialRecovery=false}) {
         await subscription.unsubscribe().catch(()=>{});
       }
     }catch{}
+    try{await window.caches?.delete('casa-condivisi');}catch{}
     // Solo questo dispositivo (prima l'uscita chiudeva la sessione su tutti). Senza rete
     // signOut restituisce un errore e lascia la sessione salvata: la si cancella comunque.
     const {error}=await client.auth.signOut({scope:'local'}).catch(e=>({error:e}));
@@ -793,10 +794,9 @@ export default function MainApp({initialRecovery=false}) {
     } catch(e){notify(tr('v32.import.csvError',{detail:friendlyError(e,tr)}),{error:true});}
     finally{event.target.value='';}
   }
-  async function documentImport(event) {
+  function documentImport(event){const file=event.target.files?.[0];event.target.value='';return importDocument(file);}
+  async function importDocument(original) {
     if(!canWrite)return notify(tr('v32.feedback.3'),{error:true});
-    const original=event.target.files?.[0];
-    event.target.value='';
     if(!original||documentState.busy)return;
     // Le foto pesanti si riducono prima di leggerle (lib/image-prepare.js): il limite di 15 MB vale per i PDF.
     const photo=/^image\//i.test(original.type)||/\.(heic|heif|jpe?g|png|webp)$/i.test(original.name);
@@ -839,6 +839,26 @@ export default function MainApp({initialRecovery=false}) {
     setCaptureIntent({kind:c.choice,fields:c.choice==='receipt'?c.receipt:c.purchase,file:c.file});
     changePage(c.choice==='receipt'?'payments':'maintenance');
   }
+  // Arrivato da «Condividi» di un'altra app (public/sw.js): un file si legge come quelli scelti qui, un testo apre
+  // l'aggiunta rapida. Se prima bisogna entrare resta da parte (sessionStorage), poi si apre.
+  const sharedReady=demo||(Boolean(user)&&dataLoaded);
+  useEffect(()=>{
+    const state=new URLSearchParams(window.location.search).get('condiviso');if(!state)return;
+    window.history.replaceState(window.history.state,'',window.location.pathname);
+    try{sessionStorage.setItem('casa-condiviso',state);}catch{}
+  },[]);
+  const openShared=useStableCallback(async()=>{
+    let state=null;try{state=sessionStorage.getItem('casa-condiviso');sessionStorage.removeItem('casa-condiviso');}catch{}
+    if(!state)return;
+    const shared=state==='1'?await import('../lib/shared-in.mjs').then(m=>m.takeShared()).catch(()=>null):null;
+    if(!shared)return notify(tr('share.again'),{error:true});
+    if(shared.big)return notify(tr('photo.tooLarge'),{error:true});
+    if(!shared.file)return openQuick(shared.text);
+    if(canWrite)setTab('connect');
+    if(shared.count>1)notify(tr('share.first',{count:shared.count}));
+    return importDocument(shared.file);
+  });
+  useEffect(()=>{if(sharedReady)openShared();},[sharedReady,openShared]);
   async function reviewEmailDocument(document, file){
     setDocumentState({busy:true,message:tr('import.readingEmailBill')});
     try{
@@ -1187,7 +1207,7 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='tasks'&&<><div className="page-heading"><div><div className="eyebrow">{tr('tasks.eyebrow')}</div><h1>{tr('tasks.heading')}</h1><p>{tr('tasks.help')}</p></div>{canWrite&&<button className="btn btn-primary" onClick={()=>openModal('task')}><Plus size={18}/> {tr('home.widget.tasks.new')}</button>}</div><section className="panel tasks-panel">{tasks.length?tasks.slice().sort((a,b)=>(a.done_at?1:0)-(b.done_at?1:0)).map(t=><div className="task-row" key={t.id}><button className={`task-check ${t.done_at?'done':''}`} disabled={!canWrite} onClick={()=>toggleTask(t)} role="checkbox" aria-checked={Boolean(t.done_at)} aria-label={tr('tasks.completeNamed',{title:t.title})}>{t.done_at&&<Check size={16}/>}</button><div className={`task-title ${t.done_at?'completed':''}`}><b>{t.title}</b><small>{t.due_date?<>{tr('tasks.due')} <DateText iso={t.due_date}/></>:tr('home.task.noDate')}{t.assigned_to?' · '+tr('tasks.assignedTo',{name:homeMembers.find(m=>m.user_id===t.assigned_to)?.email||memberName(t.assigned_to,{former:formerMembers,formerLabel:tr('family.formerMember')})}):''}</small></div>{t.done_at?<Tag tone="green">{tr('tasks.done')}</Tag>:t.due_date<today?<Tag tone="red">{tr('tasks.late')}</Tag>:<Tag>{tr('tasks.todo')}</Tag>}{canWrite&&<><button className="icon-button" title={tr('ui.editNamed',{title:t.title})} aria-label={tr('ui.editNamed',{title:t.title})} onClick={()=>openEdit('task',t)}><Pencil size={16}/></button><button className="icon-button danger" onClick={()=>deleteRow('house_tasks',t.id,'tasks')} title={tr('ui.delete')}><Trash2 size={17}/></button></>}</div>):<Empty icon={House} title={tr('tasks.empty.title')} body={tr('tasks.empty.help')} action={canWrite?()=>openModal('task'):null} button={tr('home.widget.tasks.new')}/>}</section><Chores client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/></>}
         {tab==='connect'&&<><div className="page-heading"><div><div className="eyebrow">{tr('connect.eyebrow')}</div><h1>{tr('connect.title')}</h1><p>{tr('connect.help')}</p></div></div>
           {!demo?<MailImporter client={client} notify={notify} onReview={reviewEmailDocument} onPaymentsChanged={reload} bills={bills} refresh={mailRefresh}/>:<section className="panel mail-panel"><h2>{tr('connect.demoMailTitle')}</h2><p>{tr('connect.demoMailHelp')}</p></section>}
-          <div className="connect-grid"><section className="panel connect-card document-card"><span className="connect-icon"><FileImage size={25}/></span><Tag tone="green">{tr('connect.recommended')}</Tag><h2>{tr('connect.uploadTitle')}</h2><p>{tr('connect.uploadHelp')}</p><label className="btn btn-primary upload-label"><UploadCloud size={17}/> {documentState.busy?tr('connect.analyzing'):tr('connect.selectImage')}<input type="file" accept=".pdf,application/pdf,.jpg,.jpeg,image/jpeg,.png,image/png,.webp,image/webp,.heic,.heif,image/heic,image/heif" onChange={documentImport} disabled={documentState.busy} hidden/></label>{documentState.busy&&<div className="import-progress" role="status"><RefreshCcw size={15} className="spin"/>{documentState.message}</div>}<p className="document-privacy"><ShieldCheck size={16}/> {tr('connect.privacy')}</p></section>
+          <div className="connect-grid"><section className="panel connect-card document-card"><span className="connect-icon"><FileImage size={25}/></span><Tag tone="green">{tr('connect.recommended')}</Tag><h2>{tr('connect.uploadTitle')}</h2><p>{tr('connect.uploadHelp')}</p><label className="btn btn-primary upload-label"><UploadCloud size={17}/> {documentState.busy?tr('connect.analyzing'):tr('connect.selectImage')}<input type="file" accept=".pdf,application/pdf,.jpg,.jpeg,image/jpeg,.png,image/png,.webp,image/webp,.heic,.heif,image/heic,image/heif" onChange={documentImport} disabled={documentState.busy} hidden/></label>{documentState.busy&&<div className="import-progress" role="status"><RefreshCcw size={15} className="spin"/>{documentState.message}</div>}<p className="document-privacy"><ShieldCheck size={16}/> {tr('connect.privacy')}</p><p className="helper-text">{tr('share.help')}</p></section>
           <section className="panel connect-card"><span className="connect-icon lilac"><RefreshCcw size={24}/></span><Tag tone="green">{tr('connect.scheduled')}</Tag><h2>{tr('connect.recurring')}</h2><p>{tr('connect.recurringHelp')}</p><button className="btn btn-soft" onClick={()=>openModal('utility')}><Plus size={17}/> {tr('connect.configureUtility')}</button></section></div>
           <details className="csv-secondary"><summary><FileText size={18}/> {tr('billPaste.title')}</summary><p>{tr('billPaste.help')}</p><textarea className="bill-paste" rows={5} value={billPaste} onChange={e=>setBillPaste(e.target.value)} placeholder={tr('billPaste.placeholder')}/><button className="btn btn-soft" onClick={importBillFromText}>{tr('billPaste.recognize')}</button></details>
           <section className="panel rate-import-panel"><div className="panel-header"><div><h2>{tr('rateImport.title')}</h2><p>{tr('rateImport.help')}</p></div></div>

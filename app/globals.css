@@ -984,6 +984,9 @@ label:has(> input[type="file"][hidden]:focus-visible){outline:3px solid var(--gr
 .price-lock-soon{font-weight:700}
 /* Avviso di errore (lib/toast.mjs): stesso rosso del pulsante «Elimina» */
 .toast.toast-error{background:var(--t-bg-b34a3a)}
+/* Sul telefono l'avviso resta in basso e copriva «Salva» della finestra aperta: la finestra gli lascia il posto (26 dicembre 2026). */
+@media(max-width:720px){.toast{bottom:14px;right:14px;left:14px;max-width:none;justify-content:space-between}
+body:has(.toast) .modal-overlay{align-items:flex-start}body:has(.toast) .modal-overlay>.modal{max-height:calc(100dvh - 150px)}}
 /* Stime scadute da sistemare (lib/stale-estimates.mjs) */
 .stale-panel{margin-bottom:18px}
 .stale-panel h2{display:flex;align-items:center;gap:7px}
