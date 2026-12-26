@@ -73,6 +73,11 @@ try {
   const asked = billsGets().slice(before);
   check(asked.length === 1 && asked[0].query.includes(`home_id=eq.${ROSSI}`), `cambio di spazio: bollette chieste una volta (${asked.length})`);
   check((await titles()).join() === 'Gas Rossi,Luce Rossi', 'Casa Rossi: le sue due bollette');
+  // Toccare di nuovo la casa già aperta non svuota niente (prima bollette e attività sparivano fino alla ricarica).
+  await ui.go(tr('nav.household'));
+  await main.locator('.hub-home-choices button[aria-pressed="true"]').click();
+  await page.waitForTimeout(1200);
+  check((await titles()).join() === 'Gas Rossi,Luce Rossi', 'toccata di nuovo la stessa casa: le bollette restano');
 
   // 2. Errore di rete nello stesso spazio: restano le bollette mostrate, con l'avviso.
   await space.selectOption(MARE);
