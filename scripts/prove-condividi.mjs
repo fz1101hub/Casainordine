@@ -2,7 +2,8 @@
 // apre l'app con un modulo inviato a /condividi: qui lo stesso modulo parte dalla pagina.
 // - senza service worker (prima volta) il server non legge niente e l'app chiede di rifarlo;
 // - un PDF si legge e apre la scelta «dove salvarlo»; due file: il primo, e lo dice; un testo apre l'aggiunta rapida;
-// - chi non è ancora entrato lo ritrova dopo l'accesso; all'uscita non resta niente; chi legge soltanto non può; axe.
+// - chi non è ancora entrato lo ritrova dopo l'accesso; all'uscita non resta niente; chi legge soltanto non può, anche
+//   quando le case arrivano dopo i dati (rete lenta); axe.
 // Uso: node scripts/prove-condividi.mjs [http://localhost:3000]
 import { BASE, checker, startScenario, openPage, launch } from './accesso-comune.mjs';
 import { textPdf } from './text-pdf.mjs';
@@ -75,8 +76,10 @@ try {
   await ui.logout(); check(!(await kept()), 'all\'uscita non resta niente');
 
   await ui.login(bruno); await page.locator('select.house-switch').selectOption(HOME); await page.waitForTimeout(1200);
+  // Le case arrivano dopo i dati, come con una rete lenta: prima il PDF si apriva in «Privato», dove Bruno può scrivere.
+  await page.route(/rest\/v1\/home_members/, async route => { await new Promise(done => setTimeout(done, 2000)); await route.continue(); });
   await share({ files: [{ name: 'Luce.pdf', data: bill }] });
-  await page.waitForTimeout(2500);
+  await toastSays(tr('v32.feedback.3')); await page.waitForTimeout(500);
   check(await page.locator('select.house-switch').inputValue() === HOME && !(await capture(page).count()) && (await page.locator('.toast').count()) === 1, 'chi legge soltanto: lo dice e non apre niente');
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check(wide <= 0, `niente scorrimento di lato (${wide})`);
