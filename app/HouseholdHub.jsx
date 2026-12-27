@@ -14,17 +14,20 @@ import DecimalInput from './DecimalInput';
 import { useStableCallback } from './use-stable';
 import { findBinEntry, restoreFromBin } from '../lib/undo.mjs';
 import {lazyPart} from './lazy-part';
+import { budgetPlanned, loadPlanned } from '../lib/planned-costs.mjs';
 // Menu della settimana (24 dicembre 2026) sotto la lista della spesa, scaricato quando si apre.
 const MealPlan=lazyPart(()=>import('./MealPlan'));
 const Fuel=lazyPart(()=>import('./Fuel'));
 const CarUse=lazyPart(()=>import('./CarUse'));
 const GroceryPrices=lazyPart(()=>import('./GroceryPrices'));
 
-const cats=['Spesa alimentare','Casa','Trasporti','Condominio','Tasse','Assicurazioni','Salute','Svago','Altro'];
+const cats=['Spesa alimentare','Casa','Trasporti','Condominio','Tasse','Assicurazioni','Salute','Svago','Altro','Mutuo e prestiti','Abbonamenti','Riscaldamento'];
+// Uscite segnate in altre sezioni che contano nel budget: categoria e pagina da cui arrivano (lib/planned-costs.mjs).
+const plannedCats=[['mortgages','Mutuo e prestiti','nav.installments'],['subscriptions','Abbonamenti','nav.contracts'],['heating','Riscaldamento','nav.energy']];
 const categoryTranslationKeys={
  'Spesa alimentare':'family.cat.groceries','Casa':'family.cat.home','Trasporti':'family.cat.transport',
  'Condominio':'family.cat.condominium','Tasse':'family.cat.taxes','Assicurazioni':'family.cat.insurance',
- 'Salute':'family.cat.health','Svago':'family.cat.leisure','Altro':'family.cat.other'
+ 'Salute':'family.cat.health','Svago':'family.cat.leisure','Altro':'family.cat.other','Mutuo e prestiti':'family.cat.mortgage','Abbonamenti':'family.cat.subscriptions','Riscaldamento':'family.cat.heating'
 };
 const vehicleTranslationKeys={
  'Bollo':'family.vehicle.tax','Assicurazione':'family.vehicle.insurance',
@@ -151,7 +154,19 @@ export default function HouseholdHub({client,demo,user,homes,homeId,role,onChang
     return ()=>{live=false;};
   },[section,client,homeId,month]);
   const fuelTotal=fuel.reduce((s,f)=>s+Number(f.total_cents),0)/100;
-  const spentByCategory=useMemo(()=>sumSpentByCategory([...expensesForMonth,...(fuelTotal?[{category:'Trasporti',amount:fuelTotal}]:[])]),[expensesForMonth,fuelTotal]);
+  // Mutuo, abbonamenti e consegne di pellet, legna e GPL della casa: si leggono una volta, il mese si calcola qui.
+  const [planned,setPlanned]=useState(null);
+  useEffect(()=>{
+    setPlanned(null);if(section!=='budget'||!client||!homeId)return undefined;let live=true;const scope=q=>q.eq('home_id',homeId);
+    (async()=>{
+      const [base,stocks]=await Promise.all([loadPlanned(client,scope),scope(client.from('home_heating_stocks').select('id,name,supplier')).limit(50)]),ids=(stocks.data||[]).map(s=>s.id);
+      const moves=ids.length?await selectIn((part,count)=>client.from('home_heating_moves').select('id,stock_id,kind,on_date,total_cents',count?{count:'exact'}:undefined).in('stock_id',part).eq('kind','delivery').order('id'),ids):{data:[]};
+      if(live)setPlanned({...base,heatingStocks:stocks.data||[],heatingMoves:moves.data||[]});
+    })().catch(()=>{});
+    return ()=>{live=false;};
+  },[section,client,homeId]);
+  const plannedSpent=useMemo(()=>(planned&&/^\d{4}-\d{2}$/.test(month)?budgetPlanned(planned,expensesForMonth,month,todayRome()):{}),[planned,expensesForMonth,month]);
+  const spentByCategory=useMemo(()=>sumSpentByCategory([...expensesForMonth,...(fuelTotal?[{category:'Trasporti',amount:fuelTotal}]:[]),...plannedCats.filter(([id])=>plannedSpent[id]>0).map(([id,category])=>({category,amount:plannedSpent[id]}))]),[expensesForMonth,fuelTotal,plannedSpent]);
   const balances=useMemo(()=>balanceRows({members:rows.members,former:rows.former,balanceCents:rows.balanceCents,fallback:userId=>signedMemberBalance(rows.expenses,rows.shares,userId)}),[rows.members,rows.former,rows.expenses,rows.shares,rows.balanceCents]);
   const inviteSection=<section className="panel hub-panel"><h2><Users size={19}/> {tr('family.homes')}</h2><p>{tr('family.privacy')}</p>
     <div className="hub-home-choices"><button className={`btn ${!homeId?'btn-primary':'btn-soft'}`} aria-pressed={!homeId} onClick={()=>onChangeHome(null)}>{tr('family.personal')}</button>{homes.map(h=><button key={h.home_id} className={`btn ${homeId===h.home_id?'btn-primary':'btn-soft'}`} aria-pressed={homeId===h.home_id} onClick={()=>onChangeHome(h.home_id)}><House size={16}/>{h.homes?.name} · {roleName(h.role)}</button>)}</div>
@@ -171,7 +186,7 @@ export default function HouseholdHub({client,demo,user,homes,homeId,role,onChang
   const problem=unread&&<LoadProblem text="general.readPartial" onRetry={load}/>;
   if(section==='household'||!homeId) return <>{problem}{inviteSection}{!homeId&&<div className="informative"><ShieldCheck size={18}/><p>{tr('family.noHomeHelp')}</p></div>}</>;
   if(section==='budget')return <>{problem}<div className="hub-grid"><section className="panel hub-panel"><h2><Wallet size={19}/> {tr('family.budgetOf',{month})}</h2><label>{tr('family.month')}<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>{canWrite&&<form className="hub-form" onSubmit={saveBudget}><label>{tr('family.categoryCustom')}<input required list="house-cats" maxLength={64} value={budget.category} onChange={e=>setBudget({...budget,category:e.target.value})}/></label><label>{tr('family.budgetLimit')}<DecimalInput required min="0" value={budget.limit_amount} onChange={e=>setBudget({...budget,limit_amount:e.target.value})}/></label><button className="btn btn-primary" disabled={busy}>{tr('family.setBudget')}</button></form>}
-    <div className="hub-list">{[...new Set([...cats,...rows.budgets.map(b=>b.category),...Object.keys(spentByCategory)])].filter(c=>rows.budgets.some(b=>b.category===c)||spentByCategory[c]).map(c=>{const limit=rows.budgets.find(b=>b.category===c)?.limit_amount;const spent=spentByCategory[c]||0;return <div className="hub-budget" key={c}><b>{categoryLabel(c)}</b><span>{money(spent)} {limit!==undefined?`/ ${money(limit)}`:''}</span>{limit!==undefined&&<progress max={Number(limit)||1} value={Math.min(Number(limit)||1,spent)} aria-label={`Spesa ${c}`}/>}{c==='Trasporti'&&fuelTotal>0&&<small>{tr('family.budgetFuel',{amount:money(fuelTotal)})}</small>}{overBudgetCents(spent,limit)>0&&<small className="danger-text">{tr('family.overBudget',{amount:money(overBudgetCents(spent,limit)/100)})}</small>}</div>})}</div><small>{tr('family.budgetHelp')}</small></section>
+    <div className="hub-list">{[...new Set([...cats,...rows.budgets.map(b=>b.category),...Object.keys(spentByCategory)])].filter(c=>rows.budgets.some(b=>b.category===c)||spentByCategory[c]).map(c=>{const limit=rows.budgets.find(b=>b.category===c)?.limit_amount;const spent=spentByCategory[c]||0;return <div className="hub-budget" key={c}><b>{categoryLabel(c)}</b><span>{money(spent)} {limit!==undefined?`/ ${money(limit)}`:''}</span>{limit!==undefined&&<progress max={Number(limit)||1} value={Math.min(Number(limit)||1,spent)} aria-label={`Spesa ${c}`}/>}{c==='Trasporti'&&fuelTotal>0&&<small>{tr('family.budgetFuel',{amount:money(fuelTotal)})}</small>}{plannedCats.filter(([id,name])=>name===c&&plannedSpent[id]>0).map(([id,,page])=><small key={id}>{tr('family.budgetPlanned',{amount:money(plannedSpent[id]),page:tr(page)})}</small>)}{overBudgetCents(spent,limit)>0&&<small className="danger-text">{tr('family.overBudget',{amount:money(overBudgetCents(spent,limit)/100)})}</small>}</div>})}</div><small>{tr('family.budgetHelp')}</small></section>
     <section className="panel hub-panel"><h2>{tr('family.splitExpenses')}</h2>{canWrite&&<form onSubmit={saveExpense} className="hub-form"><label>{tr('family.description')}<input required minLength={2} maxLength={180} value={expense.title} onChange={e=>setExpense({...expense,title:e.target.value})}/></label><div className="hub-inline"><label>{tr('family.category')}<input required list="house-cats" maxLength={64} value={expense.category} onChange={e=>setExpense({...expense,category:e.target.value})}/><datalist id="house-cats">{cats.map(c=><option key={c} value={c} label={categoryLabel(c)}/>)}</datalist></label><label>{tr('family.amount')}<DecimalInput required min="0.01" value={expense.amount} onChange={e=>setExpense({...expense,amount:e.target.value})}/></label><label>{tr('family.date')}<input type="date" required value={expense.date} onChange={e=>setExpense({...expense,date:e.target.value})}/></label></div><label>{tr('family.paidBy')}<select required value={expense.paid_by} onChange={e=>setExpense({...expense,paid_by:e.target.value})}>{rows.members.map(m=><option key={m.user_id} value={m.user_id}>{m.email}</option>)}</select></label><fieldset className="hub-fieldset"><legend>{tr('family.splitBetween')}</legend>{rows.members.map(m=><label key={m.user_id}><input type="checkbox" checked={expense.share.includes(m.user_id)} onChange={e=>setExpense({...expense,share:e.target.checked?[...expense.share,m.user_id]:expense.share.filter(id=>id!==m.user_id)})}/>{nameOf(m.user_id)}</label>)}</fieldset><button className="btn btn-primary" disabled={busy||!expense.share.length}>{tr('family.recordSplit')}</button></form>}
     <h3>{tr('family.balance')}</h3><div className="hub-list">{balances.map(m=><div className="hub-item" key={m.user_id}><b>{nameOf(m.user_id)}</b><span>{m.balance>0?tr('family.receive',{amount:money(m.balance)}):m.balance<0?tr('family.contribute',{amount:money(-m.balance)}):tr('family.settled')}</span></div>)}</div><small>{tr('family.balanceHelp')}</small></section>
     <section className="panel hub-panel hub-full"><h2>{tr('family.history')}</h2>{rows.expenses.length?rows.expenses.map(e=><div className="hub-item" key={e.id}><div><b>{e.title}</b><small>{categoryLabel(e.category)} · {localDate(e.incurred_on)} · {tr('family.paidByLabel',{name:nameOf(e.paid_by)})}</small><small>{rows.shares.filter(s=>s.expense_id===e.id).map(s=>`${nameOf(s.user_id)}: ${money(s.amount)}`).join(' · ')}</small></div><strong>{money(e.amount)}</strong>{canWrite&&<button className="icon-button danger" onClick={()=>deleteWithUndo('home_expenses',e.id,e.title,tr('family.deleteExpenseConfirmNamed',{title:e.title}),tr('family.deleteExpenseDone'))} title={tr('family.deleteActionLabel')} aria-label={tr('family.deleteExpenseNamed',{title:e.title})}><Trash2 size={15}/></button>}</div>):<p className="muted">{tr('family.noExpenses')}</p>}</section></div></>;
