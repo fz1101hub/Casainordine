@@ -7,43 +7,47 @@ import { TrendingUp } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 import { todayRome } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
+import { loadPlanned } from '../lib/planned-costs.mjs';
 import { spendingForecast, forecastRange, FORECAST_PARTS, FORECAST_HORIZONS } from '../lib/spending-forecast.mjs';
 
 const safe = result => (result?.error ? [] : result?.data || []);
 const SHOWN_ITEMS = 8;
+const NONE = Object.freeze({ plans: [], installments: [], mortgages: [], mortgageExtras: [], subscriptions: [] });
 
 export default function SpendingForecast({ client, demo, user, homeId, bills = [], utilities = [] }) {
   const { t: tr, money, date } = useLanguage();
   const [months, setMonths] = useState(12);
   const [selected, setSelected] = useState(null);
-  const [extra, setExtra] = useState({ plans: [], installments: [], ready: false });
+  const [extra, setExtra] = useState({ ...NONE, ready: false });
   const today = todayRome();
 
   // Le rate stanno nelle loro tabelle (migrate_v64): si leggono una volta per lo spazio attivo,
   // per l'orizzonte più lungo. Senza le tabelle (database non aggiornato) la previsione va avanti
   // senza rate.
   useEffect(() => {
-    if (demo || !client || !user?.id) { setExtra({ plans: [], installments: [], ready: true }); return undefined; }
+    if (demo || !client || !user?.id) { setExtra({ ...NONE, ready: true }); return undefined; }
     let live = true;
     (async () => {
       const scope = q => (homeId ? q.eq('home_id', homeId) : q.eq('user_id', user.id).is('home_id', null));
       const { first, last } = forecastRange(todayRome(), Math.max(...FORECAST_HORIZONS));
-      const plans = safe(await scope(client.from('payment_plans').select('id,title,ended_on')).limit(500));
+      const [plans, planned] = await Promise.all([scope(client.from('payment_plans').select('id,title,ended_on')).limit(500).then(safe), loadPlanned(client, scope)]);
       const ids = plans.filter(p => !p.ended_on || p.ended_on >= first).map(p => p.id);
       const installments = ids.length
         ? safe(await selectIn((part, count) => client.from('payment_installments')
           .select('id,plan_id,label,due_on,amount_cents,paid_on,paid_cents', count ? { count: 'exact' } : undefined)
           .in('plan_id', part).gte('due_on', first).lte('due_on', last).order('id'), ids))
         : [];
-      if (live) setExtra({ plans, installments, ready: true });
-    })().catch(() => { if (live) setExtra({ plans: [], installments: [], ready: true }); });
+      if (live) setExtra({ ...planned, plans, installments, ready: true });
+    })().catch(() => { if (live) setExtra({ ...NONE, ready: true }); });
     return () => { live = false; };
   }, [client, demo, homeId, user?.id]);
 
   const forecast = useMemo(
-    () => spendingForecast({ bills, utilities, plans: extra.plans, installments: extra.installments, months, today }),
+    () => spendingForecast({ ...extra, bills, utilities, months, today }),
     [bills, utilities, extra, months, today],
   );
+  // Mutuo e abbonamenti compaiono in legenda e in tabella solo se ci sono.
+  const parts = FORECAST_PARTS.filter(part => !['mortgages', 'subscriptions'].includes(part) || forecast.months.some(m => m[part] > 0));
   const cents = value => money((value || 0) / 100);
   // Mese breve; a gennaio anche l'anno («gen 27»), per leggere il cambio d'anno.
   const shortMonth = month => date(`${month}-01`, { month: 'short' });
@@ -69,7 +73,7 @@ export default function SpendingForecast({ client, demo, user, homeId, bills = [
         </dl>
         {forecast.max > 0 ? <>
           <ul className="forecast-legend">
-            {FORECAST_PARTS.map(part => <li key={part}><span className={`forecast-swatch forecast-${part}`} aria-hidden="true" />{tr(`extra.forecast.part.${part}`)}</li>)}
+            {parts.map(part => <li key={part}><span className={`forecast-swatch forecast-${part}`} aria-hidden="true" />{tr(`extra.forecast.part.${part}`)}</li>)}
           </ul>
           <div className="forecast-chart" role="group" aria-label={tr('extra.forecast.chart')}>
             {forecast.months.map(m => (
@@ -106,8 +110,8 @@ export default function SpendingForecast({ client, demo, user, homeId, bills = [
             <summary>{tr('extra.forecast.table')}</summary>
             <div className="table-scroll" tabIndex={0} role="region" aria-label={tr('extra.forecast.table')}>
               <table>
-                <thead><tr><th scope="col">{tr('extra.forecast.month')}</th>{FORECAST_PARTS.map(part => <th scope="col" key={part}>{tr(`extra.forecast.part.${part}`)}</th>)}<th scope="col">{tr('extra.forecast.monthTotal')}</th></tr></thead>
-                <tbody>{forecast.months.map(m => <tr key={m.month}><th scope="row">{longMonth(m.month)}</th>{FORECAST_PARTS.map(part => <td key={part}>{cents(m[part])}</td>)}<td><b>{cents(m.total)}</b></td></tr>)}</tbody>
+                <thead><tr><th scope="col">{tr('extra.forecast.month')}</th>{parts.map(part => <th scope="col" key={part}>{tr(`extra.forecast.part.${part}`)}</th>)}<th scope="col">{tr('extra.forecast.monthTotal')}</th></tr></thead>
+                <tbody>{forecast.months.map(m => <tr key={m.month}><th scope="row">{longMonth(m.month)}</th>{parts.map(part => <td key={part}>{cents(m[part])}</td>)}<td><b>{cents(m.total)}</b></td></tr>)}</tbody>
               </table>
             </div>
           </details>

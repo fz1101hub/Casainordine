@@ -14,10 +14,11 @@ import { petAgenda } from '../lib/pets.mjs';
 import { gardenAgenda } from '../lib/garden-dates.mjs';
 import { documentAgenda } from '../lib/family-documents.mjs';
 import { installmentAgenda } from '../lib/installments.mjs';
+import { loadPlanned } from '../lib/planned-costs.mjs';
 import { spendingForecast, forecastRange, FORECAST_PARTS } from '../lib/spending-forecast.mjs';
 
 export const EXTRA_WIDGETS = Object.freeze(['medicines', 'health', 'pets', 'garden', 'documents', 'installments', 'spending']);
-const EMPTY = Object.freeze({ people: [], therapies: [], doses: [], stock: [], appointments: [], pets: [], petTasks: [], plants: [], gardenTasks: [], documents: [], plans: [], installments: [], spendPlans: [], spendInstallments: [] });
+const EMPTY = Object.freeze({ people: [], therapies: [], doses: [], stock: [], appointments: [], pets: [], petTasks: [], plants: [], gardenTasks: [], documents: [], plans: [], installments: [], spendPlans: [], spendInstallments: [], planned: {} });
 const safe = result => (result?.error ? [] : result?.data || []);
 
 export function useExtraCards({ ids, client, demo, user, homeId, canWrite, limit, refreshKey, onNavigate, onNotify, HomeWidget, bills = [], utilities = [] }) {
@@ -49,7 +50,7 @@ export function useExtraCards({ ids, client, demo, user, homeId, canWrite, limit
     const scope = q => (homeId ? q.eq('home_id', homeId) : q.eq('user_id', user.id).is('home_id', null));
     const has = id => wanted.includes(id);
     const healthNeeded = has('medicines') || has('health');
-    const [people, pets, plants, documents, plans, spendPlans] = await Promise.all([
+    const [people, pets, plants, documents, plans, spendPlans, planned] = await Promise.all([
       healthNeeded ? scope(client.from('health_people').select('id,name,birth_on,relation,vaccine_plan,checkup_plan')).limit(100) : null,
       has('pets') ? scope(client.from('home_pets').select('id,name,ended_on')).is('ended_on', null).limit(200) : null,
       has('garden') ? scope(client.from('home_garden_plants').select('id,name,ended_on')).limit(500) : null,
@@ -57,6 +58,7 @@ export function useExtraCards({ ids, client, demo, user, homeId, canWrite, limit
       has('installments') ? scope(client.from('payment_plans').select('id,title,remind_days,ended_on')).is('ended_on', null).limit(200) : null,
       // Uscite del mese: tutti i piani (anche finiti da poco) per le rate di questo mese e del prossimo.
       has('spending') ? scope(client.from('payment_plans').select('id,title,ended_on')).limit(500) : null,
+      has('spending') ? loadPlanned(client, scope).catch(() => null) : null,
     ]);
     if (!current()) return;
     const personIds = safe(people).map(p => p.id), petIds = safe(pets).map(p => p.id), plantIds = safe(plants).filter(p => !p.ended_on).map(p => p.id);
@@ -83,7 +85,7 @@ export function useExtraCards({ ids, client, demo, user, homeId, canWrite, limit
     if (!current()) return;
     setData({ people: safe(people), therapies: therapyList, doses: safe(doses), stock: safe(stock), appointments: [...safe(appointments), ...safe(steps)],
       pets: safe(pets), petTasks: safe(petTasks), plants: safe(plants), gardenTasks: safe(gardenTasks), documents: safe(documents), plans: safe(plans), installments: safe(installments),
-      spendPlans: safe(spendPlans), spendInstallments: safe(spendInstallments) });
+      spendPlans: safe(spendPlans), spendInstallments: safe(spendInstallments), planned: planned || {} });
     setLoading(false);
   }, [client, demo, homeId, user?.id, wanted]);
   useEffect(() => { load(); }, [load, refreshKey]);
@@ -100,8 +102,8 @@ export function useExtraCards({ ids, client, demo, user, homeId, canWrite, limit
   const gardenItems = useMemo(() => gardenAgenda(data.gardenTasks.filter(t => plantName.has(t.plant_id)), today, 7), [data.gardenTasks, plantName, today]);
   const instItems = useMemo(() => installmentAgenda(data.installments, data.plans, today, 30), [data.installments, data.plans, today]);
   // Uscite di questo mese e del prossimo: bollette e utenze arrivano dalla pagina (anche nella prova).
-  const spending = useMemo(() => (wanted.includes('spending') ? spendingForecast({ bills, utilities, plans: data.spendPlans, installments: data.spendInstallments, months: 2, today }) : null),
-    [wanted, bills, utilities, data.spendPlans, data.spendInstallments, today]);
+  const spending = useMemo(() => (wanted.includes('spending') ? spendingForecast({ ...data.planned, bills, utilities, plans: data.spendPlans, installments: data.spendInstallments, months: 2, today }) : null),
+    [wanted, bills, utilities, data.planned, data.spendPlans, data.spendInstallments, today]);
   const docItems = useMemo(() => documentAgenda(data.documents, today).filter(a => a.state === 'expired' || a.state === 'renew'), [data.documents, today]);
 
   async function take(entry) {
