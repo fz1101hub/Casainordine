@@ -4,7 +4,7 @@
 // regali e budget sono nascosti a lei: lo fa il database, qui glielo si dice soltanto.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Cake, Gift, Heart, PartyPopper, Sparkles, Pencil, Trash2, Plus, Info, Check, Undo2, ExternalLink, EyeOff } from 'lucide-react';
-import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, useSection, withSection } from './LanguageProvider';
 import { showForm } from './form-focus';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
@@ -15,6 +15,7 @@ import { selectIn } from '../lib/select-all.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
 import { OCCASION_KINDS, OCCASION_REMIND, OCCASION_LIMITS, upcomingOccasions, normalizeOccasion, normalizeGift, normalizeBudget, giftBoard, birthdaySuggestions, nameDays } from '../lib/occasions.mjs';
+import { sizesFor } from '../lib/sizes.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const ICONS = { birthday: Cake, name_day: Sparkles, anniversary: Heart, other: PartyPopper };
@@ -28,7 +29,7 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 function OccasionsSection({ client, demo, user, homeId, canWrite, members = [], onNotify = () => {} }) {
   const { t: tr, date, locale } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
-  const [occasions, setOccasions] = useState([]), [gifts, setGifts] = useState([]), [budgets, setBudgets] = useState([]), [people, setPeople] = useState([]);
+  const [occasions, setOccasions] = useState([]), [gifts, setGifts] = useState([]), [budgets, setBudgets] = useState([]), [people, setPeople] = useState([]), [sizes, setSizes] = useState([]);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [form, setForm] = useState(blank()), [open, setOpen] = useState(null), [gift, setGift] = useState(blankGift()), [budget, setBudget] = useState('');
   const today = todayRome();
@@ -44,10 +45,12 @@ function OccasionsSection({ client, demo, user, homeId, canWrite, members = [], 
     if (demo || !client || !user?.id) { setLoading(false); return; }
     setLoading(true);
     const scope = q => (homeId ? q.eq('home_id', homeId) : q.eq('user_id', user.id).is('home_id', null));
-    const [list, known] = await Promise.all([
+    const [list, known, clothes] = await Promise.all([
       scope(client.from('home_occasions').select('*')).order('id').limit(OCCASION_LIMITS.occasions + 100),
       // Le persone della Salute con la data di nascita, da proporre (senza la sezione: nessuna proposta).
       scope(client.from('health_people').select('id,name,birth_on')).order('name').limit(200),
+      // Le taglie, utili per i regali (27 dicembre 2026; migrate_v114). Senza la tabella non si vedono.
+      scope(client.from('home_sizes').select('id,who,kind,size,note')).limit(300),
     ]);
     if (!fresh()) return;
     if (list.error) { setLoading(false); if (MISSING_TABLE.has(list.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(list.error, trNow), { error: true }); } return; }
@@ -61,7 +64,7 @@ function OccasionsSection({ client, demo, user, homeId, canWrite, members = [], 
       if (g.error || b.error) throw g.error || b.error;
       setGifts(g.data || []); setBudgets(b.data || []);
     } catch (error) { if (fresh()) notifyNow(friendlyError(error, trNow), { error: true }); }
-    setMissing(false); setOccasions(list.data || []); setPeople(known.error ? [] : known.data || []); setLoading(false);
+    setMissing(false); setOccasions(list.data || []); setPeople(known.error ? [] : known.data || []); setSizes(clothes.error ? [] : clothes.data || []); setLoading(false);
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setMissing(null); setOccasions([]); setGifts([]); setBudgets([]); setPeople([]); setForm(blank()); setOpen(null); load(); }, [load]);
 
@@ -195,16 +198,18 @@ function OccasionsSection({ client, demo, user, homeId, canWrite, members = [], 
     onNotify(tr(result.value === null ? 'occasions.budgetRemoved' : 'occasions.budgetSaved'));
   }
 
+  const sizeTexts = useSection(sizes.length ? 'sizes' : null);
   const giftText = g => <span><b>{g.title}</b>{Number.isInteger(g.price_cents) ? ` · ${money(g.price_cents)}` : ''}{g.link && <> · <a href={g.link} target="_blank" rel="noopener noreferrer" aria-label={tr('occasions.linkNamed', { title: g.title })}>{tr('occasions.link')} <ExternalLink size={12} aria-hidden="true" /></a></>}</span>;
 
   function renderGifts({ occasion: o, date: next }) {
-    const year = Number(next.slice(0, 4)), board = giftBoard(gifts.filter(g => g.occasion_id === o.id), year), limit = budgets.find(b => b.occasion_id === o.id);
+    const year = Number(next.slice(0, 4)), board = giftBoard(gifts.filter(g => g.occasion_id === o.id), year), limit = budgets.find(b => b.occasion_id === o.id), wears = sizesFor(sizes, o.name);
     return <div className="occasion-gifts" id={`gifts-${o.id}`}>
       <p className={limit && board.spentCents > limit.budget_cents ? 'occasion-over' : ''}>{limit ? tr(board.spentCents > limit.budget_cents ? 'occasions.spentOver' : 'occasions.spentOf', { spent: money(board.spentCents), budget: money(limit.budget_cents), over: money(board.spentCents - limit.budget_cents) })
         : board.spentCents ? tr('occasions.spent', { spent: money(board.spentCents) }) : tr('occasions.noBudget')}</p>
       {board.bought.length > 0 && <><h4>{tr('occasions.bought', { year })}</h4><ul>{board.bought.map(g => <li key={g.id}>{giftText(g)}
         {writable && <span className="extra-buttons"><button type="button" className="icon-button" aria-label={tr('occasions.backToIdeaNamed', { title: g.title })} title={tr('occasions.backToIdea')} onClick={() => markGift(g, null)}><Undo2 size={15} /></button>
           <button type="button" className="icon-button danger" aria-label={tr('occasions.giftDeleteNamed', { title: g.title })} title={tr('occasions.delete')} onClick={() => removeGift(g)}><Trash2 size={15} /></button></span>}</li>)}</ul></>}
+      {sizeTexts && wears.length > 0 && <p>{tr('sizes.gift', { list: wears.map(r => `${tr('sizes.kind.' + r.kind).toLowerCase()} ${r.size}`).join(', ') })}</p>}
       <h4>{tr('occasions.ideas')}</h4>
       {board.ideas.length ? <ul>{board.ideas.map(g => <li key={g.id}>{giftText(g)}
         {writable && <span className="extra-buttons"><button type="button" className="btn btn-soft" aria-label={tr('occasions.markBoughtNamed', { title: g.title })} onClick={() => markGift(g, year)}><Check size={14} /> {tr('occasions.markBought')}</button>

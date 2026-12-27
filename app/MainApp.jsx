@@ -5,7 +5,7 @@ import {
   Plus, Search, CheckCircle2, CalendarDays, LogOut, ArrowUpRight, TrendingDown,
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
-  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, HandCoins, PackageCheck, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
+  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, HandCoins, PackageCheck, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
   Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, BookOpenText, MessageSquareText, Ticket, Pencil,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
@@ -84,6 +84,7 @@ const Subscriptions=lazy(()=>import('./Subscriptions'));
 const Mortgages=lazy(()=>import('./Mortgages'));
 const Income=lazy(()=>import('./Income'));
 const Policies=lazy(()=>import('./Policies'));
+const Sizes=lazy(()=>import('./Sizes'));
 const Energy=lazy(()=>import('./Energy'));
 const SimpleHome=lazy(()=>import('./SimpleHome'));
 const Agenda=lazy(()=>import('./Agenda'));
@@ -125,6 +126,7 @@ const menu = [
   {id:'board',icon:MessageSquareText},
   {id:'cards',icon:Ticket},
   {id:'purchases',icon:PackageCheck},
+  {id:'sizes',icon:Ruler},
   {id:'trips',icon:Luggage},
   {id:'contacts',icon:Contact},
   {id:'procedures',icon:FileCheck2},
@@ -1178,6 +1180,7 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='board'&&<Board key={'board'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} owner={!activeHomeId||homeMembership?.role==='owner'} members={homeMembers} former={formerMembers} onOpen={changePage} onNotify={notify}/>}
         {tab==='cards'&&<Cards client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='purchases'&&<Purchases client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onWarranty={fields=>{setCaptureIntent({kind:'purchase',fields,file:null});changePage('maintenance');}}/>}
+        {tab==='sizes'&&<Sizes client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='trips'&&<Trips client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onNavigate={changePage}/>}
         {tab==='contacts'&&<Contacts client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onNavigate={changePage}/>}
         {tab==='procedures'&&<Procedures client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} intent={procedureIntent} onIntentDone={()=>setProcedureIntent(null)} onNavigate={changePage}/>}
