@@ -122,6 +122,7 @@
     "test:collega-giro17": "node scripts/prove-collega-giro17.mjs",
     "test:income": "node scripts/prove-entrate.mjs",
     "test:policies": "node scripts/prove-assicurazioni.mjs",
+    "test:shifts": "node scripts/prove-turni-lavoro.mjs",
     "test:audit-natale": "node scripts/prove-audit-natale.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",

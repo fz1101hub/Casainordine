@@ -419,6 +419,9 @@ jobs:
       - name: Assicurazioni e sinistri
         timeout-minutes: 4
         run: node scripts/prove-assicurazioni.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Turni di lavoro e chi va a prendere i figli
+        timeout-minutes: 4
+        run: node scripts/prove-turni-lavoro.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Correzioni dell'audit di Natale (Indietro, errori, telefono, sola lettura)
         timeout-minutes: 4
         run: node scripts/prove-audit-natale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)

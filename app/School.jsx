@@ -12,8 +12,11 @@ import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
+import { lazyPart } from './lazy-part';
 import { EVENT_KINDS, REMIND_DAYS, SCHOOL_LIMITS, WEEKDAYS, dayOf, eventGroups, hour, knownPeople, mondayOf, normalizeEvent, normalizeRide, normalizeSlot, normalizeStudent, subjectList } from '../lib/school.mjs';
 
+// I turni di lavoro (27 dicembre 2026), scaricati con la sezione.
+const Shifts = lazyPart(() => import('./Shifts'));
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 const blankStudent = () => ({ id: null, name: '', school: '', class_name: '', contact: '', term_start: '', term_end: '', notes: '' });
@@ -236,6 +239,7 @@ function SchoolSection({ client, demo, user, homeId, canWrite, onNotify = () => 
           <button type="button" className="icon-button" aria-label={tr('school.nextWeek')} title={tr('school.nextWeek')} onClick={() => setWeek(w => addDaysISO(w, 7))}><ChevronRight size={18} /></button></div></div>
         <div className="school-days">{days.filter(d => d.items.length || new Date(`${d.iso}T12:00:00Z`).getUTCDay() % 6 !== 0).map(d => <div key={d.iso} className={d.iso === today ? 'school-day school-today' : 'school-day'}><h3>{date(d.iso, { weekday: 'long', day: 'numeric', month: 'short' })}{d.iso === today && <> <span className="extra-pill">{tr('school.today')}</span></>}</h3>
           {d.items.length ? <ul className="school-list">{d.items.map(weekItem)}</ul> : <p className="muted">{tr('school.nothing')}</p>}</div>)}</div></section>}
+      <Shifts client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} week={week} sources={data} onWeek={setWeek} onRide={(item, value) => saving(() => setRide(item, value))} onNotify={onNotify} />
       <div className="extra-layout">
         {students.length > 0 && <section className="panel extra-panel" aria-labelledby="school-events"><h2 id="school-events"><CalendarClock size={19} /> {tr('school.events')}</h2>
           {events.next.length ? <ul className="school-list">{events.next.map(e => eventRow(e))}</ul> : <p className="muted">{tr('school.noEvents')}</p>}
