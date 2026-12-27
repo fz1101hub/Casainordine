@@ -416,6 +416,9 @@ jobs:
       - name: Entrate e bilancio del mese
         timeout-minutes: 4
         run: node scripts/prove-entrate.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Assicurazioni e sinistri
+        timeout-minutes: 4
+        run: node scripts/prove-assicurazioni.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Correzioni dell'audit di Natale (Indietro, errori, telefono, sola lettura)
         timeout-minutes: 4
         run: node scripts/prove-audit-natale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
