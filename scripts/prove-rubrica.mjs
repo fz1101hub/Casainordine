@@ -14,7 +14,7 @@ const { fake, person } = await startScenario({ tokenTtl: 86400 });
 const anna = person('anna', A, 'anna@example.org'), bruno = person('bruno', B, 'bruno@example.org');
 fake.seed('homes', [{ id: HOME, name: 'Casa Rossi', owner_id: A, created_at: '2025-01-01T00:00:00Z' }]);
 fake.seed('home_members', [{ home_id: HOME, user_id: A, email: anna.email, role: 'owner', joined_at: '2025-01-01T00:00:00Z' }, { home_id: HOME, user_id: B, email: bruno.email, role: 'viewer', joined_at: '2025-01-01T00:00:00Z' }]);
-fake.seed('home_professionals', [{ id: '44000000-0000-4000-8000-000000000001', user_id: A, home_id: HOME, name: 'Mario Neri', trade: 'Idraulico', phone: '02 5556667', email: '', notes: '' }]);
+fake.seed('home_professionals', [{ id: '44000000-0000-4000-8000-000000000001', user_id: A, home_id: HOME, name: 'Mario Neri', trade: 'plumber', phone: '02 5556667', email: '', notes: '' }]);
 for (const t of ['home_contacts', 'home_recycle_bin', 'home_condos']) fake.seed(t, []);
 
 const browser = await launch(), ui = await openPage(browser), { page } = ui;
@@ -29,7 +29,7 @@ try {
   await page.locator('select.house-switch').selectOption(HOME); await pause(1000);
   await ui.go(tr('nav.contacts')); await area.waitFor({ timeout: 10000 }); await pause(500);
   check((await text(area)).includes(c('none')) && await area.locator('.contact-emergency').getAttribute('href') === 'tel:112', 'vuota, con il 112 in cima');
-  check((await text(area.locator('section[aria-labelledby="contacts-linked"]'))).includes('Mario Neri') && await href(c('callNamed', { name: 'Mario Neri', phone: '02 5556667' })) === 'tel:025556667', 'l\'idraulico arriva dai professionisti');
+  check((await text(area.locator('section[aria-labelledby="contacts-linked"]'))).includes('Mario Neri') && (await text(area.locator('section[aria-labelledby="contacts-linked"]'))).includes('Idraulico') && await href(c('callNamed', { name: 'Mario Neri', phone: '02 5556667' })) === 'tel:025556667', 'l\'idraulico arriva dai professionisti');
   await button(area, c('add')).click(); await field(c('name')).fill('Dott.ssa Verdi'); await save();
   check((await text(toast)).includes(c('error.empty')) && !fake.rows('home_contacts').length, 'senza un recapito non si salva');
   await field(c('role')).fill('Pediatra'); await field(c('phone')).fill('+39 02 1234567'); await field(c('email')).fill('verdi@example.org'); await field(c('address')).fill('Via Po 3, Milano'); await field(c('hours')).fill('Lun-ven 9-12'); await save();

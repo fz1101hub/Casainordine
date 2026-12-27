@@ -8,7 +8,7 @@ import { useLanguage } from './LanguageProvider';
 import { todayRome } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
 import { loadPlanned } from '../lib/planned-costs.mjs';
-import { spendingForecast, forecastRange, FORECAST_PARTS, FORECAST_HORIZONS } from '../lib/spending-forecast.mjs';
+import { forecastLabel, spendingForecast, forecastRange, FORECAST_PARTS, FORECAST_HORIZONS } from '../lib/spending-forecast.mjs';
 
 const safe = result => (result?.error ? [] : result?.data || []);
 const SHOWN_ITEMS = 8;
@@ -97,7 +97,7 @@ export default function SpendingForecast({ client, demo, user, homeId, bills = [
               {current.items.slice(0, SHOWN_ITEMS).map((item, index) => (
                 <li key={`${item.part}-${index}`}>
                   <span className={`forecast-swatch forecast-${item.part}`} aria-hidden="true" />
-                  <span className="forecast-item-name">{item.label}{item.date ? ` · ${day(item.date)}` : ''}
+                  <span className="forecast-item-name">{forecastLabel(item, tr)}{item.date ? ` · ${day(item.date)}` : ''}
                     <small>{tr(`extra.forecast.part.${item.part}`)}{item.estimate && item.part === 'bills' ? ` · ${tr('extra.forecast.estimate')}` : ''}</small></span>
                   <b>{cents(item.cents)}</b>
                 </li>

@@ -3,9 +3,9 @@
 // chiamare con un tocco. I professionisti e gli amministratori restano nelle loro sezioni e qui si vedono soltanto.
 import { useEffect, useMemo, useState } from 'react';
 import { Download, GraduationCap, HeartPulse, House, Info, Mail, MapPin, Pencil, Phone, Plus, Siren, Star, Trash2, Users, Wrench } from 'lucide-react';
-import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { useLanguage, LoadProblem, withSection, useSection } from './LanguageProvider';
 import { useSpaceRows } from './use-space-rows';
-import { CONTACT_CATEGORIES, CONTACT_LIMITS, EMERGENCY_NUMBER, groupContacts, linkedContacts, mailLink, mapLink, normalizeContact, searchContacts, telLink, vcard } from '../lib/contacts.mjs';
+import { CONTACT_CATEGORIES, CONTACT_LIMITS, EMERGENCY_NUMBER, groupContacts, linkedContacts, mailLink, mapLink, normalizeContact, searchContacts, telLink, vcard, withTrades } from '../lib/contacts.mjs';
 
 const ICONS = { favorite: Star, health: HeartPulse, school: GraduationCap, family: House, neighbors: Users, services: Wrench, other: Phone };
 const BLANK = { id: null, name: '', role: '', category: 'health', phone: '', phone2: '', email: '', address: '', hours: '', notes: '', favorite: false };
@@ -26,7 +26,8 @@ function ContactsSection({ client, demo, user, homeId, canWrite, onNotify = () =
     return () => { live = false; };
   }, [client, demo, homeId, user?.id]);
 
-  const groups = useMemo(() => groupContacts(searchContacts(rows, text)), [rows, text]), others = useMemo(() => searchContacts(linked, text), [linked, text]);
+  const tradeTexts = useSection(linked.some(c => c.tab === 'professionals') ? 'professional' : null);
+  const groups = useMemo(() => groupContacts(searchContacts(rows, text)), [rows, text]), others = useMemo(() => searchContacts(withTrades(linked, tradeTexts ? tr : null), text), [linked, text, tradeTexts, tr]);
   const set = patch => setForm(f => ({ ...f, ...patch }));
   const submit = event => { event.preventDefault(); saving(async () => {
     const result = normalizeContact(form);
