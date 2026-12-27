@@ -68,6 +68,8 @@ const NO_SINGULAR = {
   'garden.tasksAdded': 'il numero è dopo i due punti: «aggiunti al piano: 1» va bene',
   'waste.calendarNone': 'sempre 14 giorni (DAYS_SHOWN in app/Waste.jsx), mai 1',
   'appliances.shareEstimate': 'si mostra solo da tre mesi in su (householdKwh in lib/appliances.mjs)',
+  'solar.estimated': 'si mostra solo da tre mesi in su (solarSummary in lib/solar.mjs)',
+  'solar.paybackNote': 'sono anni con un decimale, per esempio 5,2; un impianto non si ripaga in un anno esatto',
 };
 test('nessun testo con un numero senza singolare', () => {
   const it = TRANSLATIONS.it;

@@ -5,7 +5,7 @@ import {
   Plus, Search, CheckCircle2, CalendarDays, LogOut, ArrowUpRight, TrendingDown,
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
-  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, HandCoins, PackageCheck, Luggage, Contact, FileCheck2, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
+  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, HandCoins, PackageCheck, Luggage, Contact, FileCheck2, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
   Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, BookOpenText, MessageSquareText, Ticket, Pencil,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
@@ -80,6 +80,7 @@ const FamilyDocuments=lazy(()=>import('./FamilyDocuments'));
 const Installments=lazy(()=>import('./Installments'));
 const Subscriptions=lazy(()=>import('./Subscriptions'));
 const Mortgages=lazy(()=>import('./Mortgages'));
+const Energy=lazy(()=>import('./Energy'));
 const Agenda=lazy(()=>import('./Agenda'));
 const YearReport=lazy(()=>import('./YearReport'));
 const Taxes=lazy(()=>import('./Taxes'));
@@ -122,6 +123,7 @@ const menu = [
   {id:'trips',icon:Luggage},
   {id:'contacts',icon:Contact},
   {id:'procedures',icon:FileCheck2},
+  {id:'energy',icon:Sun},
   {id:'school',icon:GraduationCap},
   {id:'guide',icon:BookOpenText},
   {id:'budget',icon:Wallet},
@@ -1172,6 +1174,7 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='trips'&&<Trips client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onNavigate={changePage}/>}
         {tab==='contacts'&&<Contacts client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onNavigate={changePage}/>}
         {tab==='procedures'&&<Procedures client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} intent={procedureIntent} onIntentDone={()=>setProcedureIntent(null)} onNavigate={changePage}/>}
+        {tab==='energy'&&<Energy client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} bills={bills} onNotify={notify}/>}
         {tab==='condo'&&<Condo client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onOpen={changePage} onNotify={notify}/>}
         {tab==='occasions'&&<Occasions client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/>}
         {tab==='waste'&&<Waste client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
