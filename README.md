@@ -95,6 +95,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 79. `migrate_v109_fotovoltaico.sql`: impianti fotovoltaici, con produzione, energia in rete e incasso di ogni mese.
 80. `migrate_v110_scorte_riscaldamento.sql`: scorte per scaldarsi, con consegne e quanto ne resta, notifiche e avviso `heating`.
 81. `migrate_v111_entrate.sql`: entrate (importo, cadenza, da quando) e importo arrivato davvero mese per mese.
+82. `migrate_v112_assicurazioni.sql`: polizze (copertura, massimale, franchigia, premio, scadenza) e sinistri, notifiche e avviso `policy`.
 
 Ogni script è in una sola transazione e si può rieseguire subito dopo averlo eseguito, non dopo quelli successivi: rimetterebbe le versioni di allora di elenchi e funzioni (per esempio le sezioni ammesse nel cestino). Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 

@@ -46,7 +46,7 @@ try {
   axe = await ui.axe(); check(!axe.length, `axe: ${axe.join(', ') || 'nessun problema'}`);
 
   await ui.go(tr('nav.year')); await pause(1500); const year = await text(main);
-  check(year.includes('Mutuo e prestiti 3000,00 €') || year.includes('Mutuo e prestiti 3.000,00 €'), 'resoconto: sei rate del mutuo'); check(/Abbonamenti 65,00 €/.test(year), 'resoconto: cinque mesi di Netflix (giugno è già nelle bollette)');
+  check(year.includes('Mutuo e prestiti 3000,00 €') || year.includes('Mutuo e prestiti 3.000,00 €'), 'resoconto: sei rate del mutuo'); check(/Abbonamenti e polizze 65,00 €/.test(year), 'resoconto: cinque mesi di Netflix (giugno è già nelle bollette)');
   check(year.includes('Pellet, legna e GPL 385,00 €') && year.includes(tr('year.plannedNote')), 'resoconto: pellet, e come si conta');
   check(year.includes('Prodotti 520 kWh (1 mese segnato)') && year.includes('Usati in casa 320 kWh') && year.includes('Incassati 24,00 €'), 'resoconto: il fotovoltaico');
   axe = await ui.axe(); check(!axe.length, `axe: ${axe.join(', ') || 'nessun problema'}`); await shot(main, 'resoconto-17');
