@@ -11,6 +11,7 @@ import { friendlyError } from '../lib/friendly-error.mjs';
 import { addDaysISO, todayRome } from '../lib/dates.mjs';
 import { EMERGENCY_NUMBER, mailLink, telLink } from '../lib/contacts.mjs';
 import { firstError, loadSpending } from '../lib/spending-sources.mjs';
+import { forecastLabel } from '../lib/spending-forecast.mjs';
 import { HANDOVER_LIMITS as L, HANDOVER_TOPICS, handoverDeals, handoverNotes, handoverPeople, lastTouched, normalizeNote, toPay } from '../lib/handover.mjs';
 
 const EMPTY = Object.freeze({ sources: {}, contacts: [], professionals: [], condos: [], students: [], policies: [], heating: [], contracts: [] });
@@ -46,8 +47,9 @@ function HandoverPage({ client, demo, user, homeId, spaceName = '', canWrite, bi
     if (!form.id && rows.length >= L.notes) { onNotify(tr('handover.error.limit'), { error: true }); return; }
     const row = await save(form.id, result.value); if (row) { setForm(null); onNotify(tr('handover.saved', { title: row.title })); }
   }); };
-  const dealText = d => `${d.name}${d.detail ? ` · ${d.detail}` : ''}${d.date ? ` · ${tr(d.kind === 'policy' ? 'handover.expires' : 'handover.renews', { date: day(d.date) })}` : ''}`;
-  const payText = p => `${day(p.date)} · ${p.label} · ${euro(p.cents)}${p.late ? ` (${tr('handover.late')})` : p.estimate ? ` (${tr('handover.estimate')})` : ''}`;
+  const detail = d => (d.kind === 'utility' && d.detail ? tr('billCategory.' + d.detail) || d.detail : d.detail);
+  const dealText = d => `${d.name}${d.detail ? ` · ${detail(d)}` : ''}${d.date ? ` · ${tr(d.kind === 'policy' ? 'handover.expires' : 'handover.renews', { date: day(d.date) })}` : ''}`;
+  const payText = p => `${day(p.date)} · ${forecastLabel(p, tr)} · ${euro(p.cents)}${p.late ? ` (${tr('handover.late')})` : p.estimate ? ` (${tr('handover.estimate')})` : ''}`;
   // Tutto come testo: il menu «Condividi» del telefono, altrimenti si copia.
   const share = async () => {
     const part = (title, list) => (list.length ? `${title.toUpperCase()}\n${list.join('\n')}` : '');
@@ -77,12 +79,12 @@ function HandoverPage({ client, demo, user, homeId, spaceName = '', canWrite, bi
       <p className="informative handover-secret"><ShieldAlert size={17} aria-hidden="true" /> <span>{tr('handover.noSecrets')} {tr(homeId ? 'handover.whoHome' : 'handover.whoPersonal')}</span></p></section>
     {!found ? <p className="muted" role="status">{tr('general.loading')}</p> : <>
       <section className="panel extra-panel" aria-labelledby="handover-pay"><h2 id="handover-pay"><CalendarClock size={19} aria-hidden="true" /> {tr('handover.pay')}</h2>
-        {pay.rows.length ? <><p>{tr('handover.payTotal', { amount: euro(pay.cents) })}</p><ul className="price-history">{shownPay.map((p, i) => <li key={i}><span>{day(p.date)} · {p.label}{p.late ? <em className="income-late"> · {tr('handover.late')}</em> : p.estimate ? ` · ${tr('handover.estimate')}` : ''}</span><b>{euro(p.cents)}</b></li>)}</ul>{!all && pay.rows.length > SHOWN && <button type="button" className="btn btn-soft" onClick={() => setAll(true)}>{tr('handover.showAll', { count: pay.rows.length })}</button>}</> : <p className="muted">{tr('handover.payNone')}</p>}</section>
+        {pay.rows.length ? <><p>{tr('handover.payTotal', { amount: euro(pay.cents) })}</p><ul className="price-history">{shownPay.map((p, i) => <li key={i}><span>{day(p.date)} · {forecastLabel(p, tr)}{p.late ? <em className="income-late"> · {tr('handover.late')}</em> : p.estimate ? ` · ${tr('handover.estimate')}` : ''}</span><b>{euro(p.cents)}</b></li>)}</ul>{!all && pay.rows.length > SHOWN && <button type="button" className="btn btn-soft" onClick={() => setAll(true)}>{tr('handover.showAll', { count: pay.rows.length })}</button>}</> : <p className="muted">{tr('handover.payNone')}</p>}</section>
       <section className="panel extra-panel" aria-labelledby="handover-call"><h2 id="handover-call"><Phone size={19} aria-hidden="true" /> {tr('handover.call')}</h2>
         <ul className="price-history"><li><span><b>{tr('handover.emergency')}</b></span><a href={`tel:${EMERGENCY_NUMBER}`} aria-label={tr('handover.callNamed', { name: tr('handover.emergency'), phone: EMERGENCY_NUMBER })}>{EMERGENCY_NUMBER}</a></li>{people.map(p => <li key={p.id}><span><b>{p.name}</b>{p.role && p.role !== p.name ? ` · ${p.policy ? tr('handover.policyOf', { name: p.role }) : p.role}` : ''}</span><span className="handover-links">{telLink(p.phone) && <a href={telLink(p.phone)} aria-label={tr('handover.callNamed', { name: p.name, phone: p.phone })}>{p.phone}</a>}{mailLink(p.email) && <a href={mailLink(p.email)}><Mail size={14} aria-hidden="true" /> {p.email}</a>}</span></li>)}</ul>
         <div className="extra-buttons"><button type="button" className="btn btn-soft" onClick={() => onNavigate('contacts')}>{tr('handover.openContacts')}</button></div></section>
       <section className="panel extra-panel" aria-labelledby="handover-deals"><h2 id="handover-deals"><FileSignature size={19} aria-hidden="true" /> {tr('handover.deals')}</h2>
-        {deals.length ? <ul className="price-history">{deals.map(d => <li key={d.id}><span>{tr('handover.kind.' + d.kind)}: <b>{d.name}</b>{d.detail && d.detail !== d.name ? ` · ${d.detail}` : ''}{d.date && <small>{tr(d.kind === 'policy' ? 'handover.expires' : 'handover.renews', { date: day(d.date) })}</small>}</span></li>)}</ul> : <p className="muted">{tr('handover.dealsNone')}</p>}</section></>}
+        {deals.length ? <ul className="price-history">{deals.map(d => <li key={d.id}><span>{tr('handover.kind.' + d.kind)}: <b>{d.name}</b>{d.detail && d.detail !== d.name ? ` · ${detail(d)}` : ''}{d.date && <small>{tr(d.kind === 'policy' ? 'handover.expires' : 'handover.renews', { date: day(d.date) })}</small>}</span></li>)}</ul> : <p className="muted">{tr('handover.dealsNone')}</p>}</section></>}
   </div>;
 }
 

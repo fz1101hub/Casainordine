@@ -7,7 +7,7 @@ const BASE = (process.argv[2] || 'http://localhost:3000').replace(/\/$/, '');
 // Testi uguali in tutte le lingue per natura: marchi, nomi di fantasia dei dati di esempio, sigle.
 const SAME = [/Casa ?in ?Ordine/i, /^(Energia Esempio|Rete Demo|Acquedotto Esempio|Gas di Prova|Amministrazione Demo|Mobile Esempio)$/,
   /^(Italiano|English|Español|Français|Deutsch|Português)$/, /^[A-Z0-9 .,:;/·•@+()€%-]+$/, /\b(pagoPA|IBAN|Gmail|Outlook|Microsoft 365|iCloud|Yahoo|Zoho|Aruba|GMX|Fastmail|Libero|Virgilio|Tiscali|AOL|mail\.com)\b/,
-  /^[^\s]+@[^\s]+$/, /^https?:\/\//, /^\d/];
+  /^Internet · Rete Demo$/, /^[^\s]+@[^\s]+$/, /^https?:\/\//, /^\d/];
 
 async function texts(page) {
   return page.evaluate(() => {

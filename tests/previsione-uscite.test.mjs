@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spendingForecast, forecastMonths, toCents } from '../lib/spending-forecast.mjs';
+import { forecastLabel, spendingForecast, forecastMonths, toCents } from '../lib/spending-forecast.mjs';
 
 const today = '2026-11-26';
 
@@ -75,4 +75,10 @@ test('senza dati: tutto a zero, nessun mese più caro', () => {
   assert.equal(f.total, 0);
   assert.equal(f.peak, null);
   assert.equal(f.max, 0);
+});
+
+test('il tipo di utenza si legge nella lingua di chi guarda', async () => {
+  const { translate } = await import('../lib/i18n.mjs'), tr = lang => (key, params) => translate(lang, key, params);
+  const [item] = spendingForecast({ utilities: [{ id: 'u', active: true, frequency: 'monthly', next_due_date: '2026-11-28', estimated_amount: 10, supplier: 'Alfa', category: 'Luce' }], months: 1, today }).months[0].items;
+  assert.deepEqual([forecastLabel(item, tr('it')), forecastLabel(item, tr('en')), forecastLabel(item, tr('de')), forecastLabel({ label: 'Scritta a mano' }, tr('en'))], ['Luce · Alfa', 'Electricity · Alfa', 'Strom · Alfa', 'Scritta a mano']);
 });
