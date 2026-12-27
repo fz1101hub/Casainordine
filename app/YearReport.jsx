@@ -7,16 +7,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Printer, ScrollText } from 'lucide-react';
 import { useLanguage, withSection } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
-import { selectAll, selectIn } from '../lib/select-all.mjs';
+import { selectAll } from '../lib/select-all.mjs';
 import { todayRome } from '../lib/dates.mjs';
 import { reportYears, yearReport } from '../lib/year-report.mjs';
 import { comparableSpending, forecastChange, nextYearForecast } from '../lib/year-forecast.mjs';
 import { FORECAST_PARTS } from '../lib/spending-forecast.mjs';
-import { loadPlanned } from '../lib/planned-costs.mjs';
+import { firstError, loadSpending } from '../lib/spending-sources.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 
-const MISSING = new Set(['42P01', 'PGRST205', '42703', 'PGRST204']);
-const safe = result => (result?.error ? [] : result?.data || []);
 const EMPTY = Object.freeze({ expenses: [], installments: [], plans: [], healthExpenses: [], petLog: [], projectExpenses: [], taxItems: [], upcoming: [] });
 
 function YearReport({ client, demo, user, homeId, bills = [], utilities = [], spaceName = '', onNotify = () => {}, onOpen = () => {} }) {
@@ -34,36 +32,16 @@ function YearReport({ client, demo, user, homeId, bills = [], utilities = [], sp
     // L'anno scelto e quello prima (per il confronto).
     const from = `${year - 1}-01-01`, to = `${year}-12-31`;
     const scope = query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user.id).is('home_id', null));
-    const [expenses, plans, people, pets, projects, taxItems, fuelLogs, planned, heatingStocks, solar] = await Promise.all([
-      homeId ? selectAll(count => client.from('home_expenses').select('id,title,amount,incurred_on,category', count ? { count: 'exact' } : undefined).eq('home_id', homeId).gte('incurred_on', from).lte('incurred_on', to).order('id')) : { data: [] },
-      scope(client.from('payment_plans').select('id,title,ended_on')).limit(300),
-      scope(client.from('health_people').select('id')).limit(100),
-      scope(client.from('home_pets').select('id')).limit(100),
-      scope(client.from('home_projects').select('id')).limit(300),
-      selectAll(count => scope(client.from('home_tax_items').select('id,tax_year,amount_cents', count ? { count: 'exact' } : undefined)).eq('tax_year', year).order('id')),
-      homeId ? selectAll(count => client.from('home_fuel_logs').select('id,total_cents,on_date', count ? { count: 'exact' } : undefined).eq('home_id', homeId).gte('on_date', from).lte('on_date', to).order('id')) : { data: [] },
-      loadPlanned(client, scope),
-      scope(client.from('home_heating_stocks').select('id,name,supplier')).limit(50),
-      scope(client.from('home_solar_systems').select('id')).limit(20),
-    ]);
-    if (!fresh()) return;
-    const ids = result => safe(result).map(r => r.id);
     // Anno in corso: anche le rate in calendario fino a dicembre del prossimo, per la previsione.
     const current = year === Number(todayRome().slice(0, 4));
-    const [installments, healthExpenses, petLog, projectExpenses, upcoming, heatingMoves, solarReadings] = await Promise.all([
-      ids(plans).length ? selectIn((part, count) => client.from('payment_installments').select('id,plan_id,amount_cents,paid_cents,paid_on', count ? { count: 'exact' } : undefined).in('plan_id', part).gte('paid_on', from).lte('paid_on', to).order('id'), ids(plans)) : { data: [] },
-      ids(people).length ? selectIn((part, count) => client.from('health_expenses').select('id,person_id,amount_cents,spent_on,kind', count ? { count: 'exact' } : undefined).in('person_id', part).gte('spent_on', from).lte('spent_on', to).order('id'), ids(people)) : { data: [] },
-      ids(pets).length ? selectIn((part, count) => client.from('home_pet_log').select('id,pet_id,cost_cents,done_on', count ? { count: 'exact' } : undefined).in('pet_id', part).gt('cost_cents', 0).gte('done_on', from).lte('done_on', to).order('id'), ids(pets)) : { data: [] },
-      ids(projects).length ? selectIn((part, count) => client.from('home_project_expenses').select('id,project_id,amount,paid_on', count ? { count: 'exact' } : undefined).in('project_id', part).gte('paid_on', from).lte('paid_on', to).order('id'), ids(projects)) : { data: [] },
-      current && ids(plans).length ? selectIn((part, count) => client.from('payment_installments').select('id,plan_id,label,amount_cents,paid_cents,paid_on,due_on', count ? { count: 'exact' } : undefined).in('plan_id', part).gte('due_on', `${todayRome().slice(0, 7)}-01`).lte('due_on', `${year + 1}-12-31`).order('id'), ids(plans)) : { data: [] },
-      ids(heatingStocks).length ? selectIn((part, count) => client.from('home_heating_moves').select('id,stock_id,kind,on_date,total_cents', count ? { count: 'exact' } : undefined).in('stock_id', part).eq('kind', 'delivery').gte('on_date', from).lte('on_date', to).order('id'), ids(heatingStocks)) : { data: [] },
-      ids(solar).length ? selectIn((part, count) => client.from('home_solar_readings').select('id,month,produced_kwh,exported_kwh,earned_cents', count ? { count: 'exact' } : undefined).in('system_id', part).gte('month', `${year}-01-01`).lte('month', to).order('id'), ids(solar)) : { data: [] },
+    const [spending, taxItems] = await Promise.all([
+      loadSpending(client, { scope, homeId, from, to, due: current ? { from: `${todayRome().slice(0, 7)}-01`, to: `${year + 1}-12-31` } : null }),
+      selectAll(count => scope(client.from('home_tax_items').select('id,tax_year,amount_cents', count ? { count: 'exact' } : undefined)).eq('tax_year', year).order('id')),
     ]);
     if (!fresh()) return;
-    // Una sezione che manca (migrazione non fatta) resta vuota; gli altri errori si dicono.
-    const failed = [expenses, plans, people, pets, projects, taxItems, fuelLogs, installments, healthExpenses, petLog, projectExpenses, upcoming, planned, heatingStocks, heatingMoves, solar, solarReadings].find(r => r?.error && !MISSING.has(r.error.code));
-    if (failed) notifyNow(friendlyError(failed.error, trNow),{error:true});
-    setSources({ expenses: safe(expenses), plans: safe(plans), installments: safe(installments), healthExpenses: safe(healthExpenses), petLog: safe(petLog), projectExpenses: safe(projectExpenses), taxItems: safe(taxItems), fuelLogs: safe(fuelLogs), upcoming: safe(upcoming), mortgages: planned.mortgages, mortgageExtras: planned.mortgageExtras, subscriptions: planned.subscriptions, heatingStocks: safe(heatingStocks), heatingMoves: safe(heatingMoves), solarReadings: safe(solarReadings) });
+    const failed = spending.error || firstError([taxItems]);
+    if (failed) notifyNow(friendlyError(failed, trNow),{error:true});
+    setSources({ ...spending.sources, taxItems: taxItems.data || [] });
     setLoading(false);
   }, [client, demo, homeId, user?.id, year, beginLoad, notifyNow, trNow]);
   useEffect(() => { setSources(EMPTY); load(); }, [load]);
