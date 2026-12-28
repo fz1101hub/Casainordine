@@ -130,6 +130,7 @@
     "test:fines": "node scripts/prove-multe.mjs",
     "test:networth": "node scripts/prove-patrimonio.mjs",
     "test:care": "node scripts/prove-assistenza.mjs",
+    "test:custody": "node scripts/prove-due-case.mjs",
     "test:audit-natale": "node scripts/prove-audit-natale.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",

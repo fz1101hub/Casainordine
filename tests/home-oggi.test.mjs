@@ -38,8 +38,8 @@ test('letture condivise: una tabella vuota non ferma le altre, le voci dei colla
   const asked = [];
   const readers = { all: async table => { asked.push(table); return table === 'home_workers' ? [{ id: 'w' }] : []; }, children: async (table, _c, column, ids) => { asked.push(`${table}:${column}:${ids}`); return []; } };
   const out = await loadHousehold(readers, { from: TODAY, to: '2026-12-31', today: TODAY });
-  assert.ok(asked.includes('home_worker_entries:worker_id:w') && asked.length === 37);
-  assert.deepEqual(Object.keys(out).sort(), ['allowanceEntries', 'allowances', 'carBookings', 'cardUses', 'cards', 'carePeople', 'careSlots', 'careVisits', 'chores', 'claims', 'condoDecisions', 'condoMeetings', 'condos', 'events', 'fines', 'food', 'loans', 'meals', 'noteReads', 'notes', 'occasions', 'policies', 'procedures', 'purchases', 'shiftDays', 'shifts', 'studentEvents', 'studentRides', 'studentSlots', 'students', 'subscriptions', 'tripBookings', 'trips', 'vehicles', 'wasteDays', 'wasteRules', 'workerEntries', 'workers']);
+  assert.ok(asked.includes('home_worker_entries:worker_id:w') && asked.length === 39);
+  assert.deepEqual(Object.keys(out).sort(), ['allowanceEntries', 'allowances', 'carBookings', 'cardUses', 'cards', 'carePeople', 'careSlots', 'careVisits', 'chores', 'claims', 'condoDecisions', 'condoMeetings', 'condos', 'custody', 'custodyDays', 'events', 'fines', 'food', 'loans', 'meals', 'noteReads', 'notes', 'occasions', 'policies', 'procedures', 'purchases', 'shiftDays', 'shifts', 'studentEvents', 'studentRides', 'studentSlots', 'students', 'subscriptions', 'tripBookings', 'trips', 'vehicles', 'wasteDays', 'wasteRules', 'workerEntries', 'workers']);
   for (const file of ['app/Agenda.jsx', 'app/HomeToday.jsx']) assert.match(read(file), /loadHousehold\(/, file);
 });
 
