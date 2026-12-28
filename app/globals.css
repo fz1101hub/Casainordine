@@ -1348,4 +1348,5 @@ html[data-simple] .main,html[data-simple] dialog,html[data-simple] .toast{zoom:1
 .invite-box{display:flex;flex-direction:column;align-items:flex-start;gap:12px}.invite-box p{margin:0}
 .auth-notice{margin:0 0 14px}
 .trip .trip-sizes{margin:0 0 .8rem}.trip-sizes .text-link{padding:0;color:var(--text);text-decoration:underline}
+.receipt-read{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.receipt-read small{display:block;line-height:1.5}
 .content:focus{outline:none}
