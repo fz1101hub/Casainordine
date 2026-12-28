@@ -1,0 +1,89 @@
+'use client';
+// Le parti della pagina «Figli con due case» (app/Custody.jsx): il modulo del calendario, le feste e le vacanze, le cose da
+// portare, l'anno in numeri.
+import { useState } from 'react';
+import { Backpack, ChartColumn, Check, Pencil, Plus, Share2, Trash2, TreePine } from 'lucide-react';
+import { useLanguage } from './LanguageProvider';
+import { addDaysISO } from '../lib/dates.mjs';
+import { mondayOf } from '../lib/school.mjs';
+import { COMMON_PERIODS, CUSTODY_LIMITS as L, PATTERNS, PERIOD_RULES, bagFor, commonPeriods, homeName, nextPeriods, nightOf, normalizeCustody, normalizeItem, normalizePeriod, patternOf, yearNights } from '../lib/custody.mjs';
+
+const BLANK = { id: null, children: '', home_a: '', home_b: '', pattern: 'week', nights: PATTERNS.week, starts_on: '', ends_on: '', swap_time: '', swap_place: '', share_a: 50, notes: '', here: 'a', parent_a: '', parent_b: '', swap_school: false, rides: false };
+function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
+
+export function CalendarForm({ plan = null, names = [], today, working, onSave, onCancel, onNotify }) {
+  const { t: tr, date } = useLanguage();
+  const [form, setForm] = useState(() => (plan ? { ...BLANK, ...plan, pattern: patternOf(plan.nights), swap_time: plan.swap_time ? String(plan.swap_time).slice(0, 5) : '', ends_on: plan.ends_on || '' } : { ...BLANK, children: names.join(', ').slice(0, L.children), starts_on: mondayOf(today) })), set = patch => setForm(f => ({ ...f, ...patch }));
+  const submit = event => { event.preventDefault(); const result = normalizeCustody(form); if (result.error) { onNotify(tr(result.error), { error: true }); return; } onSave(plan?.id || null, result.value); };
+  const own = form.pattern === 'own', nights = own ? form.nights : PATTERNS[form.pattern], label = (n, i) => (form.starts_on ? date(addDaysISO(form.starts_on, i), { weekday: 'short', day: 'numeric', month: 'short' }) : tr('custody.nightN', { number: i + 1 })), nameA = form.home_a || tr('custody.homeA'), nameB = form.home_b || tr('custody.homeB');
+  return <form className="extra-form cards-form" onSubmit={submit}><h3>{tr(plan ? 'custody.editTitle' : 'custody.add')}</h3>
+    <Field label={tr('custody.children')}><input required maxLength={L.children} value={form.children} placeholder={tr('custody.childrenExample')} onChange={e => set({ children: e.target.value })} /></Field>
+    <div className="extra-row"><Field label={tr('custody.homeA')}><input required maxLength={L.home} value={form.home_a} placeholder={tr('custody.homeAExample')} onChange={e => set({ home_a: e.target.value })} /></Field><Field label={tr('custody.homeB')}><input required maxLength={L.home} value={form.home_b} placeholder={tr('custody.homeBExample')} onChange={e => set({ home_b: e.target.value })} /></Field></div>
+    <div className="extra-row"><Field label={tr('custody.pattern')}><select value={form.pattern} onChange={e => set({ pattern: e.target.value, nights: PATTERNS[e.target.value] || nights })}>{[...Object.keys(PATTERNS), 'own'].map(k => <option key={k} value={k}>{tr('custody.pattern.' + k)}</option>)}</select></Field><Field label={tr('custody.starts')}><input type="date" required value={form.starts_on} onChange={e => set({ starts_on: e.target.value })} /></Field></div>
+    <p className="muted">{tr('custody.startsHelp', { home: nameA })}</p>
+    <fieldset className="custody-nights"><legend>{tr('custody.preview')}</legend>{own && <Field label={tr('custody.howMany')}><input type="number" min={1} max={L.nights} value={nights.length} onChange={e => { const n = Number(e.target.value); if (Number.isInteger(n) && n >= 1 && n <= L.nights) set({ nights: Array.from({ length: n }, (_, i) => nights[i] || nights[i - 7] || 'a') }); }} /></Field>}
+      <div className="custody-list">{nights.map((n, i) => (own ? <button key={i} type="button" className={`custody-cell custody-${n}`} aria-label={tr('custody.switchNight', { night: label(n, i), home: n === 'a' ? form.home_a || 'A' : form.home_b || 'B' })} onClick={() => set({ nights: nights.map((x, k) => (k === i ? (x === 'a' ? 'b' : 'a') : x)) })}><small>{label(n, i)}</small>{(n === 'a' ? form.home_a : form.home_b) || n.toUpperCase()}</button> : <span key={i} className={`custody-cell custody-${n}`}><small>{label(n, i)}</small>{(n === 'a' ? form.home_a : form.home_b) || n.toUpperCase()}</span>))}</div></fieldset>
+    <div className="extra-row"><Field label={tr('custody.swapTime')}><input type="time" value={form.swap_time} onChange={e => set({ swap_time: e.target.value })} /></Field><Field label={tr('custody.swapPlace')}><input maxLength={L.place} value={form.swap_place} placeholder={tr('custody.swapPlaceExample')} onChange={e => set({ swap_place: e.target.value })} /></Field></div>
+    <div className="extra-row"><Field label={tr('custody.parentOf', { home: nameA })}><input maxLength={L.parent} autoComplete="off" value={form.parent_a} onChange={e => set({ parent_a: e.target.value })} /></Field><Field label={tr('custody.parentOf', { home: nameB })}><input maxLength={L.parent} autoComplete="off" value={form.parent_b} onChange={e => set({ parent_b: e.target.value })} /></Field></div>
+    <p className="muted">{tr('custody.parentHelp')}</p>
+    <Field label={tr('custody.here')}><select value={form.here} onChange={e => set({ here: e.target.value })}><option value="a">{nameA}</option><option value="b">{nameB}</option></select></Field>
+    <label className="extra-toggle"><input type="checkbox" checked={Boolean(form.rides)} onChange={e => set({ rides: e.target.checked })} /> {tr('custody.rides')}</label>
+    <label className="extra-toggle"><input type="checkbox" checked={Boolean(form.swap_school)} onChange={e => set({ swap_school: e.target.checked })} /> {tr('custody.swapSchool')}</label>
+    <div className="extra-row"><Field label={tr('custody.share', { home: nameA })}><input type="number" min={0} max={100} required value={form.share_a} onChange={e => set({ share_a: e.target.value })} /></Field><Field label={tr('custody.ends')}><input type="date" min={form.starts_on || undefined} value={form.ends_on} onChange={e => set({ ends_on: e.target.value })} /></Field></div>
+    <div className="extra-buttons"><button className="btn btn-primary" disabled={working}>{tr('custody.save')}</button><button type="button" className="btn btn-soft" onClick={onCancel}>{tr('custody.cancel')}</button></div></form>;
+}
+
+// Feste e vacanze: un anno a uno e un anno all'altro.
+export function Periods({ plan: c, found, today, writable, working, saving, insert, update, drop, onNotify }) {
+  const { t: tr, date } = useLanguage(), [form, setForm] = useState(null), set = patch => setForm(f => ({ ...f, ...patch })), mine = found.periods.filter(p => p.custody_id === c.id), list = nextPeriods(c, today), names = Object.fromEntries(COMMON_PERIODS.map(p => [p.key, tr('custody.feast.' + p.key)])), missing = commonPeriods(Number(today.slice(0, 4)), names, mine);
+  const short = iso => date(iso, { day: 'numeric', month: 'short' }), full = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' }), range = r => (r.from === r.to ? full(r.from) : `${short(r.from)} – ${full(r.to)}`);
+  const submit = event => { event.preventDefault(); saving(async () => {
+    const result = normalizePeriod(form); if (result.error) { onNotify(tr(result.error), { error: true }); return; }
+    if (!form.id && mine.length >= L.periods) { onNotify(tr('custody.error.periodLimit'), { error: true }); return; }
+    if (await (form.id ? update('periods', [form.id], result.value) : insert('periods', [result.value]))) { setForm(null); onNotify(tr('custody.periodSaved', { name: result.value.name })); }
+  }); };
+  const edit = p => setForm({ id: p.id, name: p.name, rule: p.rule, from_on: p.from_on || '', to_on: p.to_on || '', from_offset: p.from_offset ?? -3, to_offset: p.to_offset ?? 2, who: p.even_place === p.odd_place ? p.even_place : 'alternate', first: p.even_place });
+  const periodForm = () => <form className="extra-form cards-form" onSubmit={submit}><Field label={tr('custody.periodName')}><input required maxLength={L.periodName} value={form.name} placeholder={tr('custody.periodExample')} onChange={e => set({ name: e.target.value })} /></Field>
+    <Field label={tr('custody.periodRule')}><select value={form.rule} onChange={e => set({ rule: e.target.value })}>{PERIOD_RULES.map(r => <option key={r} value={r}>{tr('custody.rule.' + r)}</option>)}</select></Field>
+    {form.rule === 'easter' ? <div className="extra-row">{[['from_offset', 'custody.offsetFrom'], ['to_offset', 'custody.offsetTo']].map(([key, label]) => <Field key={key} label={tr(label)}><select value={form[key]} onChange={e => set({ [key]: Number(e.target.value) })}>{Array.from({ length: 15 }, (_, i) => i - 7).map(n => <option key={n} value={n}>{n === 0 ? tr('custody.easterDay') : tr(n < 0 ? 'custody.daysBefore' : 'custody.daysAfter', { count: Math.abs(n) })}</option>)}</select></Field>)}</div>
+      : <div className="extra-row"><Field label={tr('custody.periodFrom')}><input type="date" required value={form.from_on} onChange={e => set({ from_on: e.target.value })} /></Field><Field label={tr('custody.periodTo')}><input type="date" required min={form.from_on || undefined} value={form.to_on} onChange={e => set({ to_on: e.target.value })} /></Field></div>}
+    <div className="extra-row"><Field label={tr('custody.periodWho')}><select value={form.who} onChange={e => set({ who: e.target.value })}>{form.rule !== 'once' && <option value="alternate">{tr('custody.alternate')}</option>}{['a', 'b'].map(p => <option key={p} value={p}>{homeName(c, p)}</option>)}</select></Field>{form.who === 'alternate' && form.rule !== 'once' && <Field label={tr('custody.evenYears')}><select value={form.first} onChange={e => set({ first: e.target.value })}>{['a', 'b'].map(p => <option key={p} value={p}>{homeName(c, p)}</option>)}</select></Field>}</div>
+    <div className="extra-buttons"><button className="btn btn-primary" disabled={working}>{tr('custody.save')}</button><button type="button" className="btn btn-soft" onClick={() => setForm(null)}>{tr('custody.cancel')}</button></div></form>;
+  return <section className="panel extra-panel" aria-labelledby="custody-periods"><h2 id="custody-periods"><TreePine size={19} aria-hidden="true" /> {tr('custody.periods')}</h2>
+    {list.length ? <ul className="price-history">{list.map(({ period: p, next }) => <li key={p.id}><span><span><b>{p.name}</b> · {next ? tr('custody.periodNext', { when: range(next), home: homeName(c, next.place) }) : tr('custody.periodOver')}</span>{p.rule !== 'once' && p.even_place !== p.odd_place && <small>{tr('custody.periodTurns', { even: homeName(c, p.even_place), odd: homeName(c, p.odd_place) })}</small>}</span>
+      {writable && <span className="extra-buttons"><button type="button" className="icon-button" aria-label={tr('custody.editNamed', { name: p.name })} title={tr('custody.edit')} onClick={() => edit(p)}><Pencil size={15} /></button><button type="button" className="icon-button danger" aria-label={tr('custody.deleteNamed', { name: p.name })} title={tr('custody.delete')} onClick={() => drop('periods', p, p.name)}><Trash2 size={15} /></button></span>}{form?.id === p.id && periodForm()}</li>)}</ul> : <p className="muted">{tr('custody.noPeriods')}</p>}
+    {writable && (form && !form.id ? periodForm() : <div className="extra-buttons cards-actions">{missing.length > 0 && !mine.length && <button type="button" className="btn btn-soft" disabled={working} onClick={() => saving(async () => { if (await insert('periods', missing)) onNotify(tr('custody.commonAdded')); })}><TreePine size={15} /> {tr('custody.addCommon')}</button>}<button type="button" className="btn btn-soft" onClick={() => setForm({ id: null, name: '', rule: 'once', from_on: '', to_on: '', from_offset: -3, to_offset: 2, who: c.here || 'a', first: 'a' })}><Plus size={15} /> {tr('custody.addPeriod')}</button></div>)}
+    {mine.length > 0 && <p className="muted">{tr('custody.periodsHelp')}</p>}</section>;
+}
+
+// Le cose che vanno avanti e indietro, e dove sono adesso.
+export function Bag({ plan: c, found, today, writable, working, saving, insert, update, drop, onNotify }) {
+  const { t: tr } = useLanguage(), [form, setForm] = useState(null), set = patch => setForm(f => ({ ...f, ...patch })), mine = found.items.filter(i => i.custody_id === c.id).sort((a, b) => Number(b.follows) - Number(a.follows) || a.title.localeCompare(b.title)), now = nightOf(c, found.days, today)?.place, late = now ? bagFor(c, mine, now) : [];
+  const submit = event => { event.preventDefault(); saving(async () => {
+    const result = normalizeItem(form); if (result.error) { onNotify(tr(result.error), { error: true }); return; }
+    if (!form.id && mine.length >= L.items) { onNotify(tr('custody.error.itemLimit'), { error: true }); return; }
+    if (await (form.id ? update('items', [form.id], result.value) : insert('items', [result.value]))) { setForm(null); onNotify(tr('custody.itemSaved', { name: result.value.title })); }
+  }); };
+  const move = (list, place, name) => saving(async () => { if (await update('items', list, { place })) onNotify(tr('custody.moved', { name, home: homeName(c, place) })); });
+  const itemForm = () => <form className="extra-form cards-form" onSubmit={submit}><Field label={tr('custody.item')}><input required maxLength={L.itemTitle} value={form.title} placeholder={tr('custody.itemExample')} onChange={e => set({ title: e.target.value })} /></Field>
+    <div className="extra-row"><Field label={tr('custody.itemWhere')}><select value={form.place} onChange={e => set({ place: e.target.value })}>{['a', 'b'].map(p => <option key={p} value={p}>{homeName(c, p)}</option>)}</select></Field><Field label={tr('custody.note')}><input maxLength={L.itemNote} value={form.note} onChange={e => set({ note: e.target.value })} /></Field></div>
+    <label className="extra-toggle"><input type="checkbox" checked={form.follows} onChange={e => set({ follows: e.target.checked })} /> {tr('custody.follows')}</label>
+    <div className="extra-buttons"><button className="btn btn-primary" disabled={working}>{tr('custody.save')}</button><button type="button" className="btn btn-soft" onClick={() => setForm(null)}>{tr('custody.cancel')}</button></div></form>;
+  return <section className="panel extra-panel" aria-labelledby="custody-bag"><h2 id="custody-bag"><Backpack size={19} aria-hidden="true" /> {tr('custody.bag')}</h2>
+    {late.length > 0 && <div className="custody-now"><p>{tr('custody.left', { home: homeName(c, now), what: late.map(i => i.title).join(', ') })}</p>{writable && <button type="button" className="btn btn-soft" disabled={working} onClick={() => move(late.map(i => i.id), now, tr('custody.allThings'))}><Check size={15} /> {tr('custody.arrived')}</button>}</div>}
+    {mine.length ? <ul className="price-history">{mine.map(i => { const other = i.place === 'a' ? 'b' : 'a'; return <li key={i.id}><span><span><b>{i.title}</b> · {tr('custody.isAt', { home: homeName(c, i.place) })}</span><small>{[i.follows && tr('custody.followsShown'), i.note].filter(Boolean).join(' · ')}</small></span>
+      {writable && <span className="extra-buttons"><button type="button" className="btn btn-soft" disabled={working} aria-label={tr('custody.moveNamed', { name: i.title, home: homeName(c, other) })} onClick={() => move([i.id], other, i.title)}>{tr('custody.moveTo', { home: homeName(c, other) })}</button><button type="button" className="icon-button" aria-label={tr('custody.editNamed', { name: i.title })} title={tr('custody.edit')} onClick={() => setForm({ ...i })}><Pencil size={15} /></button><button type="button" className="icon-button danger" aria-label={tr('custody.deleteNamed', { name: i.title })} title={tr('custody.delete')} onClick={() => drop('items', i, i.title)}><Trash2 size={15} /></button></span>}{form?.id === i.id && itemForm()}</li>; })}</ul> : <p className="muted">{tr('custody.noItems')}</p>}
+    {writable && (form && !form.id ? itemForm() : <button type="button" className="btn btn-soft" onClick={() => setForm({ id: null, title: '', follows: true, place: now || 'a', note: '' })}><Plus size={15} /> {tr('custody.addItem')}</button>)}</section>;
+}
+
+// L'anno in numeri: quante notti in ogni casa.
+export function Year({ plan: c, found, month, share }) {
+  const { t: tr, date } = useLanguage(), year = Number(month.slice(0, 4)), sum = yearNights(c, found.days, year), b = sum.share === null ? 0 : 100 - sum.share, line = m => `${date(`${m.month}-01`, { month: 'long' })}: ${c.home_a} ${m.a}, ${c.home_b} ${m.b}`, months = sum.months.filter(m => m.a + m.b > 0);
+  return <section className="panel extra-panel" aria-labelledby="custody-year"><h2 id="custody-year"><ChartColumn size={19} aria-hidden="true" /> {tr('custody.year', { year })}</h2>
+    {sum.share === null ? <p className="muted">{tr('custody.yearEmpty')}</p> : <><p><b>{tr('custody.yearShare', { a: c.home_a, nightsA: sum.a, shareA: sum.share, b: c.home_b, nightsB: sum.b, shareB: b })}</b></p>
+      <div className="custody-bar" aria-hidden="true"><i className="custody-a" style={{ width: `${sum.share}%` }} /><i className="custody-b" style={{ width: `${b}%` }} /></div>
+      {sum.extra && <p>{tr('custody.yearExtra', { home: homeName(c, sum.extra.place), count: sum.extra.count })}</p>}
+      <details className="cards-closed"><summary>{tr('custody.monthByMonth')}</summary><ul className="custody-months">{months.map(m => <li key={m.month}>{line(m)}</li>)}</ul></details>
+      <p className="muted">{tr('custody.yearHelp')}</p>
+      <button type="button" className="btn btn-soft" onClick={() => share(tr('custody.yearOf', { name: c.children, year }), [tr('custody.yearShare', { a: c.home_a, nightsA: sum.a, shareA: sum.share, b: c.home_b, nightsB: sum.b, shareB: b }), ...months.map(line)])}><Share2 size={15} /> {tr('custody.shareYear')}</button></>}</section>;
+}

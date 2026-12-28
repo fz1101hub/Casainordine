@@ -18,7 +18,7 @@ test('dove dormono: l\'elenco ricomincia, e una notte diversa vince', () => {
 });
 test('i cambi di casa, anche quelli fuori programma', () => {
   assert.deepEqual(swapsBetween(c, [], '2026-12-28', '2027-01-20').map(s => [s.date, s.to]), [['2027-01-04', 'b'], ['2027-01-11', 'a'], ['2027-01-18', 'b']]); assert.deepEqual(swapsBetween(c, [change('2026-12-31', 'b')], '2026-12-28', '2027-01-05').map(s => [s.date, s.to]), [['2026-12-31', 'b'], ['2027-01-01', 'a'], ['2027-01-04', 'b']]);
-  assert.deepEqual(custodyEvents({ custody: [c] }, '2027-01-01', '2027-01-05'), [{ id: 'c-2027-01-04', date: '2027-01-04', time: '18:00', title: 'Luca e Sara', home: 'Papà', place: 'a casa' }]);
+  assert.deepEqual(custodyEvents({ custody: [c] }, '2027-01-01', '2027-01-05'), [{ id: 'c-2027-01-04', date: '2027-01-04', time: '18:00', title: 'Luca e Sara', home: 'Papà', place: 'a casa', school: false, parent: '', bring: '' }]);
 });
 test('il mese a settimane, le notti di ognuno e i periodi da mandare', () => {
   const grid = monthGrid(c, [], '2027-01'); assert.equal(grid.length, 5); assert.ok(grid.every(w => w.length === 7)); assert.equal(grid[0][4].date, '2027-01-01', 'è venerdì'); assert.equal(grid[0][0], null); assert.equal(grid[1][0].swap, true);
