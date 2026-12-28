@@ -99,6 +99,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 83. `migrate_v113_turni.sql`: turni di lavoro di ognuno (settimana fissa o turni che girano) e giorni diversi dal solito.
 84. `migrate_v114_taglie_misure.sql`: taglie di ognuno, misure di casa e colori delle pareti.
 85. `migrate_v115_se_non_ci_sono.sql`: note per chi si occupa della casa al posto tuo.
+86. `migrate_v116_multe.sql`: multe: scadenze con lo sconto e per intero, chi guidava, ricorso, notifiche e avviso `fine`.
 
 Ogni script è in una sola transazione e si può rieseguire subito dopo averlo eseguito, non dopo quelli successivi: rimetterebbe le versioni di allora di elenchi e funzioni (per esempio le sezioni ammesse nel cestino). Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 
