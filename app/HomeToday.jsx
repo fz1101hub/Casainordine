@@ -14,7 +14,7 @@ import { markChoreDone, undoChoreDone } from '../lib/chore-actions.mjs';
 import { useLatestRequest } from './use-stable';
 import { agendaTitle, agendaExtra } from '../lib/agenda-text.mjs';
 
-const ICONS = { waste: Recycle, chore: Repeat, meal: UtensilsCrossed, food: CalendarClock, occasion: Cake, condo: Building, staff: HandCoins, allowance: PiggyBank, loan: Handshake, school: GraduationCap, event: CalendarHeart, note: MessageSquareText, voucher: Ticket, purchase: PackageCheck, trip: Luggage, procedure: FileCheck2, car: CarFront, subscription: RefreshCw, policy: Umbrella, shift: BriefcaseBusiness };
+const ICONS = { waste: Recycle, chore: Repeat, meal: UtensilsCrossed, food: CalendarClock, occasion: Cake, condo: Building, staff: HandCoins, allowance: PiggyBank, loan: Handshake, school: GraduationCap, event: CalendarHeart, note: MessageSquareText, voucher: Ticket, purchase: PackageCheck, trip: Luggage, procedure: FileCheck2, car: CarFront, subscription: RefreshCw, policy: Umbrella, shift: BriefcaseBusiness, work: BriefcaseBusiness };
 const SHOWN = 6;
 
 export default function HomeToday({ client, demo, user, homeId, canWrite, refreshKey = 0, onNavigate, onNotify = () => {} }) {

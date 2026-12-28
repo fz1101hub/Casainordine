@@ -3,8 +3,10 @@
 // fino a quando si può rendere e i rimborsi che si aspettano. Lo stato si ricava dalle date (lib/purchases.mjs);
 // l'avviso lo manda lib/purchase-alerts.mjs.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, ExternalLink, Info, PackageCheck, Pencil, Plus, RotateCcw, ShieldCheck, Trash2, Truck, Undo2, Wallet } from 'lucide-react';
-import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { Check, ExternalLink, Info, PackageCheck, Pencil, Plus, RotateCcw, ShieldCheck, Shirt, Trash2, Truck, Undo2, Wallet } from 'lucide-react';
+import { useLanguage, LoadProblem, useSection, withSection } from './LanguageProvider';
+import { useSizes } from './use-sizes';
+import { peopleSizes, sizesFor } from '../lib/sizes.mjs';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import DecimalInput from './DecimalInput';
@@ -82,8 +84,12 @@ function PurchasesSection({ client, demo, user, homeId, canWrite, onNotify = () 
   const set = patch => setForm(f => ({ ...f, ...patch }));
   const edit = p => { setBack(null); setForm({ id: p.id, title: p.title, shop: p.shop || '', amount: amountText(p.amount_cents), online: p.online !== false, bought_on: p.bought_on, tracking: p.tracking || '', arrives_on: p.arrives_on || '', arrived_on: p.arrived_on || '', return_by: p.return_by || '', remind: p.remind !== false, notes: p.notes || '' }); };
   const add = () => { setBack(null); setForm({ id: null, title: '', shop: '', amount: '', online: true, bought_on: today, tracking: '', arrives_on: '', arrived_on: '', return_by: '', remind: true, notes: '' }); };
+  const known = useSizes({ client, demo, user, homeId, on: Boolean(form) }), sizeTexts = useSection(known.length ? 'sizes' : null);
+  // Le taglie di chi è nominato in quello che si sta scrivendo («Scarpe per Luca»).
+  const wears = form && sizeTexts ? peopleSizes(sizesFor(known, form.title), today) : [];
   const purchaseForm = () => <form className="extra-form cards-form" onSubmit={savePurchase}><h3>{tr(form.id ? 'purchases.editTitle' : 'purchases.add')}</h3>
     <Field label={tr('purchases.title')}><input required minLength={2} maxLength={PURCHASE_LIMITS.title} value={form.title} placeholder={tr('purchases.titlePlaceholder')} onChange={e => set({ title: e.target.value })} /></Field>
+    {wears.length > 0 && <div className="informative purchase-sizes"><Shirt size={17} /><div>{wears.map(p => <p key={p.who}><b>{tr('sizes.of', { name: p.who })}</b>: {p.rows.map(r => `${tr('sizes.kind.' + r.kind).toLowerCase()} ${r.size}`).join(', ')}.{p.check ? ` ${tr('sizes.check')}` : ''}</p>)}</div></div>}
     <div className="extra-row"><Field label={tr('purchases.shop')}><input maxLength={PURCHASE_LIMITS.shop} value={form.shop} onChange={e => set({ shop: e.target.value })} /></Field>
       <Field label={tr('purchases.amount')}><DecimalInput min="0.01" max={PURCHASE_LIMITS.maxCents / 100} value={form.amount} onChange={e => set({ amount: e.target.value })} /></Field></div>
     <label className="extra-toggle"><input type="checkbox" checked={form.online} onChange={e => set({ online: e.target.checked })} /> {tr('purchases.online')}</label>
