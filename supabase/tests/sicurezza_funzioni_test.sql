@@ -39,12 +39,13 @@ insert into allowed values ('accept_home_invite'),('add_home_expense'),('add_hom
  ('leave_home'),('remove_home_member'),('revoke_home_invite'),('v20_apply_offline_shopping'),('v20_apply_offline_task'),
  ('v20_register_pagopa'),('v20_restore_deleted'),('v21_create_vacation_share'),('v21_revoke_vacation_share'),
  ('v36_my_storage_used'),('v49_accept_lease'),('v49_sign_report'),('v52_restore_vehicle_deadline'),
- ('v93_guide_link'),('v93_guide_link_revoke'),('v97_transfer_home');
+ ('v93_guide_link'),('v93_guide_link_revoke'),('v97_transfer_home'),
+ ('v125_custody_link'),('v125_custody_link_revoke');
 insert into results select 'funzione privilegiata chiamabile non controllata: public.'||p.proname, false
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
  where n.nspname='public' and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
   and p.proname not in (select name from allowed);
-insert into results select 'le 24 azioni dell''app restano chiamabili', count(*)=24
+insert into results select 'le 26 azioni dell''app restano chiamabili', count(*)=26
  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
  where n.nspname='public' and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
   and p.proname in (select name from allowed);

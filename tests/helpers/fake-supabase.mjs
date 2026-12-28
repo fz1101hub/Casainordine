@@ -14,6 +14,7 @@ import { binRules } from './bin-rules.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { childOf, nextAllowanceDay } from '../../lib/allowance.mjs';
+import { todayRome } from '../../lib/dates.mjs';
 
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 // Token in forma di JWT (la firma non si controlla: il server finto riconosce i token che ha dato).
@@ -199,6 +200,8 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
   };
   const hash = v => createHash('sha256').update(v).digest('hex');
   const fail = (code, message) => Object.assign(new Error(message), { code });
+  // Il link dell'altro genitore (v125): valido, e creato da chi può ancora scrivere.
+  const custodyLink = hashed => { const link = table('home_custody_links').find(l => l.token_hash === hashed && !l.revoked_at && Date.parse(l.expires_at) > Date.now()), c = link && table('home_custody').find(x => x.id === link.custody_id); return c && (c.home_id ? table('home_members').some(m => m.home_id === c.home_id && m.user_id === link.created_by && ['owner', 'editor'].includes(m.role)) : c.user_id === link.created_by) ? link : null; };
   // Funzioni delle case, con gli stessi controlli essenziali di quelle vere.
   const homeRpc = {
     // Turni delle faccende (migrate_v80): «Fatto» per proprietario ed editor; registro, turno al prossimo
@@ -291,6 +294,39 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
       if (!g || (g.home_id ? !table('home_members').some(m => m.home_id === g.home_id && m.user_id === link.created_by && ['owner', 'editor'].includes(m.role)) : g.user_id !== link.created_by)) return null;
       const items = table('home_guide_items').filter(i => i.guide_id === g.id && (link.sitter || !i.sitter_only)).sort((a, b) => a.position - b.position).map(({ kind, title, body, phone }) => ({ kind, title, body, phone }));
       return { name: g.name, welcome: g.welcome, address: g.address, wifi_name: g.wifi_name, wifi_password: g.wifi_password, wifi_security: g.wifi_security, wifi_hidden: g.wifi_hidden, sitter: link.sitter, expires_at: link.expires_at, items };
+    },
+    // Come migrate_v125: la pagina per l'altro genitore, dal link. La apre e ci scrive solo il server.
+    v125_custody_link: ({ p_custody, p_label = '', p_money = true, p_log = true, p_write = true, p_days = 365 }, _s, user) => {
+      const plan = table('home_custody').find(c => c.id === p_custody && visible('home_custody', c, user)), role = plan?.home_id ? table('home_members').find(m => m.home_id === plan.home_id && m.user_id === user.id)?.role : 'owner';
+      if (!plan || !['owner', 'editor'].includes(role)) throw fail('42501', 'Accesso negato');
+      if (!(p_days >= 1 && p_days <= 400) || String(p_label).trim().length > 60) throw fail('22023', 'Durata o nome non validi');
+      const token = randomBytes(32).toString('hex'), link = { id: randomUUID(), custody_id: plan.id, created_by: user.id, label: String(p_label).trim(), show_money: Boolean(p_money), show_log: Boolean(p_log), can_write: Boolean(p_write), expires_at: new Date(Date.now() + p_days * 864e5).toISOString(), revoked_at: null, opened_at: null, created_at: new Date().toISOString() };
+      table('home_custody_links').push({ ...link, token_hash: createHash('sha256').update(token).digest('hex') });
+      return { ...link, token };
+    },
+    v125_custody_link_revoke: ({ target }, _s, user) => {
+      const link = table('home_custody_links').find(l => l.id === target && !l.revoked_at), plan = link && table('home_custody').find(c => c.id === link.custody_id);
+      if (!plan || !visible('home_custody', plan, user)) throw fail('P0002', 'Link non trovato');
+      link.revoked_at = new Date().toISOString(); return null;
+    },
+    v125_custody_open: ({ p_hash }, _s, user) => {
+      if (user) throw fail('42501', 'permission denied for function v125_custody_open');
+      const link = custodyLink(p_hash), c = link && table('home_custody').find(x => x.id === link.custody_id); if (!c) return null; link.opened_at = new Date().toISOString();
+      const of = name => table(name).filter(x => x.custody_id === c.id).map(({ created_by, by_link, answered_on, ...x }) => (name === 'home_custody_requests' ? { ...x, answered_on } : ['home_custody_support', 'home_custody_payments', 'home_custody_items'].includes(name) ? { ...x, note: undefined } : x)), { user_id, home_id, notes, created_at, updated_at, rides, ...plan } = c;
+      return { custody_id: c.id, expires_at: link.expires_at, show_money: link.show_money, show_log: link.show_log, can_write: link.can_write, plan: { ...plan, here: c.here === 'b' ? 'a' : 'b' }, periods: of('home_custody_periods'), days: of('home_custody_days'), items: of('home_custody_items').filter(i => i.follows), requests: of('home_custody_requests'), costs: link.show_money ? of('home_custody_costs') : [], support: link.show_money ? of('home_custody_support') : [], payments: link.show_money ? of('home_custody_payments') : [], log: link.show_log ? of('home_custody_log').filter(l => l.shared) : [] };
+    },
+    v125_custody_write: ({ p_hash, p_what, p }, _s, user) => {
+      if (user) throw fail('42501', 'permission denied for function v125_custody_write');
+      const link = custodyLink(p_hash), c = link && table('home_custody').find(x => x.id === link.custody_id); if (!c || !link.can_write) throw fail('42501', 'Link non valido');
+      const side = c.here === 'b' ? 'a' : 'b', today = todayRome(), row = { id: randomUUID(), custody_id: c.id, created_by: null, created_at: new Date().toISOString() }, find = (name, test) => { const found = table(name).find(x => x.id === p.id && x.custody_id === c.id && test(x)); if (!found) throw fail('P0002', 'Voce non trovata'); return found; };
+      if (p_what === 'ask') table('home_custody_requests').push({ ...row, asked_by: side, ...p, state: 'open', answer: '', answered_on: null, by_link: true });
+      else if (p_what === 'answer') { const r = find('home_custody_requests', x => x.state === 'open' && x.asked_by !== side); if (p.yes) for (const n of p.nights) { const old = table('home_custody_days').find(d => d.custody_id === c.id && d.on_date === n.on_date), value = { place: n.place, note: r.message || '' }; if (old) Object.assign(old, value); else table('home_custody_days').push({ ...row, id: randomUUID(), on_date: n.on_date, ...value }); } Object.assign(r, { state: p.yes ? 'yes' : 'no', answer: p.text, answered_on: today, by_link: true }); }
+      else if (p_what === 'withdraw') Object.assign(find('home_custody_requests', x => x.state === 'open' && x.asked_by === side), { state: 'gone', answered_on: today, by_link: true });
+      else if (p_what === 'cost' && link.show_money) table('home_custody_costs').push({ ...row, ...p, paid_by: side, share_a: null, settled_on: null, agreed: p.planned ? 'asked' : '', asked_on: p.planned ? today : null, sent_on: p.planned ? null : today, answer: '', answered_on: null, by_link: true });
+      else if (p_what === 'answer_cost' && link.show_money) Object.assign(find('home_custody_costs', x => x.planned && x.agreed === 'asked' && x.paid_by !== side), { agreed: p.yes ? 'yes' : 'no', answer: p.text, answered_on: today, by_link: true });
+      else if (p_what === 'log' && link.show_log) table('home_custody_log').push({ ...row, author: side, ...p, shared: true });
+      else throw fail('P0002', 'Voce non trovata');
+      return row.id;
     },
     // Come migrate_v46: «−1» e «+1» atomici sulla quantità di una scorta che chi chiama può vedere.
     v46_adjust_stock: ({ p_item, p_delta }, _s, user) => {
@@ -505,7 +541,7 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
     const caller = state.tokens.get(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
     if (rpc) {
       // La pagina dell'ospite (v93) la chiama solo il server, con la chiave di servizio e senza persona.
-      if (rls && (caller || (rpc[1] === 'v93_guide_open' && req.headers.apikey === 'chiave-di-servizio-finta')) && homeRpc[rpc[1]] && !state.rpc[rpc[1]]) {
+      if (rls && (caller || (['v93_guide_open', 'v125_custody_open', 'v125_custody_write'].includes(rpc[1]) && req.headers.apikey === 'chiave-di-servizio-finta')) && homeRpc[rpc[1]] && !state.rpc[rpc[1]]) {
         try { return send(200, await homeRpc[rpc[1]](body || {}, state, caller)); } catch (e) { return send(400, { code: e.code || 'P0001', message: e.message }); }
       }
       const fn = state.rpc[rpc[1]];

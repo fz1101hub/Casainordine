@@ -137,6 +137,7 @@
     "test:custody-plus": "node scripts/prove-due-case-feste.mjs",
     "test:custody-deals": "node scripts/prove-due-case-accordi.mjs",
     "test:family-shifts": "node scripts/prove-turni-e-figli.mjs",
+    "test:other-parent": "node scripts/prove-altro-genitore.mjs",
     "test:audit-natale": "node scripts/prove-audit-natale.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",
