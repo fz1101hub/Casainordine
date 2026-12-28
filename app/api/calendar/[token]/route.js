@@ -100,7 +100,7 @@ async function householdEvents(admin,userId,homes,today){
  };
  const out=[];
  const back=addDaysISO(today,-7),year=addDaysISO(today,365);
- const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances,loans,students,events,cards,tasks,contracts,priceLocks,assets,meters,purchases,trips,procedures,carBookings,subscriptions,policies,fines,carePeople,custody,materials,shifts,covers]=await Promise.all([
+ const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances,loans,students,events,cards,tasks,contracts,priceLocks,assets,meters,purchases,trips,procedures,carBookings,subscriptions,policies,fines,carePeople,custody,materials,shifts,covers,benefits]=await Promise.all([
   scoped('home_waste_rules','id,user_id,home_id,kind,label,weekdays,every_weeks,start_on'),
   scoped('home_waste_days','id,user_id,home_id,type,rule_id,on_date,to_date,notes,done',q=>q.or(`on_date.gte.${today},to_date.gte.${today}`)),
   scoped('home_chores','id,user_id,home_id,title,every_days,next_on,people,turn',q=>q.lte('next_on',addDaysISO(today,30))),
@@ -153,7 +153,9 @@ async function householdEvents(admin,userId,homes,today){
   // Turni di lavoro: solo di chi li vuole nel calendario (dalla v122).
   scoped('home_shifts','id,user_id,home_id,who,starts_on,ends_on,slots,margin_minutes,roster,in_calendar',q=>q.eq('in_calendar',true)),
   // Chi sta con i figli quando chi li ha è al lavoro (dalla v126).
-  scoped('home_covers','id,user_id,home_id,on_date,starts_at,ends_at,who,children,state',q=>q.neq('state','no').gte('on_date',addDaysISO(back,-1)).lte('on_date',year))]);
+  scoped('home_covers','id,user_id,home_id,on_date,starts_at,ends_at,who,children,state',q=>q.neq('state','no').gte('on_date',addDaysISO(back,-1)).lte('on_date',year)),
+  // Bonus da chiedere o da rinnovare (dalla v128).
+  scoped('home_benefits','id,user_id,home_id,title,who,status,next_on',q=>q.in('status',['todo','active']).gte('next_on',back).lte('next_on',year))]);
  const claims=policies.length?await readIn(admin,'home_claims','id,policy_id,what,happened_on,status,next_step,next_on','policy_id',policies.map(p=>p.id),q=>q.in('status',['todo','reported','survey']).order('id')):[];
  const careIds=carePeople.map(p=>p.id),careSlots=careIds.length?await readIn(admin,'home_care_slots','id,care_id,weekday,at_time,who,what,every_weeks,start_on,until_on','care_id',careIds,q=>q.order('id')):[],careVisits=careIds.length?await readIn(admin,'home_care_notes','id,care_id,care_slot_id,on_date,at_time,who,what,state','care_id',careIds,q=>q.gte('on_date',back).lte('on_date',year).order('id')):[];
  const custodyPeriods=custody.length?await readIn(admin,'home_custody_periods','id,custody_id,name,rule,from_on,to_on,from_offset,to_offset,even_place,odd_place','custody_id',custody.map(c=>c.id),q=>q.order('id')):[],plans=withPeriods(custody,custodyPeriods);
@@ -161,7 +163,7 @@ async function householdEvents(admin,userId,homes,today){
  const [custodyCosts,custodySupports,custodyPayments]=custody.length?await Promise.all([['home_custody_costs','id,custody_id,title,amount_cents,on_date,paid_by,settled_on,planned,agreed,asked_on,sent_on',q=>q.is('settled_on',null)],['home_custody_support','id,custody_id,payer,amount_cents,due_day,starts_on,ends_on',q=>q],['home_custody_payments','id,custody_id,month,amount_cents',q=>q.gte('month',addDaysISO(`${today.slice(0,7)}-01`,-62))]].map(([table,columns,refine])=>readIn(admin,table,columns,'custody_id',custody.map(c=>c.id),q=>refine(q).order('id')))):[[],[],[]];
  const vehicles=carBookings.length?await readIn(admin,'home_vehicles','id,name','id',[...new Set(carBookings.map(b=>b.vehicle_id))],q=>q.order('id')):[];
  const tripBookings=trips.length?await readIn(admin,'home_trip_bookings','id,trip_id,kind,title,on_date,at_time,place','trip_id',trips.map(t=>t.id),q=>q.gte('on_date',back).lte('on_date',year).order('id')):[];
- for(const item of agendaItems({tasks,contracts,priceLocks,assets,meters,purchases,trips,tripBookings,procedures,carBookings,vehicles,subscriptions,policies,claims,fines,carePeople,careSlots,careVisits,custody:plans,custodyDays,custodyCosts,custodySupports,custodyPayments,materials,covers},{from:back,to:year,today}))out.push({uid:`agenda-${item.id}`,date:item.date,key:'event',params:{agenda:item}});
+ for(const item of agendaItems({tasks,contracts,priceLocks,assets,meters,purchases,trips,tripBookings,procedures,carBookings,vehicles,subscriptions,policies,claims,fines,carePeople,careSlots,careVisits,custody:plans,custodyDays,custodyCosts,custodySupports,custodyPayments,materials,covers,benefits},{from:back,to:year,today}))out.push({uid:`agenda-${item.id}`,date:item.date,key:'event',params:{agenda:item}});
  if(shifts.length){
   const ids=shifts.map(s=>s.id),first=addDaysISO(today,-31),last=addDaysISO(today,92),[shiftDays,shiftTypes]=await Promise.all([readIn(admin,'home_shift_days','id,shift_id,on_date,slot,kind,code,note','shift_id',ids,q=>q.gte('on_date',first).lte('on_date',last).order('id')),readIn(admin,'home_shift_types','id,shift_id,code,name,slot,kind,tone','shift_id',ids,q=>q.order('id'))]);
   for(const e of rosterEvents(shifts,shiftTypes,shiftDays,first,last))out.push({uid:`shift-${e.id}`,date:e.date,key:'event',params:{what:[`${e.who}: ${e.name||e.code||'–'}`,e.from&&`${e.from}–${e.to}`,e.note].filter(Boolean).join(' · ')}});

@@ -1,0 +1,47 @@
+// Bonus e agevolazioni (28 dicembre 2026, giro 21), nel browser con accesso e il Supabase finto. Giorno fisso: 10 gennaio 2027.
+// - poche domande sulla famiglia: compaiono i bonus con la data più vicina in cima; le risposte restano sul dispositivo;
+// - si segue l'assegno unico, si toglie un altro; domanda fatta, è arrivato con l'importo, fra le entrate, rinnovato e «Annulla»;
+// - la pratica dell'ISEE già pronta; Home e Agenda; uno scritto a mano; eliminato e «Annulla»; chi legge soltanto; telefono; axe.
+// Uso: node scripts/prove-bonus.mjs [http://localhost:3000]   (SCATTI=cartella salva le immagini)
+import { checker, startScenario, openPage, launch } from './accesso-comune.mjs';
+import { translate } from '../lib/i18n.mjs';
+
+const { check, finish } = checker('Bonus e agevolazioni');
+const tr = (key, params) => translate('it', key, params), v = (key, params) => tr(`benefits.${key}`, params);
+const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222', HOME = '10000000-0000-4000-8000-000000000001', NOW = '2027-01-10T08:00:00Z', at = '2025-01-01T00:00:00Z';
+const { fake, person } = await startScenario({ tokenTtl: 300 * 86400 }), anna = person('anna', A, 'anna@example.org'), bruno = person('bruno', B, 'bruno@example.org');
+fake.seed('homes', [{ id: HOME, name: 'Casa Rossi', owner_id: A, created_at: at }]); fake.seed('home_members', [{ home_id: HOME, user_id: A, email: anna.email, role: 'owner', joined_at: at }, { home_id: HOME, user_id: B, email: bruno.email, role: 'viewer', joined_at: at }]);
+for (const t of ['home_benefits', 'home_incomes', 'home_income_entries', 'home_procedures', 'home_procedure_docs', 'home_recycle_bin']) fake.seed(t, []);
+
+const browser = await launch(), ui = await openPage(browser, { fixedTime: NOW, viewport: { width: 390, height: 844 } }), { page } = ui, rows = () => fake.rows('home_benefits'), pause = ms => page.waitForTimeout(ms), text = async locator => (await locator.innerText()).replace(/\s+/g, ' ');
+const area = page.locator('main .benefits'), button = (where, name) => where.getByRole('button', { name, exact: true }), card = name => area.locator('.cards-row').filter({ has: page.getByRole('heading', { name, exact: true }) }), child = v('name.child'), shot = async name => { if (process.env.SCATTI) await page.screenshot({ path: `${process.env.SCATTI}/${name}.png`, fullPage: true }); };
+const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+try {
+  check(await ui.login(anna), 'Anna entra'); await page.locator('select.house-switch').selectOption(HOME); await pause(900); await ui.go(tr('nav.benefits')); await area.waitFor({ timeout: 10000 }); await pause(600);
+  check((await text(area)).includes(v('answerFirst')) && await area.locator('.benefits-family').getAttribute('open') !== null, 'all\'inizio le domande sono aperte'); let axe = await ui.axe(); check(!axe.length, `domande, axe: ${axe.join(', ') || 'nessun problema'}`); await shot('bonus-domande');
+  for (const q of ['under3', 'under21', 'noTv']) await area.getByLabel(v('q.' + q), { exact: true }).check(); await area.getByLabel(v('born'), { exact: true }).fill('2026-12-20'); await pause(400);
+  const names = await area.locator('.cards-list h3').allInnerTexts(); check(names[0] === v('name.tvfee') && names[1] === child && names[2] === v('name.newborn'), `in cima le scadenze più vicine (${names.slice(0, 4).join(', ')})`); check((await text(card(v('name.newborn')))).includes('19 aprile 2027'), 'il bonus nuovi nati: 120 giorni dalla nascita'); check((await text(area)).includes(v('needsIsee')), 'senza ISEE, lo si dice');
+  await area.locator('.benefits-family select').selectOption('30000'); await pause(300); const some = await area.locator('.cards-list h3').allInnerTexts(); check(!some.includes(v('name.foodcard')) && some.includes(v('name.maternity')) && !(await text(area)).includes(v('needsIsee')), 'con l\'ISEE se ne vanno quelli che non possono spettare');
+  const kept = await page.evaluate(id => localStorage.getItem('cio-benefits-' + id), HOME); check(JSON.parse(kept).isee === 30000 && !fake.rows('home_benefits').length, 'le risposte restano sul dispositivo'); const links = await area.locator('a[target="_blank"]').evaluateAll(all => all.map(a => a.href)); check(links.length > 4 && links.every(h => h.startsWith('https://')), `i siti ufficiali (${links.length})`);
+  axe = await ui.axe(); check(!axe.length, `elenco, axe: ${axe.join(', ') || 'nessun problema'}`); check(await wide() <= 0, 'niente scorrimento di lato'); await shot('bonus-idee');
+
+  await button(area, v('followNamed', { name: child })).click(); await pause(900); check(rows().length === 1 && rows()[0].kind === 'child' && rows()[0].status === 'todo' && rows()[0].next_on === '2027-02-28' && rows()[0].url.includes('inps.it'), `si segue (${JSON.stringify(rows()[0])})`); check((await text(card(child))).includes('28 febbraio 2027') && await card(child).count() === 1, 'non è più fra quelli da controllare');
+  await button(area, v('skipNamed', { name: v('name.tvfee') })).click(); await pause(900); check(rows().length === 2 && rows()[1].status === 'no', 'uno si toglie dall\'elenco'); check((await text(area)).includes(v('closed', { count: 1 })), 'e si ritrova in fondo');
+  await button(card(child), v('askedNamed', { name: child })).click(); await pause(900); check(rows()[0].status === 'asked' && rows()[0].asked_on === '2027-01-10', 'domanda fatta oggi');
+  await button(card(child), v('arrivesNamed', { name: child })).click(); await pause(300); await card(child).getByLabel(v('amount'), { exact: true }).fill('199,40'); await card(child).getByLabel(v('reference'), { exact: true }).fill('AU-123'); axe = await ui.axe(); check(!axe.length, `modulo, axe: ${axe.join(', ') || 'nessun problema'}`); await button(card(child), v('save')).click(); await pause(900);
+  check(rows()[0].status === 'active' && rows()[0].amount_cents === 19940 && rows()[0].reference === 'AU-123', 'è arrivato: 199,40 € al mese'); check(/2\.?392,80/.test(await text(area)), 'quanto fa in un anno');
+  await button(card(child), v('incomeNamed', { name: child })).click(); await pause(900); const [income] = fake.rows('home_incomes'); check(income?.kind === 'benefit' && income.amount_cents === 19940 && income.every_months === 1 && income.home_id === HOME && rows()[0].in_income === true, `fra le entrate (${JSON.stringify(income)})`); check(await button(card(child), v('incomeNamed', { name: child })).count() === 0, 'una volta sola');
+  await button(card(child), v('renewedNamed', { name: child })).click(); await pause(900); check(rows()[0].next_on === '2028-02-29', 'rinnovato: l\'anno dopo, l\'ultimo di febbraio'); await page.locator('.toast').getByRole('button').first().click(); await pause(900); check(rows()[0].next_on === '2027-02-28', '«Annulla» rimette la data'); await shot('bonus-seguito');
+
+  await button(area, v('add')).click(); await area.getByLabel(v('name'), { exact: true }).fill('Bonus trasporti'); await area.getByLabel(v('nextOn'), { exact: true }).fill('2027-01-12'); await area.getByLabel(v('url'), { exact: true }).fill('http://example.org'); await button(area, v('save')).click(); await pause(500); check(rows().length === 2, 'un indirizzo non sicuro non passa');
+  await area.getByLabel(v('url'), { exact: true }).fill(''); await button(area, v('save')).click(); await pause(900); check(rows().length === 3 && rows()[2].kind === 'other', 'uno scritto a mano'); check(await card('Bonus trasporti').locator('.garden-warning').count() === 1, 'la scadenza vicina si nota');
+  await button(card('Bonus trasporti'), v('deleteNamed', { name: 'Bonus trasporti' })).click(); await pause(900); check(rows().length === 2, 'eliminato'); await page.locator('.toast').getByRole('button').first().click(); await pause(1100); check(rows().length === 3, '«Annulla» lo rimette');
+
+  await ui.go(tr('nav.dashboard')); await pause(1500); const home = await text(page.locator('main')); check(home.includes(tr('agenda.benefit.ask', { what: 'Bonus trasporti' })), 'nella Home di oggi'); await ui.go(tr('nav.benefits')); await area.waitFor(); await pause(700);
+  await area.locator('.benefits-family summary').click(); await area.locator('.benefits-family select').selectOption(''); await pause(300); await button(area, v('openIsee')).click(); await pause(1200); check((await text(page.locator('main'))).includes(tr('procedures.kind.isee')) && await page.locator('main form').count() > 0, 'la pratica dell\'ISEE si apre già pronta');
+  check(!ui.errors.length, `nessun errore nella pagina${ui.errors.length ? ': ' + ui.errors.slice(0, 3).join(' | ') : ''}`);
+
+  const phone = await openPage(browser, { fixedTime: NOW, viewport: { width: 360, height: 780 } }); await phone.login(bruno); await phone.page.locator('select.house-switch').selectOption(HOME); await phone.page.waitForTimeout(800); await phone.go(tr('nav.benefits')); const box = phone.page.locator('main .benefits'); await box.waitFor(); await phone.page.waitForTimeout(700);
+  check((await text(box)).includes('Bonus trasporti') && await box.getByRole('button', { name: v('add'), exact: true }).count() === 0 && await box.locator('.icon-button').count() === 0, 'Bruno legge soltanto'); axe = await phone.axe(); check(!axe.length, `telefono, axe: ${axe.join(', ') || 'nessun problema'}`); check(!phone.errors.length, 'nessun errore sul telefono');
+} catch (error) { check(false, `errore: ${error.message}`); } finally { await browser.close(); fake.close(); }
+finish();
