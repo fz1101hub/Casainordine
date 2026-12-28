@@ -132,6 +132,7 @@
     "test:care": "node scripts/prove-assistenza.mjs",
     "test:custody": "node scripts/prove-due-case.mjs",
     "test:materials": "node scripts/prove-ricambi.mjs",
+    "test:wishes": "node scripts/prove-da-fare.mjs",
     "test:audit-natale": "node scripts/prove-audit-natale.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",

@@ -190,6 +190,8 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
     if (['home_gifts', 'home_gift_budgets'].includes(name)) { const o = table('home_occasions').find(x => x.id === row.occasion_id); return Boolean(o && o.about_user !== user.id && visible('home_occasions', o, user)); }
     // Chi ha letto un messaggio della bacheca (migrate_v94): lo vede chi vede il messaggio.
     if (name === 'home_note_reads') { const note = table('home_notes').find(n => n.id === row.note_id); return Boolean(note && visible('home_notes', note, user)); }
+    // I voti alle cose da fare (migrate_v121): li vede chi vede l'idea.
+    if (name === 'home_wish_votes') { const wish = table('home_wishes').find(w => w.id === row.wish_id); return Boolean(wish && visible('home_wishes', wish, user)); }
     if (name === 'home_recycle_bin' && row.hidden_from === user.id) return false;
     if (row.home_id) return memberOf(user, row.home_id);
     if ('user_id' in row) return row.user_id === user.id;

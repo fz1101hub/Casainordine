@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarHeart, Check, Info, MapPin, MessageSquareText, Pencil, Pin, PinOff, Plus, Repeat, Trash2, Users } from 'lucide-react';
 import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { lazyPart } from './lazy-part';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -17,6 +18,8 @@ import { memberName } from '../lib/member-names.mjs';
 import { NOTE_LIMITS, normalizeNote, noteShown, noteStart, readersOf, sortNotes } from '../lib/board.mjs';
 import { EVENT_LIMITS, EVENT_REMIND, EVENT_REPEATS, clock, eventLists, normalizeEvent } from '../lib/family-events.mjs';
 
+// Film, libri, ristoranti e gite da provare: app/Wishes.jsx (migrate_v121).
+const Wishes = lazyPart(() => import('./Wishes'));
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 const EMPTY = { events: [], notes: [], reads: [] };
@@ -160,6 +163,7 @@ function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [
         {events.past.length > 0 && <details className="board-old"><summary>{tr('board.past', { count: events.past.length })}</summary><ul className="board-list">{events.past.slice(0, 50).map(e => eventRow(e, null))}</ul></details>}
         <button type="button" className="text-link" onClick={() => onOpen('agenda')}>{tr('board.openAgenda')}</button></section>
     </div>)}
+    <Wishes client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} members={members} former={former} onEvent={load} onNotify={onNotify} />
   </div>;
 }
 
