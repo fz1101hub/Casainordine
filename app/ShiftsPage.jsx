@@ -11,6 +11,7 @@ import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
 import Covers from './Covers';
 import { useCovers } from './use-covers';
+import Payslip from './Payslip';
 import ShiftMonth from './ShiftMonth';
 import { Hours, Leaves, PersonForm, Swaps, Types, firstTypes } from './ShiftParts';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -21,10 +22,11 @@ import { withPeriods } from '../lib/custody.mjs';
 import { coverFor, hm, kidsAway, nobodyHome } from '../lib/covers.mjs';
 import { kidNights } from '../lib/family-shifts.mjs';
 import { SHIFT_LIMITS, isWeekly, shiftWeek, works } from '../lib/shifts.mjs';
-import { dayInfo, nextTogether, typesOf } from '../lib/roster.mjs';
+import { PAYSLIP_LIMITS } from '../lib/payslip.mjs';
+import { addMonth, dayInfo, nextTogether, typesOf } from '../lib/roster.mjs';
 
 const NO_KIDS = Object.freeze({ custody: [], days: [] }), NO_SCHOOL = Object.freeze({ students: [], hours: undefined });
-const TABLES = Object.freeze({ days: 'home_shift_days', types: 'home_shift_types', leaves: 'home_shift_leaves', swaps: 'home_shift_swaps' }), EMPTY = Object.freeze({ days: [], types: [], leaves: [], swaps: [] });
+const TABLES = Object.freeze({ days: 'home_shift_days', types: 'home_shift_types', leaves: 'home_shift_leaves', swaps: 'home_shift_swaps', payslips: 'home_payslips' }), EMPTY = Object.freeze({ days: [], types: [], leaves: [], swaps: [], payslips: [] });
 
 function ShiftsSection({ client, demo, user, homeId, canWrite, onNavigate = () => {}, onNotify = () => {} }) {
   const { t: tr, date } = useLanguage();
@@ -33,13 +35,13 @@ function ShiftsSection({ client, demo, user, homeId, canWrite, onNavigate = () =
   const [found, setFound] = useState(EMPTY), [chosen, setChosen] = useState(''), [month, setMonth] = useState(today.slice(0, 7)), [form, setForm] = useState(null), [week, setWeek] = useState(mondayOf(today));
   useEffect(() => { setFound(EMPTY); setChosen(''); setForm(null); setMonth(todayRome().slice(0, 7)); setWeek(mondayOf(todayRome())); }, [homeId, user?.id]);
   // I giorni dell'anno che si guarda (per ferie e ore), e comunque le prossime settimane.
-  const year = month.slice(0, 4), span = [`${year}-01-01`, today, week].sort()[0], until = [`${year}-12-31`, addDaysISO(today, 35), addDaysISO(week, 7)].sort().at(-1), from = addDaysISO(span, -9), to = addDaysISO(until, 9);
+  const year = month.slice(0, 4), span = [`${year}-01-01`, `${addMonth(today.slice(0, 7), -PAYSLIP_LIMITS.back)}-01`, today, week].sort()[0], until = [`${year}-12-31`, addDaysISO(today, 35), addDaysISO(week, 7)].sort().at(-1), from = addDaysISO(span, -9), to = addDaysISO(until, 9);
   const loadRest = useCallback(async () => {
     const fresh = begin(); if (demo || !client || !ids) return;
     const read = (table, refine = q => q) => selectIn((part, count) => refine(client.from(table).select('*', count ? { count: 'exact' } : undefined).in('shift_id', part)).order('id'), ids.split(','));
-    const [days, types, leaves, swaps] = await Promise.all([read(TABLES.days, q => q.gte('on_date', from).lte('on_date', to)), read(TABLES.types), read(TABLES.leaves), read(TABLES.swaps)]);
-    if (!fresh()) return; const error = days.error || types.error || leaves.error || swaps.error; if (error) notifyNow(friendlyError(error, trNow), { error: true });
-    setFound({ days: days.data || [], types: types.data || [], leaves: leaves.data || [], swaps: swaps.data || [] });
+    const [days, types, leaves, swaps, payslips] = await Promise.all([read(TABLES.days, q => q.gte('on_date', from).lte('on_date', to)), read(TABLES.types), read(TABLES.leaves), read(TABLES.swaps), read(TABLES.payslips)]);
+    if (!fresh()) return; const error = days.error || types.error || leaves.error || swaps.error || payslips.error; if (error) notifyNow(friendlyError(error, trNow), { error: true });
+    setFound({ days: days.data || [], types: types.data || [], leaves: leaves.data || [], swaps: swaps.data || [], payslips: payslips.data || [] });
   }, [client, demo, ids, from, to, begin, notifyNow, trNow]);
   useEffect(() => { loadRest(); }, [loadRest]);
 
@@ -71,7 +73,7 @@ function ShiftsSection({ client, demo, user, homeId, canWrite, onNavigate = () =
   // Scrivere, correggere ed eliminare una riga collegata: sigle, ferie, cambi.
   const put = (key, list) => setFound(f => ({ ...f, [key]: [...f[key].filter(x => !list.some(y => y.id === x.id)), ...list] }));
   const saveChild = async (key, id, value) => {
-    if (demo) { const row = { created_at: new Date().toISOString(), closed_on: null, ...(id ? found[key].find(x => x.id === id) : { id: newId(), shift_id: shift.id }), ...value }; put(key, [row]); return row; }
+    if (demo) { const row = { created_at: new Date().toISOString(), ...(key === 'swaps' ? { closed_on: null } : key === 'payslips' ? { asked_on: null, settled_on: null } : {}), ...(id ? found[key].find(x => x.id === id) : { id: newId(), shift_id: shift.id }), ...value }; put(key, [row]); return row; }
     const { data, error } = id ? await client.from(TABLES[key]).update(value).eq('id', id).select('*').single() : await client.from(TABLES[key]).insert({ ...value, shift_id: shift.id }).select('*').single(); if (failed(error)) return null; put(key, [data]); return data;
   };
   const dropChild = (key, row, title) => saving(async () => {
@@ -123,6 +125,7 @@ function ShiftsSection({ client, demo, user, homeId, canWrite, onNavigate = () =
       {shift && <div key={shift.id} className="roster-one">
         <ShiftMonth {...common} onWrite={writeDays} />
         <div className="extra-layout"><Hours {...common} />
+          <Payslip key={month} {...common} onSave={(id, value) => saveChild('payslips', id, value)} onDrop={(row, title) => dropChild('payslips', row, title)} />
           <Leaves {...common} onSave={(id, value) => saveChild('leaves', id, value)} onDrop={(row, title) => dropChild('leaves', row, title)} />
           <Swaps {...common} onSave={(id, value) => saveChild('swaps', id, value)} onDrop={(row, title) => dropChild('swaps', row, title)} />
           <section className="panel extra-panel shifts" aria-labelledby="roster-setup"><h2 id="roster-setup"><Pencil size={18} aria-hidden="true" /> {tr('roster.setup')}</h2>
@@ -141,4 +144,4 @@ function ShiftsSection({ client, demo, user, homeId, canWrite, onNavigate = () =
 }
 
 // I testi arrivano quando si apre la pagina: quelli dei turni servono anche alla scuola, gli altri solo qui.
-export default withSection('shifts', withSection('roster', withSection('covers', ShiftsSection)));
+export default withSection('shifts', withSection('roster', withSection('covers', withSection('payslip', ShiftsSection))));
