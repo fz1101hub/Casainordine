@@ -5,13 +5,14 @@
 // I calcoli sono in lib/year-report.mjs; le bollette arrivano dalla pagina, il resto si legge qui.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Printer, ScrollText } from 'lucide-react';
-import { useLanguage, withSection } from './LanguageProvider';
+import { useLanguage, useSection, withSection } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { selectAll } from '../lib/select-all.mjs';
 import { todayRome } from '../lib/dates.mjs';
 import { reportYears, yearReport } from '../lib/year-report.mjs';
 import { comparableSpending, forecastChange, nextYearForecast } from '../lib/year-forecast.mjs';
 import { FORECAST_PARTS } from '../lib/spending-forecast.mjs';
+import { yearIncome } from '../lib/income.mjs';
 import { firstError, loadSpending } from '../lib/spending-sources.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 
@@ -35,7 +36,7 @@ function YearReport({ client, demo, user, homeId, bills = [], utilities = [], sp
     // Anno in corso: anche le rate in calendario fino a dicembre del prossimo, per la previsione.
     const current = year === Number(todayRome().slice(0, 4));
     const [spending, taxItems] = await Promise.all([
-      loadSpending(client, { scope, homeId, from, to, due: current ? { from: `${todayRome().slice(0, 7)}-01`, to: `${year + 1}-12-31` } : null }),
+      loadSpending(client, { scope, homeId, from, to, incomes: true, due: current ? { from: `${todayRome().slice(0, 7)}-01`, to: `${year + 1}-12-31` } : null }),
       selectAll(count => scope(client.from('home_tax_items').select('id,tax_year,amount_cents', count ? { count: 'exact' } : undefined)).eq('tax_year', year).order('id')),
     ]);
     if (!fresh()) return;
@@ -47,6 +48,8 @@ function YearReport({ client, demo, user, homeId, bills = [], utilities = [], sp
   useEffect(() => { setSources(EMPTY); load(); }, [load]);
 
   const report = useMemo(() => yearReport({ ...sources, bills }, year, today), [sources, bills, year, today]);
+  // Le entrate, se sono segnate (lib/income.mjs): quanto è entrato e quanto è rimasto.
+  const income = useMemo(() => yearIncome(sources, year, today, report.total), [sources, year, today, report.total]), incomeTexts = useSection(income ? 'income' : null);
   // Previsione dell'anno prossimo (lib/year-forecast.mjs): solo guardando l'anno in corso.
   const forecast = useMemo(() => (report.partial ? nextYearForecast({ ...sources, bills, utilities, installments: sources.upcoming, today }) : null),
     [report.partial, bills, utilities, sources, today]);
@@ -85,6 +88,16 @@ function YearReport({ client, demo, user, homeId, bills = [], utilities = [], sp
         <div className="year-stat"><dt>{tr('year.onTime')}</dt><dd>{p.paid ? tr('year.onTimeValue', { onTime: p.onTime, paid: p.paid }) : '—'}<small>{p.share === null ? tr('year.noBillsPaid') : tr('year.onTimeShare', { share: p.share })}</small></dd></div>
         <div className="year-stat"><dt>{tr('year.deductible')}</dt><dd>{euros(report.deductible.cents)}<small>{tr('year.deductibleCount', { count: report.deductible.count })}</small></dd></div>
       </dl>
+
+      {income && incomeTexts && <section className="panel extra-panel year-section year-income" aria-labelledby="year-income">
+        <h2 id="year-income">{tr('year.income')}</h2>
+        <p className={income.left < 0 ? 'year-warn' : ''}><b>{tr(income.left < 0 ? 'year.incomeShort' : 'year.incomeLeft', { amount: euros(Math.abs(income.left)), share: income.share })}</b></p>
+        <table className="year-table"><tbody>
+          {income.kinds.map(k => <tr key={k.kind}><th scope="row">{tr(k.kind === 'solar' ? 'year.solar' : 'income.kind.' + k.kind)}</th><td>{euros(k.cents)}</td></tr>)}
+          <tr><th scope="row"><b>{tr('year.incomeTotal')}</b></th><td><b>{euros(income.total)}</b></td></tr>
+          <tr><th scope="row">{tr('year.incomeSpent')}</th><td>−{euros(income.spent)}</td></tr>
+        </tbody></table>
+      </section>}
 
       {!report.total && !report.previous ? <p className="muted">{tr('year.empty', { year })}</p> : <>
         <section className="panel extra-panel year-section" aria-labelledby="year-where">

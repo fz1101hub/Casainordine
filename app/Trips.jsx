@@ -3,8 +3,10 @@
 // ognuno, con la lista che si riusa al viaggio dopo. I calcoli sono in lib/trips.mjs; l'avviso prima della partenza lo
 // manda lib/trip-alerts.mjs. Le prenotazioni e la valigia di un viaggio si leggono quando lo si apre.
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { Bus, Car, ChevronDown, Copy, FileWarning, Hotel, House, Info, Luggage, MapPin, Pencil, Plane, Plus, RotateCcw, Ship, Ticket, TrainFront, Trash2 } from 'lucide-react';
-import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
+import { Bus, Car, ChevronDown, Copy, FileWarning, Hotel, House, Info, Luggage, MapPin, Pencil, Plane, Plus, RotateCcw, Ship, Shirt, Ticket, TrainFront, Trash2 } from 'lucide-react';
+import { useLanguage, LoadProblem, useSection, withSection } from './LanguageProvider';
+import { useSizes } from './use-sizes';
+import { peopleSizes } from '../lib/sizes.mjs';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -58,6 +60,9 @@ function TripsSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   useEffect(() => { setMissing(null); setTrips([]); setDetails({}); setOpen(null); setForm(null); setBooking(null); setItem(null); load(); }, [load]);
 
   const groups = useMemo(() => tripGroups(trips, today), [trips, today]);
+  // Le taglie di un bambino che cresce, vecchie di mesi: meglio provare i vestiti prima di metterli in valigia.
+  const known = useSizes({ client, demo, user, homeId, on: groups.coming.length > 0 }), sizeTexts = useSection(known.length ? 'sizes' : null);
+  const outgrown = trip => (sizeTexts ? peopleSizes(known, today).filter(p => p.check && (trip.people || []).some(who => who.trim().toLowerCase() === p.who.toLowerCase())).map(p => p.who) : []);
   const toggle = id => { setForm(null); setBooking(null); setItem(null); setQuick({ text: '', who: '' }); if (open === id) { setOpen(null); return; } setOpen(id); if (!details[id] || details[id] === 'failed') loadTrip(id); };
   const change = (id, key, fn) => setDetails(d => ({ ...d, [id]: { ...(d[id] && d[id] !== 'failed' ? d[id] : EMPTY), [key]: fn((d[id] && d[id] !== 'failed' ? d[id] : EMPTY)[key]) } }));
   const put = row => rows => (rows.some(x => x.id === row.id) ? rows.map(x => (x.id === row.id ? row : x)) : [...rows, row]);
@@ -156,6 +161,7 @@ function TripsSection({ client, demo, user, homeId, canWrite, onNotify = () => {
     const people = trip.people || [], bag = packing(list, people), others = trips.filter(t => t.id !== trip.id).sort((a, b) => b.starts_on.localeCompare(a.starts_on)).slice(0, 30), whoSelect = (value, onChange) => <select value={value} onChange={e => onChange(e.target.value)}><option value="">{tr('trips.everyone')}</option>{people.map(p => <option key={p} value={p}>{p}</option>)}</select>;
     return <section aria-labelledby={`${base}-i-${trip.id}`}><h3 id={`${base}-i-${trip.id}`}><Luggage size={17} /> {tr('trips.luggage')}</h3>
       {bag.total > 0 && <><p className="trip-progress">{bag.packed === bag.total ? tr('trips.ready') : tr('trips.progress', { packed: bag.packed, total: bag.total })}</p><progress max={bag.total} value={bag.packed} aria-label={tr('trips.luggage')} /></>}
+      {tripState(trip, today) !== 'past' && outgrown(trip).length > 0 && <div className="informative trip-sizes"><Shirt size={17} /><p>{tr('sizes.trip', { names: outgrown(trip).join(', ') })} <button type="button" className="text-link" onClick={() => onNavigate('sizes')}>{tr('sizes.tripOpen')}</button></p></div>}
       {bag.groups.map(g => <div key={g.who} className="trip-who"><h4>{g.who || tr('trips.everyone')} <span>{g.packed}/{g.items.length}</span></h4><ul>{g.items.map(i => <li key={i.id}>{item?.id === i.id
         ? <form className="extra-form trip-item-form" onSubmit={e => saveItem(e, trip)}><Field label={tr('trips.item')}><input required maxLength={TRIP_LIMITS.item} value={item.title} onChange={e => setItem(x => ({ ...x, title: e.target.value }))} /></Field>
           <div className="extra-row"><Field label={tr('trips.qty')}><input type="number" min={1} max={TRIP_LIMITS.qty} required value={item.qty} onChange={e => setItem(x => ({ ...x, qty: e.target.value }))} /></Field><Field label={tr('trips.who')}>{whoSelect(item.who, who => setItem(x => ({ ...x, who })))}</Field></div>
