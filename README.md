@@ -103,6 +103,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 87. `migrate_v117_patrimonio.sql`: conti, risparmi, beni e debiti, con il loro valore nel tempo.
 88. `migrate_v118_assistenza.sql`: visite a un familiare: fisse e in più, diario, cose da portare.
 89. `migrate_v119_due_case.sql`: figli con due case: dove dormono notte per notte, scambi e spese da dividere.
+90. `migrate_v120_ricambi.sql`: piastrelle, lampadine, filtri e altri ricambi, con ogni quanto si cambiano.
 
 Ogni script è in una sola transazione e si può rieseguire subito dopo averlo eseguito, non dopo quelli successivi: rimetterebbe le versioni di allora di elenchi e funzioni (per esempio le sezioni ammesse nel cestino). Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 

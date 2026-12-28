@@ -6,9 +6,12 @@ import { Check, CircleHelp, Copy, Info, PaintBucket, Pencil, Plus, Ruler, Shirt,
 import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { useSpaceRows } from './use-space-rows';
 import DecimalInput from './DecimalInput';
+import { lazyPart } from './lazy-part';
 import { todayRome } from '../lib/dates.mjs';
 import { SIZE_KINDS, SIZE_LIMITS as L, SPACE_KINDS, normalizeSize, normalizeSpace, peopleSizes, placeSpaces, roomNumbers, whereItFits } from '../lib/sizes.mjs';
 
+// Piastrelle, lampadine, filtri: app/Materials.jsx (migrate_v120).
+const Materials = lazyPart(() => import('./Materials'));
 const SIZE = { id: null, who: '', kind: 'top', size: '', note: '', growing: false, measured_on: '' };
 const SPACE = { id: null, place: '', kind: 'gap', name: '', width: '', depth: '', height: '', paint_code: '', paint_hex: '', notes: '' };
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
@@ -78,6 +81,7 @@ function SizesPage({ client, demo, user, homeId, canWrite, onNotify = () => {} }
         {places.length ? places.map(p => <div key={p.place} className="size-person"><h3>{p.rows.every(s => s.kind === 'paint') ? <PaintBucket size={16} aria-hidden="true" /> : null} {p.place}</h3><ul className="price-history">{p.rows.map(spaceRow)}</ul></div>) : <p className="muted">{tr('sizes.noneHome')}</p>}
         {writable && (room && !room.id ? spaceForm() : <button type="button" className={`btn ${places.length ? 'btn-soft' : 'btn-primary'}`} onClick={() => setRoom({ ...SPACE })}><Plus size={16} /> {tr('sizes.addSpace')}</button>)}
         {spaces.rows.some(s => roomNumbers(s)?.litres) && <p className="muted">{tr('sizes.paintNote')}</p>}</>}</section>}
+    <Materials client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} places={places.map(p => p.place)} onNotify={onNotify} />
   </div>;
 }
 
