@@ -2,7 +2,7 @@
 // Il mese di una persona (app/ShiftsPage.jsx): si sceglie una sigla e si toccano i giorni, oppure si incollano i turni; un
 // tocco senza sigla apre il giorno, con ore in più, ferie e note. Niente si salva finché non si preme «Salva».
 import { useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, ClipboardPaste, Eraser, Share2 } from 'lucide-react';
+import { Baby, CalendarDays, ChevronLeft, ChevronRight, ClipboardPaste, Eraser, Share2 } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 import DecimalInput from './DecimalInput';
 import { addDaysISO } from '../lib/dates.mjs';
@@ -12,7 +12,7 @@ import { addMonth, extraMinutes, parseRoster, rosterGrid, typeDay } from '../lib
 const ERASE = '\u0000usual';
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
-export default function ShiftMonth({ shift, types, found, month, today, writable, working, saving, onNotify, onMonth, onWrite }) {
+export default function ShiftMonth({ shift, types, nights, found, month, today, writable, working, saving, onNotify, onMonth, onWrite }) {
   const { t: tr, date } = useLanguage();
   const [pen, setPen] = useState(''), [painted, setPainted] = useState({}), [day, setDay] = useState(null), [paste, setPaste] = useState(null);
   const count = Object.keys(painted).length, monthName = date(`${month}-01`, { month: 'long', year: 'numeric' }), long = iso => date(iso, { weekday: 'long', day: 'numeric', month: 'long' }), byCode = code => types.find(t => t.code === code);
@@ -47,8 +47,9 @@ export default function ShiftMonth({ shift, types, found, month, today, writable
       <tbody>{grid.map((line, i) => <tr key={i}>{line.map((cell, k) => { if (!cell) return <td key={k} />; const { info } = cell, on = info?.on, style = `roster-cell roster-tone-${info?.tone ?? 'none'}${cell.date === today ? ' custody-today' : ''}${cell.date in painted ? ' roster-new' : ''}${cell.festive ? ' roster-festive' : ''}`;
         // Chi ascolta sente il giorno e il turno per intero; a chi guarda bastano il numero e la sigla.
         const type = info?.type, spoken = !on ? tr('roster.unknown') : [type?.name || (on.from ? '' : tr('roster.kind.' + on.kind)), on.from && `${on.from}–${on.to}`, on.change?.note, info.extra ? tr(info.extra > 0 ? 'roster.moreShort' : 'roster.lessShort') : ''].filter(Boolean).join(', ');
-        const content = <><small aria-hidden="true">{Number(cell.date.slice(8))}{(on?.change?.note || info?.extra) ? '*' : ''}</small><span className="year-sr">{long(cell.date)}: </span><span>{info?.label || (on ? '–' : '')}</span><span className="year-sr"> {spoken}{writable ? `. ${tr('roster.tapDay')}` : ''}</span></>;
+        const content = <><small aria-hidden="true">{Number(cell.date.slice(8))}{(on?.change?.note || info?.extra) ? '*' : ''}{nights.has(cell.date) && <Baby size={12} />}</small><span className="year-sr">{long(cell.date)}: </span><span>{info?.label || (on ? '–' : '')}</span><span className="year-sr"> {spoken}{nights.has(cell.date) ? `, ${tr('roster.kidsNight', { children: nights.get(cell.date) })}` : ''}{writable ? `. ${tr('roster.tapDay')}` : ''}</span></>;
         return <td key={k}>{writable ? <button type="button" className={style} onClick={() => (pen ? paint(cell.date) : open(cell))}>{content}</button> : <span className={style}>{content}</span>}</td>; })}</tr>)}</tbody></table>
+    {nights.size > 0 && <p className="muted"><Baby size={14} aria-hidden="true" /> {tr('roster.kidsLegend', { children: [...new Set(nights.values())].join(', ') })}</p>}
     {count > 0 && <form className="roster-bar" data-unsaved="always" onSubmit={store}><span role="status">{tr('roster.pending', { count })}</span><button className="btn btn-primary" disabled={working}>{tr('shifts.save')}</button><button type="button" className="btn btn-soft" onClick={() => { setPainted({}); setPen(''); }}>{tr('shifts.cancel')}</button></form>}
     {day && <form className="extra-form cards-form" onSubmit={submit}><h3>{tr('shifts.changeTitle', { name: shift.who, date: long(day.on_date) })}</h3>
       <div className="extra-row"><Field label={tr('roster.type')}><select value={day.code} onChange={e => pick(e.target.value)}>{types.map(t => <option key={t.id} value={t.code}>{typeText(t)}</option>)}<option value="">{tr('roster.byHand')}</option></select></Field>{!day.code && <Field label={tr('roster.dayKind')}><select value={day.kind} onChange={e => setDay({ ...day, kind: e.target.value })}>{DAY_KINDS.map(k => <option key={k} value={k}>{tr('roster.kind.' + k)}</option>)}</select></Field>}</div>
