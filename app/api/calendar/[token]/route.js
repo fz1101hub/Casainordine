@@ -98,7 +98,7 @@ async function householdEvents(admin,userId,homes,today){
  };
  const out=[];
  const back=addDaysISO(today,-7),year=addDaysISO(today,365);
- const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances,loans,students,events,cards,tasks,contracts,priceLocks,assets,meters,purchases,trips,procedures,carBookings,subscriptions,policies,fines]=await Promise.all([
+ const [rules,days,chores,workers,meals,food,occasions,condos,condoMeetings,condoDecisions,allowances,loans,students,events,cards,tasks,contracts,priceLocks,assets,meters,purchases,trips,procedures,carBookings,subscriptions,policies,fines,carePeople]=await Promise.all([
   scoped('home_waste_rules','id,user_id,home_id,kind,label,weekdays,every_weeks,start_on'),
   scoped('home_waste_days','id,user_id,home_id,type,rule_id,on_date,to_date,notes,done',q=>q.or(`on_date.gte.${today},to_date.gte.${today}`)),
   scoped('home_chores','id,user_id,home_id,title,every_days,next_on,people,turn',q=>q.lte('next_on',addDaysISO(today,30))),
@@ -141,11 +141,14 @@ async function householdEvents(admin,userId,homes,today){
   // Assicurazioni (dalla v112).
   scoped('home_policies','id,user_id,home_id,name,company,kind,expires_on,auto_renew,notice_days,ended_on',q=>q.is('ended_on',null)),
   // Multe (dalla v116).
-  scoped('home_fines','id,user_id,home_id,authority,vehicle,happened_on,received_on,full_cents,reduced_cents,reduced_by,pay_by,driver_by,driver_sent_on,appeal,appeal_result,paid_on,paid_cents',q=>q.or('paid_on.is.null,driver_by.not.is.null'))]);
+  scoped('home_fines','id,user_id,home_id,authority,vehicle,happened_on,received_on,full_cents,reduced_cents,reduced_by,pay_by,driver_by,driver_sent_on,appeal,appeal_result,paid_on,paid_cents',q=>q.or('paid_on.is.null,driver_by.not.is.null')),
+  // Assistenza a un familiare (dalla v118).
+  scoped('home_care_people','id,user_id,home_id,name')]);
  const claims=policies.length?await readIn(admin,'home_claims','id,policy_id,what,happened_on,status,next_step,next_on','policy_id',policies.map(p=>p.id),q=>q.in('status',['todo','reported','survey']).order('id')):[];
+ const careIds=carePeople.map(p=>p.id),careSlots=careIds.length?await readIn(admin,'home_care_slots','id,care_id,weekday,at_time,who,what,every_weeks,start_on,until_on','care_id',careIds,q=>q.order('id')):[],careVisits=careIds.length?await readIn(admin,'home_care_notes','id,care_id,care_slot_id,on_date,at_time,who,what,state','care_id',careIds,q=>q.gte('on_date',back).lte('on_date',year).order('id')):[];
  const vehicles=carBookings.length?await readIn(admin,'home_vehicles','id,name','id',[...new Set(carBookings.map(b=>b.vehicle_id))],q=>q.order('id')):[];
  const tripBookings=trips.length?await readIn(admin,'home_trip_bookings','id,trip_id,kind,title,on_date,at_time,place','trip_id',trips.map(t=>t.id),q=>q.gte('on_date',back).lte('on_date',year).order('id')):[];
- for(const item of agendaItems({tasks,contracts,priceLocks,assets,meters,purchases,trips,tripBookings,procedures,carBookings,vehicles,subscriptions,policies,claims,fines},{from:back,to:year,today}))out.push({uid:`agenda-${item.id}`,date:item.date,key:'event',params:{agenda:item}});
+ for(const item of agendaItems({tasks,contracts,priceLocks,assets,meters,purchases,trips,tripBookings,procedures,carBookings,vehicles,subscriptions,policies,claims,fines,carePeople,careSlots,careVisits},{from:back,to:year,today}))out.push({uid:`agenda-${item.id}`,date:item.date,key:'event',params:{agenda:item}});
  const rulesBy=bySpace(rules),daysBy=bySpace(days);
  for(const space of new Set([...rulesBy.keys(),...daysBy.keys()]))for(const e of wasteEvents(rulesBy.get(space)||[],daysBy.get(space)||[],today,addDaysISO(today,60)))
   out.push({uid:`waste-${space.replace(':','-')}-${e.id}`,date:e.date,...(e.sub==='bulky'?{key:e.notes?'bulkyNotes':'bulky',params:{notes:e.notes}}:{key:'waste',params:{wasteRules:e.rules}})});
