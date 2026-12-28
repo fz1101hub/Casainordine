@@ -8,7 +8,7 @@ import { addDaysISO } from '../lib/dates.mjs';
 import { mondayOf } from '../lib/school.mjs';
 import { COMMON_PERIODS, CUSTODY_LIMITS as L, PATTERNS, PERIOD_RULES, bagFor, commonPeriods, homeName, nextPeriods, nightOf, normalizeCustody, normalizeItem, normalizePeriod, patternOf, yearNights } from '../lib/custody.mjs';
 
-const BLANK = { id: null, children: '', home_a: '', home_b: '', pattern: 'week', nights: PATTERNS.week, starts_on: '', ends_on: '', swap_time: '', swap_place: '', share_a: 50, notes: '', here: 'a', parent_a: '', parent_b: '', swap_school: false, rides: false };
+const BLANK = { id: null, children: '', home_a: '', home_b: '', pattern: 'week', nights: PATTERNS.week, starts_on: '', ends_on: '', swap_time: '', swap_place: '', share_a: 50, notes: '', here: 'a', parent_a: '', parent_b: '', swap_school: false, rides: false, reply_days: 10, refund_days: 15 };
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
 export function CalendarForm({ plan = null, names = [], today, working, onSave, onCancel, onNotify }) {
@@ -30,6 +30,8 @@ export function CalendarForm({ plan = null, names = [], today, working, onSave, 
     <label className="extra-toggle"><input type="checkbox" checked={Boolean(form.rides)} onChange={e => set({ rides: e.target.checked })} /> {tr('custody.rides')}</label>
     <label className="extra-toggle"><input type="checkbox" checked={Boolean(form.swap_school)} onChange={e => set({ swap_school: e.target.checked })} /> {tr('custody.swapSchool')}</label>
     <div className="extra-row"><Field label={tr('custody.share', { home: nameA })}><input type="number" min={0} max={100} required value={form.share_a} onChange={e => set({ share_a: e.target.value })} /></Field><Field label={tr('custody.ends')}><input type="date" min={form.starts_on || undefined} value={form.ends_on} onChange={e => set({ ends_on: e.target.value })} /></Field></div>
+    <div className="extra-row"><Field label={tr('custody.replyDays')}><input type="number" min={1} max={90} required value={form.reply_days} onChange={e => set({ reply_days: e.target.value })} /></Field><Field label={tr('custody.refundDays')}><input type="number" min={1} max={180} required value={form.refund_days} onChange={e => set({ refund_days: e.target.value })} /></Field></div>
+    <p className="muted">{tr('custody.daysHelp')}</p>
     <div className="extra-buttons"><button className="btn btn-primary" disabled={working}>{tr('custody.save')}</button><button type="button" className="btn btn-soft" onClick={onCancel}>{tr('custody.cancel')}</button></div></form>;
 }
 

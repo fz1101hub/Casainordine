@@ -10,15 +10,13 @@ import { CUSTODY_LIMITS as L, bagFor, countNights, homeName, monthGrid, monthPer
 
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
-export default function CustodyMonth({ plan: c, found, school, today, month, onMonth, writable, working, saving, insert, update, erase, share, onNotify }) {
+export default function CustodyMonth({ plan: c, found, school, today, month, onMonth, writable, working, saving, writeNights, share, onNotify }) {
   const { t: tr, date } = useLanguage(), [night, setNight] = useState(null);
   const day = iso => date(iso, { weekday: 'long', day: 'numeric', month: 'long' }), short = iso => date(iso, { day: 'numeric', month: 'short' }), monthName = date(`${month}-01`, { month: 'long', year: 'numeric' });
   const grid = monthGrid(c, found.days, month), last = `${month}-${String(daysInMonth(...month.split('-').map(Number))).padStart(2, '0')}`, nights = countNights(c, found.days, `${month}-01`, last), tonight = nightOf(c, found.days, today), next = swapsBetween(c, found.days, today, addDaysISO(today, 60))[0], atSchool = next && schoolSwap(c, next.date, school), bag = next ? bagFor(c, found.items, next.to) : [], how = next && (atSchool ? tr(parentName(c, next.to) ? 'custody.atSchoolBy' : 'custody.atSchool', { time: atSchool.time, parent: parentName(c, next.to) }) : [next.time, next.place].filter(Boolean).join(', '));
-  // Le notti già cambiate si correggono, le altre si aggiungono; quelle che tornano come al solito si tolgono.
   const submit = event => { event.preventDefault(); saving(async () => {
     const result = normalizeNights(night); if (result.error) { onNotify(tr(result.error), { error: true }); return; }
-    const { dates, place, note } = result.value, known = found.days.filter(d => d.custody_id === c.id && dates.includes(d.on_date)), usual = iso => nightOf(c, [], iso)?.place === place && !note, gone = known.filter(d => usual(d.on_date)).map(d => d.id), fix = known.filter(d => !usual(d.on_date)).map(d => d.id), fresh = dates.filter(iso => nightOf(c, [], iso) && !usual(iso) && !known.some(d => d.on_date === iso)).map(on_date => ({ on_date, place, note }));
-    if ((gone.length && !(await erase('days', gone))) || (fix.length && !(await update('days', fix, { place, note }))) || (fresh.length && !(await insert('days', fresh)))) return;
+    const { dates, place, note } = result.value; if (!(await writeNights(c, dates, place, note))) return;
     setNight(null); onNotify(tr('custody.nightSaved', { date: short(dates[0]), home: homeName(c, place) }));
   }); };
   const go = k => { setNight(null); onMonth(addMonth(month, k)); };

@@ -147,7 +147,7 @@ async function householdEvents(admin,userId,homes,today){
   // Assistenza a un familiare (dalla v118).
   scoped('home_care_people','id,user_id,home_id,name'),
   // Figli con due case (dalla v119).
-  scoped('home_custody','id,user_id,home_id,children,home_a,home_b,starts_on,ends_on,nights,swap_time,swap_place,here,parent_a,parent_b,swap_school,rides'),
+  scoped('home_custody','id,user_id,home_id,children,home_a,home_b,starts_on,ends_on,nights,swap_time,swap_place,here,parent_a,parent_b,swap_school,rides,share_a,reply_days,refund_days'),
   // Filtri e ricambi (dalla v120).
   scoped('home_materials','id,user_id,home_id,place,name,brand,code,spec,change_months,changed_on',q=>q.not('change_months','is',null)),
   // Turni di lavoro: solo di chi li vuole nel calendario (dalla v122).
@@ -156,9 +156,10 @@ async function householdEvents(admin,userId,homes,today){
  const careIds=carePeople.map(p=>p.id),careSlots=careIds.length?await readIn(admin,'home_care_slots','id,care_id,weekday,at_time,who,what,every_weeks,start_on,until_on','care_id',careIds,q=>q.order('id')):[],careVisits=careIds.length?await readIn(admin,'home_care_notes','id,care_id,care_slot_id,on_date,at_time,who,what,state','care_id',careIds,q=>q.gte('on_date',back).lte('on_date',year).order('id')):[];
  const custodyPeriods=custody.length?await readIn(admin,'home_custody_periods','id,custody_id,name,rule,from_on,to_on,from_offset,to_offset,even_place,odd_place','custody_id',custody.map(c=>c.id),q=>q.order('id')):[],plans=withPeriods(custody,custodyPeriods);
  const custodyDays=custody.length?await readIn(admin,'home_custody_days','id,custody_id,on_date,place,note','custody_id',custody.map(c=>c.id),q=>q.gte('on_date',addDaysISO(back,-1)).lte('on_date',year).order('id')):[];
+ const [custodyCosts,custodySupports,custodyPayments]=custody.length?await Promise.all([['home_custody_costs','id,custody_id,title,amount_cents,on_date,paid_by,settled_on,planned,agreed,asked_on,sent_on',q=>q.is('settled_on',null)],['home_custody_support','id,custody_id,payer,amount_cents,due_day,starts_on,ends_on',q=>q],['home_custody_payments','id,custody_id,month,amount_cents',q=>q.gte('month',addDaysISO(`${today.slice(0,7)}-01`,-62))]].map(([table,columns,refine])=>readIn(admin,table,columns,'custody_id',custody.map(c=>c.id),q=>refine(q).order('id')))):[[],[],[]];
  const vehicles=carBookings.length?await readIn(admin,'home_vehicles','id,name','id',[...new Set(carBookings.map(b=>b.vehicle_id))],q=>q.order('id')):[];
  const tripBookings=trips.length?await readIn(admin,'home_trip_bookings','id,trip_id,kind,title,on_date,at_time,place','trip_id',trips.map(t=>t.id),q=>q.gte('on_date',back).lte('on_date',year).order('id')):[];
- for(const item of agendaItems({tasks,contracts,priceLocks,assets,meters,purchases,trips,tripBookings,procedures,carBookings,vehicles,subscriptions,policies,claims,fines,carePeople,careSlots,careVisits,custody:plans,custodyDays,materials},{from:back,to:year,today}))out.push({uid:`agenda-${item.id}`,date:item.date,key:'event',params:{agenda:item}});
+ for(const item of agendaItems({tasks,contracts,priceLocks,assets,meters,purchases,trips,tripBookings,procedures,carBookings,vehicles,subscriptions,policies,claims,fines,carePeople,careSlots,careVisits,custody:plans,custodyDays,custodyCosts,custodySupports,custodyPayments,materials},{from:back,to:year,today}))out.push({uid:`agenda-${item.id}`,date:item.date,key:'event',params:{agenda:item}});
  if(shifts.length){
   const ids=shifts.map(s=>s.id),first=addDaysISO(today,-31),last=addDaysISO(today,92),[shiftDays,shiftTypes]=await Promise.all([readIn(admin,'home_shift_days','id,shift_id,on_date,slot,kind,code,note','shift_id',ids,q=>q.gte('on_date',first).lte('on_date',last).order('id')),readIn(admin,'home_shift_types','id,shift_id,code,name,slot,kind,tone','shift_id',ids,q=>q.order('id'))]);
   for(const e of rosterEvents(shifts,shiftTypes,shiftDays,first,last))out.push({uid:`shift-${e.id}`,date:e.date,key:'event',params:{what:[`${e.who}: ${e.name||e.code||'–'}`,e.from&&`${e.from}–${e.to}`,e.note].filter(Boolean).join(' · ')}});
