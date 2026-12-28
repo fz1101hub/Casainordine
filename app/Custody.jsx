@@ -9,22 +9,25 @@ import { newId, useSpaceRows } from './use-space-rows';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
 import CustodyMonth from './CustodyMonth';
-import CustodyMoney from './CustodyMoney';
+import { Costs, Support } from './CustodyMoney';
+import { Log, Requests } from './CustodyDeals';
 import { Bag, CalendarForm, Periods, Year } from './CustodyParts';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
-import { CUSTODY_LIMITS as L, patternOf, withPeriods } from '../lib/custody.mjs';
+import { dealEvents } from '../lib/custody-deals.mjs';
+import { CUSTODY_LIMITS as L, nightOf, patternOf, withPeriods } from '../lib/custody.mjs';
 
-const TABLES = Object.freeze({ days: 'home_custody_days', costs: 'home_custody_costs', periods: 'home_custody_periods', items: 'home_custody_items' }), EMPTY = Object.freeze(Object.fromEntries(Object.keys(TABLES).map(k => [k, []])));
+const TABLES = Object.freeze({ days: 'home_custody_days', costs: 'home_custody_costs', periods: 'home_custody_periods', items: 'home_custody_items', requests: 'home_custody_requests', log: 'home_custody_log', support: 'home_custody_support', payments: 'home_custody_payments' }), EMPTY = Object.freeze(Object.fromEntries(Object.keys(TABLES).map(k => [k, []])));
+const VIEWS = Object.freeze(['when', 'money', 'log', 'more']);
 const SCHOOL = Object.freeze({ students: [], studentSlots: [], studentEvents: [] });
 
 function CustodyPage({ client, demo, user, homeId, canWrite, onNavigate = () => {}, onNotify = () => {} }) {
   const { t: tr } = useLanguage();
   const { rows, loading, missing, working, writable, load, saving, save, remove, failed } = useSpaceRows({ client, demo, user, homeId, canWrite, onNotify, tr, table: 'home_custody' });
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), begin = useLatestRequest(), today = todayRome(), ids = rows.map(r => r.id).sort().join();
-  const [found, setFound] = useState(EMPTY), [school, setSchool] = useState(SCHOOL), [chosen, setChosen] = useState(''), [month, setMonth] = useState(today.slice(0, 7)), [form, setForm] = useState('');
-  useEffect(() => { setFound(EMPTY); setForm(''); setChosen(''); setMonth(todayRome().slice(0, 7)); }, [homeId, user?.id]);
+  const [found, setFound] = useState(EMPTY), [school, setSchool] = useState(SCHOOL), [chosen, setChosen] = useState(''), [month, setMonth] = useState(today.slice(0, 7)), [form, setForm] = useState(''), [view, setView] = useState('when');
+  useEffect(() => { setFound(EMPTY); setForm(''); setChosen(''); setView('when'); setMonth(todayRome().slice(0, 7)); }, [homeId, user?.id]);
   const loadRest = useCallback(async () => {
     const fresh = begin(); if (demo || !client || !ids) return;
     const keys = Object.keys(TABLES), read = await Promise.all(keys.map(key => selectIn((part, count) => client.from(TABLES[key]).select('*', count ? { count: 'exact' } : undefined).in('custody_id', part).order('id'), ids.split(','))));
@@ -46,7 +49,7 @@ function CustodyPage({ client, demo, user, homeId, canWrite, onNavigate = () => 
   // Scrivere, correggere ed eliminare le righe del calendario: ogni parte della pagina usa queste.
   const put = (key, list, gone = []) => setFound(f => ({ ...f, [key]: [...f[key].filter(x => !gone.includes(x.id) && !list.some(y => y.id === x.id)), ...list] }));
   const insert = async (key, list) => {
-    if (demo) { const made = list.map(value => ({ id: newId(), created_at: new Date().toISOString(), settled_on: null, ...value, custody_id: plan.id })); put(key, made); return made; }
+    if (demo) { const made = list.map(value => ({ id: newId(), created_at: new Date().toISOString(), ...(key === 'costs' ? { settled_on: null, agreed: '', asked_on: null, sent_on: null, answer: '' } : key === 'requests' ? { state: 'open', answer: '', answered_on: null } : {}), ...value, custody_id: plan.id })); put(key, made); return made; }
     const { data, error } = await client.from(TABLES[key]).insert(list.map(value => ({ ...value, custody_id: plan.id }))).select('*'); if (failed(error)) { loadRest(); return null; } put(key, data); return data;
   };
   const update = async (key, list, value) => {
@@ -58,14 +61,22 @@ function CustodyPage({ client, demo, user, homeId, canWrite, onNavigate = () => 
     const before = found; if (!(await erase(key, [row.id]))) return;
     await notifyDeleted({ client, demo, table: TABLES[key], id: row.id, title, message: tr('custody.deleted', { name: title }), tr, onNotify, reload: loadRest, restore: () => setFound(before) });
   });
+  // Notti diverse dal solito: quelle già cambiate si correggono, le altre si aggiungono, quelle che tornano come al solito si tolgono.
+  // tidy: una notte che torna come al solito si toglie anche se c'è una nota.
+  const writeNights = async (c, dates, place, note, tidy = false) => {
+    const known = found.days.filter(d => d.custody_id === c.id && dates.includes(d.on_date)), usual = iso => nightOf(c, [], iso)?.place === place && (!note || tidy), gone = known.filter(d => usual(d.on_date)).map(d => d.id), fix = known.filter(d => !usual(d.on_date)).map(d => d.id), fresh = dates.filter(iso => nightOf(c, [], iso) && !usual(iso) && !known.some(d => d.on_date === iso)).map(on_date => ({ on_date, place, note }));
+    return !((gone.length && !(await erase('days', gone))) || (fix.length && !(await update('days', fix, { place, note }))) || (fresh.length && !(await insert('days', fresh))));
+  };
   const savePlan = (id, value) => saving(async () => {
     if (!id && rows.length >= L.perSpace) { onNotify(tr('custody.error.limit'), { error: true }); return; }
     const row = await save(id, value); if (row) { setForm(''); setChosen(row.id); onNotify(tr('custody.saved', { name: row.children })); }
   });
-  const share = async (title, lines) => { const text = [title, ...lines].join('\n'); try { if (navigator.share) { await navigator.share({ text }); return; } await navigator.clipboard.writeText(text); onNotify(tr('custody.copied')); } catch (error) { if (error?.name !== 'AbortError') onNotify(tr('custody.notCopied'), { error: true }); } };
+  const share = async (title, lines) => { const text = [title, ...lines].join('\n'); try { if (navigator.share) { await navigator.share({ text }); return true; } await navigator.clipboard.writeText(text); onNotify(tr('custody.copied')); return true; } catch (error) { if (error?.name !== 'AbortError') onNotify(tr('custody.notCopied'), { error: true }); return false; } };
   const removePlan = () => remove(plan, { title: plan.children, question: tr('custody.deleteConfirm', { name: plan.children }), message: tr('custody.deleted', { name: plan.children }), confirmLabel: tr('custody.delete') });
 
-  const common = { plan, found, school, today, month, onMonth: setMonth, writable, working, saving, insert, update, erase, drop, share, onNotify }, names = school.students.map(s => s.name);
+  // Quante cose aspettano, da scrivere accanto al nome di ogni parte.
+  const events = plan ? dealEvents({ custody: [plan], custodyDays: found.days, custodyRequests: found.requests, custodyCosts: found.costs, custodySupports: found.support, custodyPayments: found.payments }, today, today, today) : [], waiting = v => events.filter(e => (v === 'when' ? e.sub === 'request' : v === 'money' && ['pay', 'refund', 'costReply'].includes(e.sub))).length;
+  const common = { plan, found, school, today, month, onMonth: setMonth, writable, working, saving, insert, update, erase, drop, share, writeNights, onNotify }, names = school.students.map(s => s.name);
   return <div className="extra-main custody">
     <div className="page-heading"><div><div className="eyebrow">{tr('custody.eyebrow')}</div><h1>{tr('nav.custody')}</h1><p>{tr('custody.help')}</p></div></div>
     {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
@@ -74,16 +85,17 @@ function CustodyPage({ client, demo, user, homeId, canWrite, onNavigate = () => 
       {plans.length > 0 && <div className="roster-people" role="group" aria-label={tr('custody.children')}>{plans.map(p => <button key={p.id} type="button" className={`btn ${p.id === plan.id ? 'btn-primary' : 'btn-soft'}`} aria-pressed={p.id === plan.id} onClick={() => { setChosen(p.id); setForm(''); }}>{p.children}</button>)}{writable && form !== 'new' && <button type="button" className="btn btn-soft" onClick={() => setForm('new')}><Plus size={15} /> {tr('custody.add')}</button>}</div>}
       {form === 'new' && <section className="panel extra-panel"><CalendarForm names={plans.length ? [] : names} today={today} working={working} onSave={savePlan} onCancel={() => setForm('')} onNotify={onNotify} /></section>}
       {!plans.length && form !== 'new' && <section className="panel extra-panel"><p>{tr(writable ? 'custody.empty' : 'custody.nothing')}</p>{writable && <button type="button" className="btn btn-primary" onClick={() => setForm('new')}><Plus size={16} /> {tr('custody.add')}</button>}</section>}
+      {plan && <div className="roster-people custody-views" role="group" aria-label={tr('custody.views')}>{VIEWS.map(v => <button key={v} type="button" className={`btn ${v === view ? 'btn-primary' : 'btn-soft'}`} aria-pressed={v === view} onClick={() => setView(v)}>{tr('custody.view.' + v)}{waiting(v) > 0 && <> <span className="custody-count">{waiting(v)}</span></>}</button>)}</div>}
       {plan && <div key={plan.id} className="custody-one">
-        <CustodyMonth {...common} />
-        <div className="extra-layout"><Periods {...common} /><Bag {...common} /></div>
-        <CustodyMoney {...common} />
-        <div className="extra-layout"><Year {...common} />
+        {view === 'when' && <><CustodyMonth {...common} /><Requests {...common} /><div className="extra-layout"><Periods {...common} /><Bag {...common} /></div></>}
+        {view === 'money' && <><Costs {...common} /><Support {...common} /></>}
+        {view === 'log' && <Log {...common} />}
+        {view === 'more' && <div className="extra-layout"><Year {...common} />
           <section className="panel extra-panel" aria-labelledby="custody-setup"><h2 id="custody-setup"><Pencil size={18} aria-hidden="true" /> {tr('custody.setup')}</h2>
             <p>{tr('custody.setupShown', { a: plan.home_a, b: plan.home_b, pattern: tr('custody.pattern.' + plan.pattern) })}</p>
             {form === plan.id ? <CalendarForm plan={plan} today={today} working={working} onSave={savePlan} onCancel={() => setForm('')} onNotify={onNotify} />
               : writable && <div className="extra-buttons"><button type="button" className="btn btn-soft" aria-label={tr('custody.editNamed', { name: plan.children })} onClick={() => setForm(plan.id)}><Pencil size={15} /> {tr('custody.edit')}</button><button type="button" className="btn btn-soft" aria-label={tr('custody.deleteNamed', { name: plan.children })} onClick={removePlan}><Trash2 size={15} /> {tr('custody.delete')}</button></div>}
-            <p className="muted">{tr('custody.lawNote')}</p></section></div></div>}
+            <p className="muted">{tr('custody.lawNote')}</p></section></div>}</div>}
       <div className="extra-buttons"><button type="button" className="btn btn-soft" onClick={() => onNavigate('school')}><GraduationCap size={16} /> {tr('custody.toSchool')}</button><button type="button" className="btn btn-soft" onClick={() => onNavigate('shifts')}><BriefcaseBusiness size={16} /> {tr('custody.toShifts')}</button></div></>)}
   </div>;
 }
