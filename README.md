@@ -108,6 +108,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 92. `migrate_v122_turni_mese.sql`: turni di lavoro: il mese a tocchi, sigle, ore, ferie, cambi con i colleghi.
 93. `migrate_v123_feste_valigia.sql`: figli con due case: feste e vacanze alternate, genitori, cose da portare.
 94. `migrate_v124_accordi.sql`: figli con due case: proposte di cambio, quaderno, mantenimento, spese da concordare.
+95. `migrate_v125_altro_genitore.sql`: figli con due case: la pagina per l'altro genitore, con un link e senza account.
 
 Ogni script è in una sola transazione e si può rieseguire subito dopo averlo eseguito, non dopo quelli successivi: rimetterebbe le versioni di allora di elenchi e funzioni (per esempio le sezioni ammesse nel cestino). Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 

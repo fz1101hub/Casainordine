@@ -12,6 +12,7 @@ import CustodyMonth from './CustodyMonth';
 import CustodyShifts from './CustodyShifts';
 import { Costs, Support } from './CustodyMoney';
 import { Log, Requests } from './CustodyDeals';
+import CustodyLinks from './CustodyLinks';
 import { Bag, CalendarForm, Periods, Year } from './CustodyParts';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { addDaysISO, todayRome } from '../lib/dates.mjs';
@@ -21,7 +22,7 @@ import { monthEnd } from '../lib/roster.mjs';
 import { CUSTODY_LIMITS as L, nightOf, patternOf, withPeriods } from '../lib/custody.mjs';
 
 const TABLES = Object.freeze({ days: 'home_custody_days', costs: 'home_custody_costs', periods: 'home_custody_periods', items: 'home_custody_items', requests: 'home_custody_requests', log: 'home_custody_log', support: 'home_custody_support', payments: 'home_custody_payments' }), EMPTY = Object.freeze(Object.fromEntries(Object.keys(TABLES).map(k => [k, []])));
-const VIEWS = Object.freeze(['when', 'money', 'log', 'more']);
+const VIEWS = Object.freeze(['when', 'money', 'log', 'share', 'more']);
 const NO_WORK = Object.freeze({ shifts: [], days: [] });
 const SCHOOL = Object.freeze({ students: [], studentSlots: [], studentEvents: [] });
 
@@ -104,6 +105,7 @@ function CustodyPage({ client, demo, user, homeId, canWrite, onNavigate = () => 
         {view === 'when' && <><CustodyMonth {...common} /><CustodyShifts key={month} {...common} /><Requests {...common} /><div className="extra-layout"><Periods {...common} /><Bag {...common} /></div></>}
         {view === 'money' && <><Costs {...common} /><Support {...common} /></>}
         {view === 'log' && <Log {...common} />}
+        {view === 'share' && <CustodyLinks client={client} demo={demo} {...common} />}
         {view === 'more' && <div className="extra-layout"><Year {...common} />
           <section className="panel extra-panel" aria-labelledby="custody-setup"><h2 id="custody-setup"><Pencil size={18} aria-hidden="true" /> {tr('custody.setup')}</h2>
             <p>{tr('custody.setupShown', { a: plan.home_a, b: plan.home_b, pattern: tr('custody.pattern.' + plan.pattern) })}</p>
