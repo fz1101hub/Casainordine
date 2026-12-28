@@ -467,7 +467,7 @@ jobs:
       - name: La pagina per l'altro genitore
         timeout-minutes: 4
         run: node scripts/prove-altro-genitore.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
-      - name: Turni e figli: babysitter, menu e faccende
+      - name: Turni e figli, collegati al resto
         timeout-minutes: 4
         run: node scripts/prove-coperture.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Turni da foto o PDF
