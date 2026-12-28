@@ -127,6 +127,7 @@
     "test:handover": "node scripts/prove-se-non-ci-sono.mjs",
     "test:giro18": "node scripts/prove-collega-giro18.mjs",
     "test:receipt": "node scripts/prove-scontrino.mjs",
+    "test:fines": "node scripts/prove-multe.mjs",
     "test:audit-natale": "node scripts/prove-audit-natale.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",

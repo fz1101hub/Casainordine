@@ -434,6 +434,9 @@ jobs:
       - name: Scontrino in spesa (lettura vera della foto)
         timeout-minutes: 5
         run: node scripts/prove-scontrino.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Multe e verbali
+        timeout-minutes: 4
+        run: node scripts/prove-multe.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Correzioni dell'audit di Natale (Indietro, errori, telefono, sola lettura)
         timeout-minutes: 4
         run: node scripts/prove-audit-natale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)

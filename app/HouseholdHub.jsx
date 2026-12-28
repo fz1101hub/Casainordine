@@ -25,7 +25,7 @@ const ReceiptExpense=lazyPart(()=>import('./ReceiptExpense'));
 
 const cats=['Spesa alimentare','Casa','Trasporti','Condominio','Tasse','Assicurazioni','Salute','Svago','Altro','Mutuo e prestiti','Abbonamenti','Riscaldamento'];
 // Uscite segnate in altre sezioni che contano nel budget: categoria e pagina da cui arrivano (lib/planned-costs.mjs).
-const plannedCats=[['mortgages','Mutuo e prestiti','nav.installments'],['subscriptions','Abbonamenti','nav.contracts'],['policies','Assicurazioni','nav.contracts'],['heating','Riscaldamento','nav.energy']];
+const plannedCats=[['mortgages','Mutuo e prestiti','nav.installments'],['subscriptions','Abbonamenti','nav.contracts'],['policies','Assicurazioni','nav.contracts'],['heating','Riscaldamento','nav.energy'],['fines','Trasporti','nav.vehicles']];
 const categoryTranslationKeys={
  'Spesa alimentare':'family.cat.groceries','Casa':'family.cat.home','Trasporti':'family.cat.transport',
  'Condominio':'family.cat.condominium','Tasse':'family.cat.taxes','Assicurazioni':'family.cat.insurance',

@@ -12,7 +12,7 @@ import { forecastLabel, spendingForecast, forecastRange, FORECAST_PARTS, FORECAS
 
 const safe = result => (result?.error ? [] : result?.data || []);
 const SHOWN_ITEMS = 8;
-const NONE = Object.freeze({ plans: [], installments: [], mortgages: [], mortgageExtras: [], subscriptions: [], policies: [] });
+const NONE = Object.freeze({ plans: [], installments: [], mortgages: [], mortgageExtras: [], subscriptions: [], policies: [], fines: [] });
 
 export default function SpendingForecast({ client, demo, user, homeId, bills = [], utilities = [] }) {
   const { t: tr, money, date } = useLanguage();
