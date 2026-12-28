@@ -24,7 +24,7 @@ const save = async () => { await button(area, c('save')).click(); await pause(90
 try {
   check(await ui.login(anna), 'Anna entra');
   await page.locator('select.house-switch').selectOption(HOME); await pause(1000);
-  await ui.go(tr('nav.school')); await area.waitFor({ timeout: 10000 }); await pause(900);
+  await ui.go(tr('nav.custody')); await area.waitFor({ timeout: 10000 }); await pause(900);
   await button(area, c('add')).click(); check(await field(c('children')).inputValue() === 'Luca' && await field(c('starts')).inputValue() === '2027-06-14', 'il figlio e il lunedì sono già scritti'); await field(c('homeA')).fill('Mamma'); await field(c('homeB')).fill('Papà'); await field(c('swapTime')).fill('18:00'); await field(c('swapPlace')).fill('all\'uscita da scuola');
   let axe = await ui.axe(); check(!axe.length && await area.locator('.custody-list .custody-cell').count() === 14, `modulo con le quattordici notti: axe ${axe.join(', ') || 'nessun problema'}`); await save();
   check(plans().length === 1 && plans()[0].nights.join('') === 'aaaaaaabbbbbbb' && plans()[0].swap_time.startsWith('18:00') && plans()[0].share_a === 50, 'una settimana ciascuno'); let all = await text(area);
@@ -41,12 +41,12 @@ try {
   await button(area, c('deleteNamed', { name: 'Gita' })).click(); await pause(800); check(costs().length === 1, 'tolta una spesa'); await toast.locator('.toast-action').click(); await pause(900); check(costs().length === 2, '«Annulla»: torna');
   await ui.go(tr('nav.dashboard')); await pause(1300); check(!(await ui.main()).includes('si va da Papà'), 'nella Home niente: il cambio è fra quattro giorni');
   await ui.go(tr('nav.agenda')); await pause(1300); check((await ui.main()).includes(tr('agenda.custody', { children: 'Luca', home: 'Papà' })), 'nell\'Agenda: il cambio');
-  await ui.go(tr('nav.school')); await area.waitFor(); await pause(900); await button(area, c('deleteNamed', { name: 'Luca' })).click(); await ui.confirm(); check(plans().length === 0 && costs().length === 0 && days().length === 0, 'eliminato con tutto'); await toast.locator('.toast-action').click(); await pause(1200); check(plans().length === 1 && costs().length === 2 && days().length === 1, '«Annulla»: torna tutto');
+  await ui.go(tr('nav.custody')); await area.waitFor(); await pause(900); await button(area, c('deleteNamed', { name: 'Luca' })).click(); await ui.confirm(); check(plans().length === 0 && costs().length === 0 && days().length === 0, 'eliminato con tutto'); await toast.locator('.toast-action').click(); await pause(1200); check(plans().length === 1 && costs().length === 2 && days().length === 1, '«Annulla»: torna tutto');
   check(!ui.errors.length, `nessun errore nella pagina${ui.errors.length ? ': ' + ui.errors.slice(0, 3).join(' | ') : ''}`);
 
   const his = await openPage(browser, { fixedTime: NOW, viewport: { width: 360, height: 780 } }); await his.page.addInitScript(() => localStorage.setItem('cio-theme', 'dark')); await his.page.emulateMedia({ colorScheme: 'dark' });
   await his.login(bruno); await his.page.locator('select.house-switch').selectOption(HOME); await his.page.waitForTimeout(800);
-  await his.go(tr('nav.school')); const hisArea = his.page.locator('main .custody'); await hisArea.locator('.custody-month').waitFor({ timeout: 10000 }); await his.page.waitForTimeout(500);
+  await his.go(tr('nav.custody')); const hisArea = his.page.locator('main .custody'); await hisArea.locator('.custody-month').waitFor({ timeout: 10000 }); await his.page.waitForTimeout(500);
   check(await hisArea.locator('.custody-month button').count() === 0 && await hisArea.locator('.icon-button').count() === 2 && (await text(hisArea)).includes('Occhiali'), 'Bruno vede il calendario e le spese, e non cambia niente');
   const narrow = await his.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); axe = await his.axe(); check(narrow <= 0 && !axe.length, `telefono piccolo, tema scuro: axe ${axe.join(', ') || 'nessun problema'}, scorrimento ${narrow}`);
   if (process.env.SCATTI) await hisArea.screenshot({ path: `${process.env.SCATTI}/due-case-scuro.png` });

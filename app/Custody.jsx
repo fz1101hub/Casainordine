@@ -1,8 +1,8 @@
 'use client';
-// Figli con due case (scelta dell'utente del 28 dicembre 2026, giro 19; migrate_v119), dentro «Scuola e attività dei figli»: dove
+// Figli con due case (scelta dell'utente del 28 dicembre 2026, giro 19; migrate_v119): dove
 // dormono notte per notte, quando cambiano casa e le spese da dividere fra i genitori. I conti sono in lib/custody.mjs.
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, House, Info, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, Info, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
 import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { newId, useSpaceRows } from './use-space-rows';
 import { useLatestRequest, useStableCallback } from './use-stable';
@@ -19,7 +19,7 @@ const TABLES = Object.freeze({ days: 'home_custody_days', costs: 'home_custody_c
 const addMonth = (month, k) => { const i = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + k; return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`; };
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
-function CustodyPanel({ client, demo, user, homeId, canWrite, names = [], onNotify = () => {} }) {
+function CustodyPanel({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
   const { t: tr, date, money } = useLanguage();
   const { rows, loading, missing, working, writable, load, saving, save, remove, failed } = useSpaceRows({ client, demo, user, homeId, canWrite, onNotify, tr, table: 'home_custody' });
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), begin = useLatestRequest(), today = todayRome(), ids = rows.map(r => r.id).sort().join();
@@ -32,6 +32,9 @@ function CustodyPanel({ client, demo, user, homeId, canWrite, names = [], onNoti
     if (!fresh()) return; const error = days.error || costs.error; if (error) notifyNow(friendlyError(error, trNow), { error: true }); setFound({ days: days.data || [], costs: costs.data || [] });
   }, [client, demo, ids, begin, notifyNow, trNow]);
   useEffect(() => { loadRest(); }, [loadRest]);
+  // I nomi dei figli già scritti nella pagina della scuola, da proporre.
+  const [names, setNames] = useState([]);
+  useEffect(() => { let live = true; setNames([]); if (demo || !client || !user?.id) return undefined; const q = client.from('home_students').select('name').order('name').limit(12); (homeId ? q.eq('home_id', homeId) : q.eq('user_id', user.id).is('home_id', null)).then(({ data }) => { if (live && data) setNames(data.map(s => s.name)); }); return () => { live = false; }; }, [client, demo, homeId, user?.id]);
 
   const euro = cents => money(Number(cents) / 100), day = iso => date(iso, { weekday: 'long', day: 'numeric', month: 'long' }), short = iso => date(iso, { day: 'numeric', month: 'short' }), full = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' }), monthName = date(`${month}-01`, { month: 'long', year: 'numeric' });
   const share = async (title, lines) => { const text = [title, ...lines].join('\n'); try { if (navigator.share) { await navigator.share({ text }); return; } await navigator.clipboard.writeText(text); onNotify(tr('custody.copied')); } catch (error) { if (error?.name !== 'AbortError') onNotify(tr('custody.notCopied'), { error: true }); } };
@@ -111,13 +114,14 @@ function CustodyPanel({ client, demo, user, homeId, canWrite, names = [], onNoti
       {closed.length > 0 && <details className="cards-closed"><summary>{tr('custody.closed', { count: closed.length })}</summary><ul className="price-history">{(all === c.id ? closed : closed.slice(0, SHOWN)).map(x => costRow(c, x))}</ul>{closed.length > SHOWN && all !== c.id && <button type="button" className="btn btn-soft" onClick={() => setAll(c.id)}>{tr('custody.showAll')}</button>}</details>}</div>;
   };
 
-  return <section className="panel extra-panel custody" aria-labelledby="custody-title"><h2 id="custody-title"><House size={19} aria-hidden="true" /> {tr('custody.title')}</h2><p>{tr('custody.help')}</p>
+  return <div className="extra-main"><div className="page-heading"><div><div className="eyebrow">{tr('custody.eyebrow')}</div><h1 id="custody-title">{tr('nav.custody')}</h1><p>{tr('custody.help')}</p></div></div>
+    <section className="panel extra-panel custody" aria-labelledby="custody-title">
     {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
     {missing === true && <div className="informative"><Info size={17} /><p>{tr('custody.migration')}</p></div>}
     {!missing && (loading ? <p className="muted">{tr('general.loading')}</p> : <>{[...rows].sort((a, b) => a.children.localeCompare(b.children)).map(calendar)}
       {writable && (form && !form.id ? custodyForm() : <button type="button" className="btn btn-soft" onClick={() => { close(); setForm({ ...BLANK, children: rows.length ? '' : names.join(', ').slice(0, L.children), starts_on: mondayOf(today) }); }}><Plus size={16} /> {tr('custody.add')}</button>)}
       {rows.length > 0 && <p className="muted">{tr('custody.lawNote')}</p>}</>)}
-  </section>;
+    </section></div>;
 }
 
 // I testi arrivano quando si apre la sezione (lib/i18n-dicts/<lingua>.custody.json).

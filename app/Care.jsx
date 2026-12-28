@@ -27,9 +27,9 @@ function CarePage({ client, demo, user, homeId, canWrite, onNotify = () => {} })
   const loadRest = useCallback(async () => {
     const fresh = begin(); if (demo || !client || !ids) return;
     const read = table => selectIn((part, count) => client.from(table).select('*', count ? { count: 'exact' } : undefined).in('care_id', part).order('id'), ids.split(','));
-    const [slots, visits, items, shifts] = await Promise.all([read(TABLES.slots), read(TABLES.visits), read(TABLES.items), (homeId ? client.from('home_shifts').select('id,who,starts_on,ends_on,slots,margin_minutes').eq('home_id', homeId) : client.from('home_shifts').select('id,who,starts_on,ends_on,slots,margin_minutes').eq('user_id', user?.id).is('home_id', null)).limit(50)]);
+    const [slots, visits, items, shifts] = await Promise.all([read(TABLES.slots), read(TABLES.visits), read(TABLES.items), (homeId ? client.from('home_shifts').select('id,who,starts_on,ends_on,slots,margin_minutes,roster,sleep_until').eq('home_id', homeId) : client.from('home_shifts').select('id,who,starts_on,ends_on,slots,margin_minutes,roster,sleep_until').eq('user_id', user?.id).is('home_id', null)).limit(50)]);
     // I turni di lavoro servono solo per un avviso in più: se non si leggono manca quello.
-    const working = shifts.error ? [] : shifts.data || [], days = working.length ? await client.from('home_shift_days').select('id,shift_id,on_date,slot').in('shift_id', working.map(s => s.id)).gte('on_date', addDaysISO(todayRome(), -1)).lte('on_date', addDaysISO(todayRome(), L.days)).limit(1000) : { data: [] };
+    const working = shifts.error ? [] : shifts.data || [], days = working.length ? await client.from('home_shift_days').select('id,shift_id,on_date,slot,kind').in('shift_id', working.map(s => s.id)).gte('on_date', addDaysISO(todayRome(), -1)).lte('on_date', addDaysISO(todayRome(), L.days)).limit(1000) : { data: [] };
     if (!fresh()) return; const error = slots.error || visits.error || items.error; if (error) notifyNow(friendlyError(error, trNow), { error: true });
     setFound({ slots: slots.data || [], visits: visits.data || [], items: items.data || [], shifts: working, shiftDays: days.data || [] });
   }, [client, demo, homeId, user?.id, ids, begin, notifyNow, trNow]);
