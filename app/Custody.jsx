@@ -9,17 +9,20 @@ import { newId, useSpaceRows } from './use-space-rows';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
 import CustodyMonth from './CustodyMonth';
+import CustodyShifts from './CustodyShifts';
 import { Costs, Support } from './CustodyMoney';
 import { Log, Requests } from './CustodyDeals';
 import { Bag, CalendarForm, Periods, Year } from './CustodyParts';
 import { friendlyError } from '../lib/friendly-error.mjs';
-import { todayRome } from '../lib/dates.mjs';
+import { addDaysISO, todayRome } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
 import { dealEvents } from '../lib/custody-deals.mjs';
+import { monthEnd } from '../lib/roster.mjs';
 import { CUSTODY_LIMITS as L, nightOf, patternOf, withPeriods } from '../lib/custody.mjs';
 
 const TABLES = Object.freeze({ days: 'home_custody_days', costs: 'home_custody_costs', periods: 'home_custody_periods', items: 'home_custody_items', requests: 'home_custody_requests', log: 'home_custody_log', support: 'home_custody_support', payments: 'home_custody_payments' }), EMPTY = Object.freeze(Object.fromEntries(Object.keys(TABLES).map(k => [k, []])));
 const VIEWS = Object.freeze(['when', 'money', 'log', 'more']);
+const NO_WORK = Object.freeze({ shifts: [], days: [] });
 const SCHOOL = Object.freeze({ students: [], studentSlots: [], studentEvents: [] });
 
 function CustodyPage({ client, demo, user, homeId, canWrite, onNavigate = () => {}, onNotify = () => {} }) {
@@ -27,7 +30,7 @@ function CustodyPage({ client, demo, user, homeId, canWrite, onNavigate = () => 
   const { rows, loading, missing, working, writable, load, saving, save, remove, failed } = useSpaceRows({ client, demo, user, homeId, canWrite, onNotify, tr, table: 'home_custody' });
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), begin = useLatestRequest(), today = todayRome(), ids = rows.map(r => r.id).sort().join();
   const [found, setFound] = useState(EMPTY), [school, setSchool] = useState(SCHOOL), [chosen, setChosen] = useState(''), [month, setMonth] = useState(today.slice(0, 7)), [form, setForm] = useState(''), [view, setView] = useState('when');
-  useEffect(() => { setFound(EMPTY); setForm(''); setChosen(''); setView('when'); setMonth(todayRome().slice(0, 7)); }, [homeId, user?.id]);
+  useEffect(() => { setFound(EMPTY); setForm(''); setChosen(''); setView('when'); setWork(NO_WORK); setDraft(null); setMonth(todayRome().slice(0, 7)); }, [homeId, user?.id]);
   const loadRest = useCallback(async () => {
     const fresh = begin(); if (demo || !client || !ids) return;
     const keys = Object.keys(TABLES), read = await Promise.all(keys.map(key => selectIn((part, count) => client.from(TABLES[key]).select('*', count ? { count: 'exact' } : undefined).in('custody_id', part).order('id'), ids.split(','))));
@@ -45,6 +48,17 @@ function CustodyPage({ client, demo, user, homeId, canWrite, onNavigate = () => 
     return () => { live = false; };
   }, [client, demo, homeId, user?.id]);
 
+  // I turni dei genitori, per le notti del mese che si guarda e delle prossime settimane. Senza, la pagina va avanti.
+  const [work, setWork] = useState(NO_WORK), [draft, setDraft] = useState(null), span = [`${month}-01`, today].sort();
+  const workFrom = addDaysISO(span[0], -16), workTo = addDaysISO(monthEnd(month) > addDaysISO(today, 30) ? monthEnd(month) : addDaysISO(today, 30), 16);
+  useEffect(() => {
+    let live = true; if (demo || !client || !user?.id) return undefined;
+    (async () => {
+      const q = client.from('home_shifts').select('id,who,starts_on,ends_on,slots,margin_minutes,roster,sleep_until'), { data: shifts } = await (homeId ? q.eq('home_id', homeId) : q.eq('user_id', user.id).is('home_id', null)).limit(20); if (!live) return; if (!shifts?.length) { setWork(NO_WORK); return; }
+      const { data: days } = await selectIn((part, count) => client.from('home_shift_days').select('id,shift_id,on_date,slot,kind', count ? { count: 'exact' } : undefined).in('shift_id', part).gte('on_date', workFrom).lte('on_date', workTo).order('id'), shifts.map(s => s.id)); if (live) setWork({ shifts, days: days || [] });
+    })().catch(() => {});
+    return () => { live = false; };
+  }, [client, demo, homeId, user?.id, workFrom, workTo]);
   const plans = useMemo(() => withPeriods([...rows].sort((a, b) => a.children.localeCompare(b.children)), found.periods).map(p => ({ ...p, pattern: patternOf(p.nights) })), [rows, found.periods]), plan = plans.find(p => p.id === chosen) || plans[0] || null;
   // Scrivere, correggere ed eliminare le righe del calendario: ogni parte della pagina usa queste.
   const put = (key, list, gone = []) => setFound(f => ({ ...f, [key]: [...f[key].filter(x => !gone.includes(x.id) && !list.some(y => y.id === x.id)), ...list] }));
@@ -76,18 +90,18 @@ function CustodyPage({ client, demo, user, homeId, canWrite, onNavigate = () => 
 
   // Quante cose aspettano, da scrivere accanto al nome di ogni parte.
   const events = plan ? dealEvents({ custody: [plan], custodyDays: found.days, custodyRequests: found.requests, custodyCosts: found.costs, custodySupports: found.support, custodyPayments: found.payments }, today, today, today) : [], waiting = v => events.filter(e => (v === 'when' ? e.sub === 'request' : v === 'money' && ['pay', 'refund', 'costReply'].includes(e.sub))).length;
-  const common = { plan, found, school, today, month, onMonth: setMonth, writable, working, saving, insert, update, erase, drop, share, writeNights, onNotify }, names = school.students.map(s => s.name);
+  const common = { plan, found, school, today, month, onMonth: setMonth, writable, working, saving, insert, update, erase, drop, share, writeNights, work, draft, onDraft: value => { setDraft(value); if (value) setTimeout(() => document.getElementById('custody-requests')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }, onNavigate, onNotify }, names = school.students.map(s => s.name);
   return <div className="extra-main custody">
     <div className="page-heading"><div><div className="eyebrow">{tr('custody.eyebrow')}</div><h1>{tr('nav.custody')}</h1><p>{tr('custody.help')}</p></div></div>
     {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
     {missing === true && <div className="informative"><Info size={17} /><p>{tr('custody.migration')}</p></div>}
     {!missing && (loading ? <p className="muted">{tr('general.loading')}</p> : <>
-      {plans.length > 0 && <div className="roster-people" role="group" aria-label={tr('custody.children')}>{plans.map(p => <button key={p.id} type="button" className={`btn ${p.id === plan.id ? 'btn-primary' : 'btn-soft'}`} aria-pressed={p.id === plan.id} onClick={() => { setChosen(p.id); setForm(''); }}>{p.children}</button>)}{writable && form !== 'new' && <button type="button" className="btn btn-soft" onClick={() => setForm('new')}><Plus size={15} /> {tr('custody.add')}</button>}</div>}
+      {plans.length > 0 && <div className="roster-people" role="group" aria-label={tr('custody.children')}>{plans.map(p => <button key={p.id} type="button" className={`btn ${p.id === plan.id ? 'btn-primary' : 'btn-soft'}`} aria-pressed={p.id === plan.id} onClick={() => { setChosen(p.id); setForm(''); setDraft(null); }}>{p.children}</button>)}{writable && form !== 'new' && <button type="button" className="btn btn-soft" onClick={() => setForm('new')}><Plus size={15} /> {tr('custody.add')}</button>}</div>}
       {form === 'new' && <section className="panel extra-panel"><CalendarForm names={plans.length ? [] : names} today={today} working={working} onSave={savePlan} onCancel={() => setForm('')} onNotify={onNotify} /></section>}
       {!plans.length && form !== 'new' && <section className="panel extra-panel"><p>{tr(writable ? 'custody.empty' : 'custody.nothing')}</p>{writable && <button type="button" className="btn btn-primary" onClick={() => setForm('new')}><Plus size={16} /> {tr('custody.add')}</button>}</section>}
       {plan && <div className="roster-people custody-views" role="group" aria-label={tr('custody.views')}>{VIEWS.map(v => <button key={v} type="button" className={`btn ${v === view ? 'btn-primary' : 'btn-soft'}`} aria-pressed={v === view} onClick={() => setView(v)}>{tr('custody.view.' + v)}{waiting(v) > 0 && <> <span className="custody-count">{waiting(v)}</span></>}</button>)}</div>}
       {plan && <div key={plan.id} className="custody-one">
-        {view === 'when' && <><CustodyMonth {...common} /><Requests {...common} /><div className="extra-layout"><Periods {...common} /><Bag {...common} /></div></>}
+        {view === 'when' && <><CustodyMonth {...common} /><CustodyShifts key={month} {...common} /><Requests {...common} /><div className="extra-layout"><Periods {...common} /><Bag {...common} /></div></>}
         {view === 'money' && <><Costs {...common} /><Support {...common} /></>}
         {view === 'log' && <Log {...common} />}
         {view === 'more' && <div className="extra-layout"><Year {...common} />

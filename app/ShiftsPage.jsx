@@ -15,9 +15,12 @@ import { friendlyError } from '../lib/friendly-error.mjs';
 import { addDaysISO, todayRome } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
 import { mondayOf } from '../lib/school.mjs';
+import { withPeriods } from '../lib/custody.mjs';
+import { kidNights } from '../lib/family-shifts.mjs';
 import { SHIFT_LIMITS, isWeekly, shiftWeek, works } from '../lib/shifts.mjs';
 import { dayInfo, nextTogether, typesOf } from '../lib/roster.mjs';
 
+const NO_KIDS = Object.freeze({ custody: [], days: [] });
 const TABLES = Object.freeze({ days: 'home_shift_days', types: 'home_shift_types', leaves: 'home_shift_leaves', swaps: 'home_shift_swaps' }), EMPTY = Object.freeze({ days: [], types: [], leaves: [], swaps: [] });
 
 function ShiftsSection({ client, demo, user, homeId, canWrite, onNavigate = () => {}, onNotify = () => {} }) {
@@ -37,6 +40,17 @@ function ShiftsSection({ client, demo, user, homeId, canWrite, onNavigate = () =
   }, [client, demo, ids, from, to, begin, notifyNow, trNow]);
   useEffect(() => { loadRest(); }, [loadRest]);
 
+  // Le notti con i figli di chi ha due case, da vedere mentre si scrivono i turni.
+  const [kids, setKids] = useState(NO_KIDS);
+  useEffect(() => {
+    let live = true; setKids(NO_KIDS); if (demo || !client || !user?.id) return undefined;
+    (async () => {
+      const q = client.from('home_custody').select('id,children,starts_on,ends_on,nights,parent_a,parent_b'), { data: plans } = await (homeId ? q.eq('home_id', homeId) : q.eq('user_id', user.id).is('home_id', null)).limit(6); if (!live || !plans?.length) return;
+      const list = plans.map(p => p.id), [periods, changed] = await Promise.all([client.from('home_custody_periods').select('*').in('custody_id', list).limit(400), selectIn((part, count) => client.from('home_custody_days').select('id,custody_id,on_date,place', count ? { count: 'exact' } : undefined).in('custody_id', part).gte('on_date', from).lte('on_date', to).order('id'), list)]);
+      if (live) setKids({ custody: withPeriods(plans, periods.data || []), days: changed.data || [] });
+    })().catch(() => {});
+    return () => { live = false; };
+  }, [client, demo, homeId, user?.id, from, to]);
   const people = useMemo(() => [...rows].sort((a, b) => a.who.localeCompare(b.who) || a.starts_on.localeCompare(b.starts_on)), [rows]), shift = people.find(p => p.id === chosen) || people[0] || null, types = shift ? typesOf(found.types, shift.id) : [];
   const full = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' }), long = iso => date(iso, { weekday: 'long', day: 'numeric', month: 'long' }), personName = p => (p.label ? `${p.who} (${p.label})` : p.who);
 
@@ -80,7 +94,8 @@ function ShiftsSection({ client, demo, user, homeId, canWrite, onNavigate = () =
 
   const table = shiftWeek(rows, found.days, week), together = useMemo(() => nextTogether(rows, found.days, today), [rows, found.days, today]), several = new Set(rows.map(r => r.who.toLowerCase())).size > 1;
   const cell = (row, d) => { const info = dayInfo(row, found.types, found.days, d.date); if (!info) return <span className="muted">—</span>; const { on } = info; return <span className={`shift-cell${works(on) ? ' shift-on' : ''}`}>{on.from ? `${on.from}–${on.to}` : on.kind === 'rest' ? tr('shifts.free') : tr('roster.kind.' + on.kind)}{on.kind === 'oncall' && <small>{tr('roster.kind.oncall')}</small>}{on.change?.note && <small>{on.change.note}</small>}</span>; };
-  const common = { shift, types, found, month, today, writable, working, saving, onNotify, onMonth: setMonth };
+  const nights = useMemo(() => (shift ? kidNights(kids.custody, kids.days, shift.who, `${month}-01`, `${month}-31`) : new Map()), [kids, shift, month]);
+  const common = { shift, types, nights, found, month, today, writable, working, saving, onNotify, onMonth: setMonth };
   return <div className="extra-main roster">
     <div className="page-heading"><div><div className="eyebrow">{tr('roster.eyebrow')}</div><h1>{tr('nav.shifts')}</h1><p>{tr('roster.help')}</p></div></div>
     {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
