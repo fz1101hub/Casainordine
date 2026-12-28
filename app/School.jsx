@@ -13,6 +13,7 @@ import { selectAll, selectIn } from '../lib/select-all.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
 import { lazyPart } from './lazy-part';
+import { rideParents, withPeriods } from '../lib/custody.mjs';
 import { EVENT_KINDS, REMIND_DAYS, SCHOOL_LIMITS, WEEKDAYS, dayOf, eventGroups, hour, knownPeople, mondayOf, normalizeEvent, normalizeRide, normalizeSlot, normalizeStudent, subjectList } from '../lib/school.mjs';
 
 // Chi va a prendere i figli quando qualcuno lavora (27 dicembre 2026), scaricato con la sezione. I turni e i figli con due case
@@ -52,10 +53,22 @@ function SchoolSection({ client, demo, user, homeId, canWrite, onNavigate = () =
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setMissing(null); setData(EMPTY); setForm(null); setWho(''); load(); }, [load]);
 
+  // Figli con due case: chi li ha quel giorno li accompagna (lib/custody.mjs), se nel calendario è scritto così. Senza, la pagina resta com'è.
+  const [homes, setHomes] = useState({ custody: [], days: [] });
+  useEffect(() => {
+    let live = true; setHomes({ custody: [], days: [] }); if (demo || !client || !user?.id) return undefined;
+    (async () => {
+      const q = client.from('home_custody').select('id,children,starts_on,ends_on,nights,parent_a,parent_b,rides').eq('rides', true), { data: plans } = await (homeId ? q.eq('home_id', homeId) : q.eq('user_id', user.id).is('home_id', null)).limit(6); if (!live || !plans?.length) return;
+      const ids = plans.map(p => p.id), [periods, changed] = await Promise.all([client.from('home_custody_periods').select('*').in('custody_id', ids).limit(400), client.from('home_custody_days').select('id,custody_id,on_date,place').in('custody_id', ids).gte('on_date', addDaysISO(week, -1)).lte('on_date', addDaysISO(week, 7)).limit(100)]);
+      if (live) setHomes({ custody: withPeriods(plans, periods.data || []), days: changed.data || [] });
+    })().catch(() => {});
+    return () => { live = false; };
+  }, [client, demo, homeId, user?.id, week]);
+  const parentOf = useMemo(() => rideParents(homes.custody, homes.days), [homes]);
   const students = useMemo(() => [...data.students].sort((a, b) => a.name.localeCompare(b.name)), [data.students]);
   const shown = useMemo(() => (who ? students.filter(s => s.id === who) : students), [students, who]);
   const nameOf = id => students.find(s => s.id === id)?.name || '', people = useMemo(() => knownPeople(data.slots, data.rides), [data.slots, data.rides]);
-  const days = useMemo(() => WEEKDAYS.map(n => { const iso = addDaysISO(week, n - 1); return { iso, items: dayOf(shown, data, iso) }; }), [shown, data, week]);
+  const days = useMemo(() => WEEKDAYS.map(n => { const iso = addDaysISO(week, n - 1); return { iso, items: dayOf(shown, { ...data, parentOf }, iso) }; }), [shown, data, parentOf, week]);
   const events = useMemo(() => eventGroups(data.events.filter(e => shown.some(s => s.id === e.student_id)), today), [data.events, shown, today]);
   const failed = error => { if (error) onNotify(friendlyError(error, tr), { error: true }); return Boolean(error); };
   const put = (key, rows) => setData(d => ({ ...d, [key]: [...d[key].filter(x => !rows.some(r => r.id === x.id)), ...rows] }));
@@ -240,7 +253,7 @@ function SchoolSection({ client, demo, user, homeId, canWrite, onNavigate = () =
           <button type="button" className="icon-button" aria-label={tr('school.nextWeek')} title={tr('school.nextWeek')} onClick={() => setWeek(w => addDaysISO(w, 7))}><ChevronRight size={18} /></button></div></div>
         <div className="school-days">{days.filter(d => d.items.length || new Date(`${d.iso}T12:00:00Z`).getUTCDay() % 6 !== 0).map(d => <div key={d.iso} className={d.iso === today ? 'school-day school-today' : 'school-day'}><h3>{date(d.iso, { weekday: 'long', day: 'numeric', month: 'short' })}{d.iso === today && <> <span className="extra-pill">{tr('school.today')}</span></>}</h3>
           {d.items.length ? <ul className="school-list">{d.items.map(weekItem)}</ul> : <p className="muted">{tr('school.nothing')}</p>}</div>)}</div></section>}
-      {students.length > 0 && <ShiftProblems client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} week={week} sources={data} onRide={(item, value) => saving(() => setRide(item, value))} onNavigate={onNavigate} onNotify={onNotify} />}
+      {students.length > 0 && <ShiftProblems client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} week={week} sources={data} homes={homes} onRide={(item, value) => saving(() => setRide(item, value))} onNavigate={onNavigate} onNotify={onNotify} />}
       <div className="extra-buttons"><button type="button" className="btn btn-soft" onClick={() => onNavigate('custody')}><House size={16} /> {tr('nav.custody')}</button></div>
       <div className="extra-layout">
         {students.length > 0 && <section className="panel extra-panel" aria-labelledby="school-events"><h2 id="school-events"><CalendarClock size={19} /> {tr('school.events')}</h2>

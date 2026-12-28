@@ -106,6 +106,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 90. `migrate_v120_ricambi.sql`: piastrelle, lampadine, filtri e altri ricambi, con ogni quanto si cambiano.
 91. `migrate_v121_da_fare.sql`: film, libri, ristoranti e gite da provare, con i voti di tutti.
 92. `migrate_v122_turni_mese.sql`: turni di lavoro: il mese a tocchi, sigle, ore, ferie, cambi con i colleghi.
+93. `migrate_v123_feste_valigia.sql`: figli con due case: feste e vacanze alternate, genitori, cose da portare.
 
 Ogni script è in una sola transazione e si può rieseguire subito dopo averlo eseguito, non dopo quelli successivi: rimetterebbe le versioni di allora di elenchi e funzioni (per esempio le sezioni ammesse nel cestino). Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 

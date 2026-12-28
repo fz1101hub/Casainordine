@@ -11,7 +11,7 @@ import { addDaysISO, todayRome } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
 import { shiftConflicts } from '../lib/shifts.mjs';
 
-function ShiftProblems({ client, demo, user, homeId, canWrite, week, sources, onRide, onNavigate = () => {}, onNotify = () => {} }) {
+function ShiftProblems({ client, demo, user, homeId, canWrite, week, sources, homes, onRide, onNavigate = () => {}, onNotify = () => {} }) {
   const { t: tr, date } = useLanguage();
   const { rows, loading, missing, writable, load } = useSpaceRows({ client, demo, user, homeId, canWrite, onNotify, tr, table: 'home_shifts' });
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), begin = useLatestRequest(), [days, setDays] = useState([]), today = todayRome(), ids = rows.map(r => r.id).sort().join();
@@ -22,7 +22,7 @@ function ShiftProblems({ client, demo, user, homeId, canWrite, week, sources, on
     if (!fresh()) return; if (error) notifyNow(friendlyError(error, trNow), { error: true }); else setDays(data || []);
   }, [client, demo, ids, week, begin, notifyNow, trNow]);
   useEffect(() => { loadDays(); }, [loadDays]);
-  const problems = useMemo(() => shiftConflicts({ students: sources.students, studentSlots: sources.slots, studentRides: sources.rides, studentEvents: sources.events, shifts: rows, shiftDays: days }, week < today ? today : week, addDaysISO(week, 6)), [sources, rows, days, week, today]);
+  const problems = useMemo(() => shiftConflicts({ students: sources.students, studentSlots: sources.slots, studentRides: sources.rides, studentEvents: sources.events, custody: homes?.custody, custodyDays: homes?.days, shifts: rows, shiftDays: days }, week < today ? today : week, addDaysISO(week, 6)), [sources, homes, rows, days, week, today]);
   const day = iso => date(iso, { weekday: 'long', day: 'numeric', month: 'short' }), solve = (problem, person) => onRide(problem.item, { takes: problem.what === 'take' ? person : problem.item.takes, collects: problem.what === 'collect' ? person : problem.item.collects });
   if (missing === true) return null;
   return <section className="panel extra-panel shifts" aria-labelledby="shifts-title"><h2 id="shifts-title"><BriefcaseBusiness size={19} aria-hidden="true" /> {tr('shifts.title')}</h2>

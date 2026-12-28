@@ -455,6 +455,9 @@ jobs:
       - name: Turni di lavoro, il mese
         timeout-minutes: 4
         run: node scripts/prove-turni-mese.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Figli con due case, feste e valigia
+        timeout-minutes: 4
+        run: node scripts/prove-due-case-feste.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Correzioni dell'audit di Natale (Indietro, errori, telefono, sola lettura)
         timeout-minutes: 4
         run: node scripts/prove-audit-natale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
