@@ -6,12 +6,13 @@ import { ArrowLeftRight, Backpack, CalendarDays, ChevronLeft, ChevronRight, Grad
 import { useLanguage } from './LanguageProvider';
 import { addDaysISO, daysInMonth } from '../lib/dates.mjs';
 import { addMonth } from '../lib/roster.mjs';
+import { isCovered } from '../lib/covers.mjs';
 import { clashesBetween, isOpenNight } from '../lib/family-shifts.mjs';
 import { CUSTODY_LIMITS as L, bagFor, countNights, homeName, monthGrid, monthPeriods, nightOf, normalizeNights, parentName, schoolSwap, swapsBetween } from '../lib/custody.mjs';
 
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
-export default function CustodyMonth({ plan: c, found, school, today, month, onMonth, writable, working, saving, writeNights, share, work, onNotify }) {
+export default function CustodyMonth({ plan: c, found, school, today, month, onMonth, writable, working, saving, writeNights, share, work, covers, onNotify }) {
   const { t: tr, date } = useLanguage(), [night, setNight] = useState(null);
   const day = iso => date(iso, { weekday: 'long', day: 'numeric', month: 'long' }), short = iso => date(iso, { day: 'numeric', month: 'short' }), monthName = date(`${month}-01`, { month: 'long', year: 'numeric' });
   const grid = monthGrid(c, found.days, month), last = `${month}-${String(daysInMonth(...month.split('-').map(Number))).padStart(2, '0')}`, nights = countNights(c, found.days, `${month}-01`, last), tonight = nightOf(c, found.days, today), next = swapsBetween(c, found.days, today, addDaysISO(today, 60))[0], atSchool = next && schoolSwap(c, next.date, school), bag = next ? bagFor(c, found.items, next.to) : [], how = next && (atSchool ? tr(parentName(c, next.to) ? 'custody.atSchoolBy' : 'custody.atSchool', { time: atSchool.time, parent: parentName(c, next.to) }) : [next.time, next.place].filter(Boolean).join(', '));
@@ -20,7 +21,7 @@ export default function CustodyMonth({ plan: c, found, school, today, month, onM
     const { dates, place, note } = result.value; if (!(await writeNights(c, dates, place, note))) return;
     setNight(null); onNotify(tr('custody.nightSaved', { date: short(dates[0]), home: homeName(c, place) }));
   }); };
-  const uncovered = new Set(clashesBetween(c, found.days, work.shifts, work.days, `${month}-01`, last).filter(isOpenNight).map(x => x.date));
+  const uncovered = new Set(clashesBetween(c, found.days, work.shifts, work.days, `${month}-01`, last).filter(x => isOpenNight(x) && !isCovered(covers.rows, x, x.margin)).map(x => x.date));
   const go = k => { setNight(null); onMonth(addMonth(month, k)); };
   const cellOf = cell => { const name = cell.place ? homeName(c, cell.place) : '—', extra = [cell.swap && tr('custody.swapMark'), uncovered.has(cell.date) && tr('custody.workMark'), cell.change ? cell.change.note || tr('custody.changed') : cell.period?.name].filter(Boolean).join(', '), style = `custody-cell custody-${cell.place || 'none'}${cell.date === today ? ' custody-today' : ''}${cell.period && !cell.change ? ' custody-feast' : ''}`;
     // Chi ascolta sente il giorno per intero e che cosa ha di diverso; a chi guarda bastano il numero e il nome.

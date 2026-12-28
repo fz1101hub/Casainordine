@@ -13,6 +13,8 @@ import CustodyShifts from './CustodyShifts';
 import { Costs, Support } from './CustodyMoney';
 import { Log, Requests } from './CustodyDeals';
 import CustodyLinks from './CustodyLinks';
+import Covers from './Covers';
+import { useCovers } from './use-covers';
 import { Bag, CalendarForm, Periods, Year } from './CustodyParts';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { addDaysISO, todayRome } from '../lib/dates.mjs';
@@ -61,6 +63,8 @@ function CustodyPage({ client, demo, user, homeId, canWrite, onNavigate = () => 
     return () => { live = false; };
   }, [client, demo, homeId, user?.id, workFrom, workTo]);
   const plans = useMemo(() => withPeriods([...rows].sort((a, b) => a.children.localeCompare(b.children)), found.periods).map(p => ({ ...p, pattern: patternOf(p.nights) })), [rows, found.periods]), plan = plans.find(p => p.id === chosen) || plans[0] || null;
+  // Chi sta con i figli nelle notti scoperte (giro 21): lo stesso elenco della pagina dei turni.
+  const covers = useCovers({ client, demo, user, homeId, canWrite, onNotify, tr }), [cover, setCover] = useState(null), openCover = value => { setCover(value); setTimeout(() => document.getElementById('covers')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); };
   // Scrivere, correggere ed eliminare le righe del calendario: ogni parte della pagina usa queste.
   const put = (key, list, gone = []) => setFound(f => ({ ...f, [key]: [...f[key].filter(x => !gone.includes(x.id) && !list.some(y => y.id === x.id)), ...list] }));
   const insert = async (key, list) => {
@@ -91,7 +95,7 @@ function CustodyPage({ client, demo, user, homeId, canWrite, onNavigate = () => 
 
   // Quante cose aspettano, da scrivere accanto al nome di ogni parte.
   const events = plan ? dealEvents({ custody: [plan], custodyDays: found.days, custodyRequests: found.requests, custodyCosts: found.costs, custodySupports: found.support, custodyPayments: found.payments }, today, today, today) : [], waiting = v => events.filter(e => (v === 'when' ? e.sub === 'request' : v === 'money' && ['pay', 'refund', 'costReply'].includes(e.sub))).length;
-  const common = { plan, found, school, today, month, onMonth: setMonth, writable, working, saving, insert, update, erase, drop, share, writeNights, work, draft, onDraft: value => { setDraft(value); if (value) setTimeout(() => document.getElementById('custody-requests')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }, onNavigate, onNotify }, names = school.students.map(s => s.name);
+  const common = { plan, found, school, today, month, onMonth: setMonth, writable, working, saving, insert, update, erase, drop, share, writeNights, work, covers, onCover: openCover, draft, onDraft: value => { setDraft(value); if (value) setTimeout(() => document.getElementById('custody-requests')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }, onNavigate, onNotify }, names = school.students.map(s => s.name);
   return <div className="extra-main custody">
     <div className="page-heading"><div><div className="eyebrow">{tr('custody.eyebrow')}</div><h1>{tr('nav.custody')}</h1><p>{tr('custody.help')}</p></div></div>
     {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
@@ -102,7 +106,7 @@ function CustodyPage({ client, demo, user, homeId, canWrite, onNavigate = () => 
       {!plans.length && form !== 'new' && <section className="panel extra-panel"><p>{tr(writable ? 'custody.empty' : 'custody.nothing')}</p>{writable && <button type="button" className="btn btn-primary" onClick={() => setForm('new')}><Plus size={16} /> {tr('custody.add')}</button>}</section>}
       {plan && <div className="roster-people custody-views" role="group" aria-label={tr('custody.views')}>{VIEWS.map(v => <button key={v} type="button" className={`btn ${v === view ? 'btn-primary' : 'btn-soft'}`} aria-pressed={v === view} onClick={() => setView(v)}>{tr('custody.view.' + v)}{waiting(v) > 0 && <> <span className="custody-count">{waiting(v)}</span></>}</button>)}</div>}
       {plan && <div key={plan.id} className="custody-one">
-        {view === 'when' && <><CustodyMonth {...common} /><CustodyShifts key={month} {...common} /><Requests {...common} /><div className="extra-layout"><Periods {...common} /><Bag {...common} /></div></>}
+        {view === 'when' && <><CustodyMonth {...common} /><CustodyShifts key={month} {...common} />{covers.missing !== true && (work.shifts.length > 0 || covers.rows.length > 0 || covers.workers.length > 0) && <Covers client={client} demo={demo} user={user} covers={covers} today={today} kids={plan.children} draft={cover} onDraft={setCover} onNotify={onNotify} />}<Requests {...common} /><div className="extra-layout"><Periods {...common} /><Bag {...common} /></div></>}
         {view === 'money' && <><Costs {...common} /><Support {...common} /></>}
         {view === 'log' && <Log {...common} />}
         {view === 'share' && <CustodyLinks client={client} demo={demo} {...common} />}
@@ -117,4 +121,4 @@ function CustodyPage({ client, demo, user, homeId, canWrite, onNavigate = () => 
 }
 
 // I testi arrivano quando si apre la pagina (lib/i18n-dicts/<lingua>.custody.json).
-export default withSection('custody', CustodyPage);
+export default withSection('custody', withSection('covers', CustodyPage));

@@ -4,7 +4,7 @@
 // settimana prima si copia. Gli ingredienti dei pasti da oggi in poi si confrontano con la lista e con
 // le Scorte: quelli da comprare si aggiungono alla lista solo dopo la conferma (lib/meals.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { UtensilsCrossed, CalendarClock, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Copy, ShoppingBasket, X, Info } from 'lucide-react';
+import { UtensilsCrossed, CalendarClock, BriefcaseBusiness, House, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Copy, ShoppingBasket, X, Info } from 'lucide-react';
 import { useLanguage, useSection, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
@@ -14,6 +14,8 @@ import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
 import { titleKey } from '../lib/stock.mjs';
 import { foodForWeek } from '../lib/food.mjs';
+import { useFamilyDay } from './use-family-day';
+import { hasFamilyDay, tableOn } from '../lib/family-day.mjs';
 import { MEAL_SLOTS, MEAL_LIMITS, weekStart, weekDays, mealsOfDay, shoppingNeeds, quantityText, copyWeek, recentDishes, normalizeMeal } from '../lib/meals.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
@@ -53,6 +55,8 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
   useEffect(() => { setMissing(null); load(); }, [load]);
   useEffect(() => { setForm(null); setSkip({}); }, [homeId]);
 
+  // Chi manca a tavola per il turno, e se i figli sono qui o dall'altro genitore (giro 21).
+  const family = useFamilyDay({ client, demo, userId: user?.id, homeId, from: days[0], to: days[6] }), table = useMemo(() => (hasFamilyDay(family) ? new Map(days.map(iso => [iso, tableOn(family, iso)])) : null), [family, days]);
   const weekMeals = useMemo(() => meals.filter(m => days.includes(m.on_date)), [meals, days]);
   const previousWeek = useMemo(() => meals.filter(m => weekDays(addDaysISO(monday, -7)).includes(m.on_date)), [meals, monday]);
   const dishes = useMemo(() => recentDishes(meals), [meals]);
@@ -200,10 +204,11 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
           </li>)}</ul>
         </div>}
         <ol className="meal-days">{days.map(iso => {
-          const list = mealsOfDay(weekMeals, iso);
+          const list = mealsOfDay(weekMeals, iso), who = table?.get(iso);
           return <li key={iso} className={iso === today ? 'meal-today' : ''}>
             <div className="meal-day-head"><b>{day(iso)}{iso === today ? ` · ${tr('meals.today')}` : ''}</b>
               {writable && <button type="button" className="btn btn-soft" aria-label={tr('meals.addAria', { day: day(iso) })} onClick={() => openForm(blank(iso, list.some(m => m.slot === 'dinner') ? 'lunch' : 'dinner'))}><Plus size={14} /> {tr('meals.add')}</button>}</div>
+            {who && (who.lunch.length > 0 || who.dinner.length > 0 || who.here.length > 0 || who.away.length > 0) && <ul className="meal-table">{who.lunch.length > 0 && <li><BriefcaseBusiness size={13} aria-hidden="true" /> {tr('meals.awayLunch', { names: who.lunch.join(', ') })}</li>}{who.dinner.length > 0 && <li><BriefcaseBusiness size={13} aria-hidden="true" /> {tr('meals.awayDinner', { names: who.dinner.join(', ') })}</li>}{who.here.length > 0 && <li><House size={13} aria-hidden="true" /> {tr('meals.kidsHere', { names: who.here.join(', ') })}</li>}{who.away.length > 0 && <li><House size={13} aria-hidden="true" /> {tr('meals.kidsAway', { names: who.away.join(', ') })}</li>}</ul>}
             {!list.length ? <small className="muted">{tr('meals.dayEmpty')}</small> : <ul>{list.map(meal => <li key={meal.id}>
               <div><span className="meal-slot">{tr('meals.slot.' + meal.slot)}</span> <b>{meal.title}</b>
                 {meal.ingredients?.length > 0 && <small>{ingredientsText(meal)}</small>}
