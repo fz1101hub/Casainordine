@@ -3,7 +3,7 @@
 // con chi accompagna e chi va a prendere (anche solo per un giorno), l'orario, sport e corsi, verifiche,
 // gite e chiusure. I figli non hanno bisogno di un account. L'avviso lo manda lib/school-alerts.mjs.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { GraduationCap, CalendarDays, CalendarClock, Dumbbell, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Check, RotateCcw, Info, Backpack, Car } from 'lucide-react';
+import { GraduationCap, CalendarDays, CalendarClock, Dumbbell, ChevronLeft, ChevronRight, Plus, Pencil, Trash2, Check, RotateCcw, Info, Backpack, Car, House } from 'lucide-react';
 import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
@@ -15,9 +15,9 @@ import { notifyDeleted } from './use-undo-delete';
 import { lazyPart } from './lazy-part';
 import { EVENT_KINDS, REMIND_DAYS, SCHOOL_LIMITS, WEEKDAYS, dayOf, eventGroups, hour, knownPeople, mondayOf, normalizeEvent, normalizeRide, normalizeSlot, normalizeStudent, subjectList } from '../lib/school.mjs';
 
-// I turni di lavoro (27 dicembre 2026), scaricati con la sezione.
-const Shifts = lazyPart(() => import('./Shifts'));
-const Custody = lazyPart(() => import('./Custody'));
+// Chi va a prendere i figli quando qualcuno lavora (27 dicembre 2026), scaricato con la sezione. I turni e i figli con due case
+// hanno la loro pagina dal 28 dicembre.
+const ShiftProblems = lazyPart(() => import('./ShiftProblems'));
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 const blankStudent = () => ({ id: null, name: '', school: '', class_name: '', contact: '', term_start: '', term_end: '', notes: '' });
@@ -27,7 +27,7 @@ const dayDate = weekday => addDaysISO('2026-12-21', weekday - 1);
 
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
-function SchoolSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
+function SchoolSection({ client, demo, user, homeId, canWrite, onNavigate = () => {}, onNotify = () => {} }) {
   const { t: tr, date } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [data, setData] = useState(EMPTY), [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
@@ -240,8 +240,8 @@ function SchoolSection({ client, demo, user, homeId, canWrite, onNotify = () => 
           <button type="button" className="icon-button" aria-label={tr('school.nextWeek')} title={tr('school.nextWeek')} onClick={() => setWeek(w => addDaysISO(w, 7))}><ChevronRight size={18} /></button></div></div>
         <div className="school-days">{days.filter(d => d.items.length || new Date(`${d.iso}T12:00:00Z`).getUTCDay() % 6 !== 0).map(d => <div key={d.iso} className={d.iso === today ? 'school-day school-today' : 'school-day'}><h3>{date(d.iso, { weekday: 'long', day: 'numeric', month: 'short' })}{d.iso === today && <> <span className="extra-pill">{tr('school.today')}</span></>}</h3>
           {d.items.length ? <ul className="school-list">{d.items.map(weekItem)}</ul> : <p className="muted">{tr('school.nothing')}</p>}</div>)}</div></section>}
-      <Shifts client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} week={week} sources={data} onWeek={setWeek} onRide={(item, value) => saving(() => setRide(item, value))} onNotify={onNotify} />
-      <Custody client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} names={(data.students || []).map(s => s.name)} onNotify={onNotify} />
+      {students.length > 0 && <ShiftProblems client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} week={week} sources={data} onRide={(item, value) => saving(() => setRide(item, value))} onNavigate={onNavigate} onNotify={onNotify} />}
+      <div className="extra-buttons"><button type="button" className="btn btn-soft" onClick={() => onNavigate('custody')}><House size={16} /> {tr('nav.custody')}</button></div>
       <div className="extra-layout">
         {students.length > 0 && <section className="panel extra-panel" aria-labelledby="school-events"><h2 id="school-events"><CalendarClock size={19} /> {tr('school.events')}</h2>
           {events.next.length ? <ul className="school-list">{events.next.map(e => eventRow(e))}</ul> : <p className="muted">{tr('school.noEvents')}</p>}

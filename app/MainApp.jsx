@@ -6,7 +6,7 @@ import {
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
   Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
-  Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, BookOpenText, MessageSquareText, Ticket, Pencil,
+  Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, HousePlus, BriefcaseBusiness, BookOpenText, MessageSquareText, Ticket, Pencil,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
 import { db } from '../lib/supabase-browser';
@@ -89,6 +89,8 @@ const Handover=lazy(()=>import('./Handover'));
 const Fines=lazy(()=>import('./Fines'));
 const NetWorth=lazy(()=>import('./NetWorth'));
 const Care=lazy(()=>import('./Care'));
+const ShiftsPage=lazy(()=>import('./ShiftsPage'));
+const Custody=lazy(()=>import('./Custody'));
 const Energy=lazy(()=>import('./Energy'));
 const SimpleHome=lazy(()=>import('./SimpleHome'));
 const Agenda=lazy(()=>import('./Agenda'));
@@ -138,6 +140,8 @@ const menu = [
   {id:'energy',icon:Sun},
   {id:'handover',icon:LifeBuoy},
   {id:'school',icon:GraduationCap},
+  {id:'custody',icon:HousePlus},
+  {id:'shifts',icon:BriefcaseBusiness},
   {id:'guide',icon:BookOpenText},
   {id:'budget',icon:Wallet},
   {id:'shopping',icon:ShoppingBasket},
@@ -1186,7 +1190,9 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='stock'&&<Stock client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='garden'&&<Garden client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='pets'&&<Pets client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
-        {tab==='school'&&<School client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='school'&&<School client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onNavigate={changePage}/>}
+        {tab==='shifts'&&<ShiftsPage client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onNavigate={changePage}/>}
+        {tab==='custody'&&<Custody client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onNavigate={changePage}/>}
         {tab==='guide'&&<GuestGuide client={client} demo={demo} user={user} homeId={activeHomeId} homeName={homeMembership?.homes?.name||''} canWrite={canWrite} onNotify={notify}/>}
         {tab==='board'&&<Board key={'board'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} owner={!activeHomeId||homeMembership?.role==='owner'} members={homeMembers} former={formerMembers} onOpen={changePage} onNotify={notify}/>}
         {tab==='cards'&&<Cards client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
