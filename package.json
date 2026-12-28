@@ -141,6 +141,7 @@
     "test:covers": "node scripts/prove-coperture.mjs",
     "test:roster-sheet": "node scripts/prove-turni-da-foto.mjs",
     "test:payslip": "node scripts/prove-busta-paga.mjs",
+    "test:custody-dossier": "node scripts/prove-fascicolo-figli.mjs",
     "test:audit-natale": "node scripts/prove-audit-natale.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",

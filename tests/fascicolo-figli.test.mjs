@@ -1,0 +1,29 @@
+// Il fascicolo dei figli con due case da stampare (lib/custody-dossier.mjs).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { custodyDossier, normalizeRange, usualRange } from '../lib/custody-dossier.mjs';
+
+// Dal 7 giugno 2027 una settimana ciascuno: luglio e agosto.
+const plan = { id: 'c', children: 'Luca', home_a: 'Mamma', home_b: 'Papà', here: 'a', parent_a: 'Anna', parent_b: 'Marco', starts_on: '2027-06-07', ends_on: null, nights: [...'aaaaaaabbbbbbb'], share_a: 50, reply_days: 10, refund_days: 15, periods: [] }, at = day => `${day}T09:00:00Z`;
+const found = { days: [{ id: 'd1', custody_id: 'c', on_date: '2027-06-16', place: 'a', note: 'gita' }, { id: 'd2', custody_id: 'c', on_date: '2027-06-08', place: 'a', note: 'già così' }, { id: 'd3', custody_id: 'z', on_date: '2027-06-17', place: 'a', note: '' }],
+  requests: [{ id: 'r1', custody_id: 'c', asked_by: 'a', from_on: '2027-06-16', to_on: '2027-06-16', place: 'a', back_from: null, back_to: null, message: 'gita', state: 'yes', answer: 'va bene', answered_on: '2027-06-12', created_at: at('2027-06-10') }, { id: 'r2', custody_id: 'c', asked_by: 'b', from_on: '2027-06-20', to_on: '2027-06-21', place: 'b', state: 'open', answer: '', answered_on: null, created_at: at('2027-06-15') }, { id: 'r3', custody_id: 'c', asked_by: 'b', from_on: '2028-01-20', to_on: '2028-01-21', place: 'b', state: 'no', answer: '', answered_on: null, created_at: at('2028-01-15') }],
+  costs: [{ id: 'k1', custody_id: 'c', title: 'Occhiali', kind: 'health', amount_cents: 18001, on_date: '2027-06-20', paid_by: 'a', share_a: null, settled_on: null, planned: false, agreed: 'yes', asked_on: '2027-06-10', sent_on: '2027-06-21', answer: '', created_at: at('2027-06-20') }, { id: 'k2', custody_id: 'c', title: 'Libri', kind: 'school', amount_cents: 10000, on_date: '2027-07-01', paid_by: 'b', share_a: 30, settled_on: '2027-07-10', planned: false, agreed: '', asked_on: null, sent_on: null, answer: '', created_at: at('2027-08-01') }, { id: 'k3', custody_id: 'c', title: 'Campo estivo', kind: 'trip', amount_cents: 40000, on_date: '2027-07-20', paid_by: 'a', planned: true, agreed: 'no', asked_on: '2027-07-01', answer: 'troppo caro', settled_on: null, sent_on: null, created_at: at('2027-07-01') }],
+  support: [{ id: 's1', custody_id: 'c', payer: 'b', amount_cents: 30000, due_day: 5, starts_on: '2027-06-01', ends_on: null, revalued: null }], payments: [{ id: 'p1', custody_id: 'c', month: '2027-06-01', paid_on: '2027-06-09', amount_cents: 30000 }, { id: 'p2', custody_id: 'c', month: '2027-07-01', paid_on: '2027-07-05', amount_cents: 20000 }],
+  log: [{ id: 'l1', custody_id: 'c', author: 'a', on_date: '2027-06-18', kind: 'health', body: 'Febbre', shared: true, created_at: at('2027-06-18') }, { id: 'l2', custody_id: 'c', author: 'a', on_date: '2027-06-19', kind: 'other', body: 'Solo per me', shared: false, created_at: at('2027-06-30') }] };
+const make = more => custodyDossier(plan, found, { from: '2027-06-07', to: '2027-08-31', today: '2027-08-31', ...more });
+
+test('le notti: mese per mese, con e senza i cambi fatti a mano', () => {
+  const { nights } = make(); assert.deepEqual(nights.months.map(m => [m.month, m.a, m.b, m.usual.a]), [['2027-06', 15, 9, 14], ['2027-07', 14, 17, 14], ['2027-08', 16, 15, 16]]); assert.deepEqual([nights.a, nights.b, nights.usual], [45, 41, { a: 44, b: 42 }]); assert.equal(nights.share, 52.3);
+  assert.deepEqual(nights.changed, [{ date: '2027-06-16', from: 'b', to: 'a', note: 'gita' }], 'una notte segnata com\'era già non è un cambio'); assert.equal(nights.grids.length, 3); const cells = nights.grids[0].weeks.flat().filter(Boolean); assert.deepEqual(cells.find(x => x.day === 16), { day: 16, place: 'a', changed: true }); assert.deepEqual(cells.find(x => x.day === 6), { day: 6, place: null }, 'fuori dal periodo');
+});
+test('proposte, spese, mantenimento', () => {
+  const d = make(); assert.deepEqual(d.requests.rows.map(r => [r.id, r.wait, r.unanswered]), [['r1', 2, false], ['r2', null, true]]); assert.deepEqual(d.requests.count, { yes: 1, no: 0, open: 1 });
+  assert.deepEqual(d.costs.done.map(c => [c.id, c.part.a, c.part.b, c.stage.stage, c.late]), [['k1', 9000, 9001, 'sent', ''], ['k2', 3000, 7000, 'settled', '2027-08-01']], 'scritta un mese dopo: lo dice'); assert.deepEqual(d.costs.total, { all: 28001, a: 12000, b: 16001, paidA: 18001, paidB: 10000 }); assert.deepEqual([d.costs.balance.from, d.costs.balance.cents], ['b', 9001], 'solo quelle non saldate'); assert.deepEqual(d.costs.planned.map(c => c.stage.stage), ['refused']);
+  assert.deepEqual(d.support.months.map(m => [m.month, m.paid, m.missing, m.lateDays]), [['2027-06', 30000, 0, 4], ['2027-07', 20000, 10000, 0], ['2027-08', 0, 30000, 0]]); assert.deepEqual([d.support.due, d.support.paid, d.support.missing, d.support.late], [90000, 50000, 40000, 1]);
+});
+test('il quaderno senza le note private, a meno che si chiedano; solo le parti scelte', () => {
+  assert.deepEqual(make().log.map(l => l.id), ['l1']); assert.deepEqual(make({ private: true }).log.map(l => [l.id, l.late]), [['l1', ''], ['l2', '2027-06-30']]); const few = make({ parts: ['costs'] }); assert.ok(few.costs && !few.nights && !few.requests && !few.support && !few.log); assert.equal(make({ from: '2027-07-01', to: '2027-07-31' }).costs.done.length, 1);
+});
+test('il periodo: gli ultimi dodici mesi, o da quando comincia; al massimo cinque anni', () => {
+  assert.deepEqual(usualRange(plan, '2027-08-31'), { from: '2027-06-07', to: '2027-08-31' }); assert.deepEqual(usualRange(plan, '2029-03-15'), { from: '2028-03-01', to: '2029-03-15' }); assert.equal(normalizeRange({ from: '2027-06-07', to: '2027-06-01' }).error, 'custody.error.date'); assert.equal(normalizeRange({ from: '2027-06-07', to: '2032-07-01' }).error, 'custody.dossier.tooLong'); assert.deepEqual(normalizeRange({ from: '2027-06-07', to: '2032-05-31' }).value, { from: '2027-06-07', to: '2032-05-31' });
+});
