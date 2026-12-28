@@ -126,7 +126,7 @@ test('backup, ripristino, ricerca e notifiche', () => {
   const row = { ...luca, child_user: 'b' };
   assert.equal(prepareRows('home_allowances', [row], { homeId: 'h2', userId: 'anna', members: ['anna'] })[0].child_user, null, 'account di un\'altra casa');
   assert.equal(prepareRows('home_allowances', [row], { homeId: 'h1', userId: 'anna', members: ['anna', 'b'] })[0].child_user, 'b');
-  assert.ok(SEARCH_SOURCES.filter(s => s.tab === 'savings').length === 2);
+  assert.ok(SEARCH_SOURCES.filter(s => s.type.startsWith('allowance') && s.tab === 'savings').length === 2);
   assert.ok(pushKindAllowed({}, 'allowance') && !pushKindAllowed({ push_allowance: false }, 'allowance'));
   assert.match(read('app/HomeExtra.jsx'), /\['push_allowance','extra\.alerts\.allowance'\]/);
   assert.match(read('lib/daily-jobs.mjs'), /await processAllowanceAlerts\(admin,today,counts/);

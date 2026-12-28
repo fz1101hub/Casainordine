@@ -128,6 +128,7 @@
     "test:giro18": "node scripts/prove-collega-giro18.mjs",
     "test:receipt": "node scripts/prove-scontrino.mjs",
     "test:fines": "node scripts/prove-multe.mjs",
+    "test:networth": "node scripts/prove-patrimonio.mjs",
     "test:audit-natale": "node scripts/prove-audit-natale.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",
