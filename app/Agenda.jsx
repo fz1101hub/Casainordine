@@ -3,7 +3,7 @@
 // settimana o per mese, con le voci in ritardo in cima e il totale da pagare. Toccando una voce si apre
 // la sua sezione. I calcoli sono in lib/agenda.mjs.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Printer, ListFilter } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Printer, Refrigerator, ListFilter } from 'lucide-react';
 import { useLanguage, useSection, withSection } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
@@ -106,7 +106,7 @@ function Agenda({ client, demo, user, homeId, canWrite = false, members = [], fo
 
   return <div className={`agenda extra-main${printing ? ' agenda-printing' : ''}`}>
     <div className="page-heading"><div><div className="eyebrow">{tr('agenda.eyebrow')}</div><h1><CalendarDays size={24} /> {tr('agenda.title')}</h1><p>{tr('agenda.intro')}</p></div>
-      <div className="heading-actions"><button type="button" className="btn btn-soft" onClick={printWeek} disabled={loading}><Printer size={17} /> {tr('agenda.printWeek')}</button></div></div>
+      <div className="heading-actions"><button type="button" className="btn btn-soft" onClick={printWeek} disabled={loading}><Printer size={17} /> {tr('agenda.printWeek')}</button><button type="button" className="btn btn-soft" onClick={() => onOpen('fridge')}><Refrigerator size={17} aria-hidden="true" /> {tr('nav.fridge')}</button></div></div>
     <div className="panel agenda-toolbar">
       <div className="agenda-views" role="group" aria-label={tr('agenda.viewLabel')}>
         {['week', 'month'].map(v => <button key={v} type="button" className={`btn ${view === v ? 'btn-primary' : 'btn-soft'}`} aria-pressed={view === v} onClick={() => switchView(v)}>{tr('agenda.' + v)}</button>)}

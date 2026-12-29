@@ -1,0 +1,38 @@
+/* Da appendere al frigo (29 dicembre 2026, giro 23): la carta è sempre chiara, anche con il tema scuro e con lo stile Essenziale.
+   Le misure sono in em: il carattere lo sceglie app/Fridge.jsx perché il foglio ci stia. */
+.fridge{display:flex;flex-direction:column;gap:1.2rem}
+.fridge-settings{display:grid;gap:.9rem}.fridge-settings>:is(h2,p){margin:0}.fridge-choice{border:0;margin:0;padding:0;min-width:0}.fridge-choice legend{font-weight:600;font-size:14px;padding:0;margin-bottom:.4rem}.fridge-choice .btn{width:auto}
+.fridge-checks{display:flex;flex-wrap:wrap;gap:.2rem 1.2rem}.fridge-checks label{min-height:40px;align-items:center}.fridge-row{display:flex;flex-wrap:wrap;gap:.9rem 1.8rem}
+.fridge-pages{overflow-x:auto;display:grid;gap:1.2rem;justify-content:center;justify-items:start;min-width:0}.fridge-tip{margin:0}
+.fridge-view{position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.fridge-paper{--f-paper:#fffdf6;--f-ink:#26352c;--f-soft:#56625a;--f-rule:#c9d3cb;--f-accent:#a5461f;--f-plain:#ffffff;--f-yellow:#fdf1cc;--f-green:#e8f0dd;--f-rose:#fae6dc;--f-blue:#e1ebf1;--f-edge:rgba(104,72,48,.2);
+  color-scheme:light;position:absolute;left:0;top:0;transform-origin:0 0;background:var(--f-paper);color:var(--f-ink);font-family:'DM Sans',sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.fridge-paper.fridge-ink-light{--f-paper:#ffffff;--f-yellow:#ffffff;--f-green:#ffffff;--f-rose:#ffffff;--f-blue:#ffffff;--f-edge:#9aa59d}
+.fridge-inner{padding:.9em 1em 1em;line-height:1.3}
+.fridge-inner :is(h2,h3,h4,p,ul){margin:0;padding:0;color:inherit}.fridge-inner ul{list-style:none}
+.fridge-inner .fridge-hand{font-family:Kalam,'Segoe Print','Bradley Hand',cursive;font-weight:400;font-size:1.12em;line-height:1.25}
+.fridge-inner header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 1.2em;margin-bottom:1em}.fridge-inner header h2.fridge-hand{font-size:2.1em;line-height:1.1;overflow-wrap:anywhere;color:var(--f-accent)}.fridge-inner header p{font-size:.95em;color:var(--f-soft)}
+.fridge-board{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.35em 1.1em;align-items:start}
+.fridge-note{position:relative;padding:1em .9em .8em;background:var(--f-plain);border:1px solid var(--f-edge);border-radius:.15em;break-inside:avoid;min-width:0}
+.fridge-wide{grid-column:1/-1}
+.fridge-yellow{background:var(--f-yellow)}.fridge-green{background:var(--f-green)}.fridge-rose{background:var(--f-rose)}.fridge-blue{background:var(--f-blue)}
+.fridge-tape{position:absolute;left:50%;top:-.75em;width:6em;height:1.75em;margin-left:-3em;background:url(/look/nastro-quadri.webp) center/100% 100% no-repeat;transform:rotate(-2deg)}.fridge-note:nth-child(3n+2) .fridge-tape{left:22%;background-image:url(/look/nastro-carta.webp);transform:rotate(-4deg)}.fridge-note:nth-child(3n) .fridge-tape{left:76%;background-image:url(/look/nastro-salvia.webp);transform:rotate(3deg)}
+.fridge-ink-light .fridge-tape{background:var(--f-plain);border:1px dashed var(--f-edge)}
+.fridge-note h3{font-family:'Source Serif 4 Variable','Source Serif 4',Georgia,serif;font-weight:600;font-size:1.15em;line-height:1.2;margin-bottom:.35em;overflow-wrap:anywhere}
+.fridge-note :is(td,th,li,small){color:inherit}.fridge-note small{font-size:.8em;color:var(--f-soft)}
+.fridge-week{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7em 1.4em}.fridge-landscape .fridge-week{grid-template-columns:repeat(4,minmax(0,1fr))}
+.fridge-day h4{font-size:.95em;font-weight:700;border-bottom:1.5px solid var(--f-ink);padding-bottom:.1em;display:flex;justify-content:space-between;gap:.5em}.fridge-day li{font-size:.9em;padding:.16em 0;border-bottom:1px solid var(--f-rule);overflow-wrap:anywhere}.fridge-left h4{color:var(--f-accent);border-color:var(--f-accent)}
+.fridge-list li{padding:.2em 0;border-bottom:1px solid var(--f-rule);overflow-wrap:anywhere;font-size:.95em}.fridge-inner .fridge-line{height:1.75em;padding:0}
+.fridge-box{position:relative;display:block;padding-left:1.25em}.fridge-inner li.fridge-box{padding-left:1.35em}.fridge-box::before{content:'';position:absolute;left:.05em;top:.32em;width:.78em;height:.78em;border:1.4px solid var(--f-ink);border-radius:.15em}
+.fridge-note table{width:100%;border-collapse:collapse;table-layout:fixed}.fridge-note :is(th,td){padding:.28em .3em;font-size:.86em;text-align:left;vertical-align:top;border:0;border-bottom:1px solid var(--f-rule);overflow-wrap:anywhere;background:none;text-transform:none;letter-spacing:0}.fridge-note thead th{font-weight:700;border-bottom:1.5px solid var(--f-ink)}.fridge-note tbody th{font-weight:600}.fridge-note :is(th,td).fridge-hand{font-size:1em;font-weight:400}.fridge-note td p{line-height:1.2}
+.fridge-note table :is(th,td):first-child{width:17%}.fridge-note .fridge-menu :is(th,td):first-child{width:3em}.fridge-menu td{height:2.1em}
+@media print{
+  .fridge>:not(.fridge-pages){display:none!important}
+  .fridge,.fridge-pages{display:block!important;margin:0!important;padding:0!important;overflow:visible!important}
+  :is(html,body):has(.fridge),.shell:has(.fridge),.shell:has(.fridge) :is(.main,.content){min-height:0!important;padding:0!important;margin:0!important;background:none!important}
+  .fridge-view{width:auto!important;height:auto!important;overflow:visible!important;box-shadow:none}.fridge-view+.fridge-view{break-before:page}
+  .fridge-paper{position:static;transform:none!important;width:100%!important;min-height:0!important}
+  body:has(.fridge-portrait){page:frigo}body:has(.fridge-landscape){page:frigo-lungo}
+}
+@page frigo{size:A4 portrait;margin:10mm}
+@page frigo-lungo{size:A4 landscape;margin:10mm}
