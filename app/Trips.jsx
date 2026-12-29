@@ -4,6 +4,7 @@
 // manda lib/trip-alerts.mjs. Le prenotazioni e la valigia di un viaggio si leggono quando lo si apre.
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Bus, Car, ChevronDown, Copy, FileWarning, Hotel, House, Info, Luggage, MapPin, Pencil, Plane, Plus, RotateCcw, Ship, Shirt, Ticket, TrainFront, Trash2 } from 'lucide-react';
+import { Stickies, hasStickies, useStickies } from './Stickies';
 import { useLanguage, LoadProblem, useSection, withSection } from './LanguageProvider';
 import { useSizes } from './use-sizes';
 import { peopleSizes } from '../lib/sizes.mjs';
@@ -23,7 +24,7 @@ const EMPTY = { bookings: [], items: [] };
 
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
-function TripsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}, onNavigate = () => {} }) {
+function TripsSection({ client, demo, user, homeId, canWrite, members = [], former = [], onNotify = () => {}, onNavigate = () => {} }) {
   const { t: tr, date } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest(), base = useId();
   const [trips, setTrips] = useState([]), [details, setDetails] = useState({}), [documents, setDocuments] = useState([]);
@@ -31,6 +32,8 @@ function TripsSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   const [open, setOpen] = useState(null), [form, setForm] = useState(null), [booking, setBooking] = useState(null), [item, setItem] = useState(null), [quick, setQuick] = useState({ text: '', who: '' });
   const today = todayRome(), writable = demo || canWrite;
   const day = (iso, options = { weekday: 'short', day: 'numeric', month: 'short' }) => date(iso, options), full = iso => day(iso, { day: 'numeric', month: 'short', year: 'numeric' });
+  // Foglietti attaccati a un viaggio (app/Stickies.jsx).
+  const stickies = useStickies({ client, demo, user, homeId, canWrite, members, former, about: 'trip', onNotify });
   const failed = error => { if (error) onNotify(friendlyError(error, tr), { error: true }); return Boolean(error); };
 
   const loadTrip = useCallback(async id => {
@@ -183,6 +186,7 @@ function TripsSection({ client, demo, user, homeId, canWrite, onNotify = () => {
       {countdown(t) && <small><span className="extra-pill cards-soon">{countdown(t)}</span></small>}{shown && t.notes && <small className="trip-notes">{t.notes}</small>}</div>
       {writable && shown && <div className="extra-buttons"><button type="button" className="icon-button" aria-label={tr('trips.editNamed', { title: t.title })} title={tr('trips.edit')} onClick={() => edit(t)}><Pencil size={16} /></button><button type="button" className="icon-button danger" aria-label={tr('trips.deleteNamed', { title: t.title })} title={tr('trips.delete')} onClick={() => remove('home_trips', null, t)}><Trash2 size={16} /></button></div>}</div>
       {form?.id === t.id && tripForm()}
+      {(shown || hasStickies(stickies, { about: 'trip', id: t.id })) && <Stickies stickies={stickies} about="trip" id={t.id} label={t.title} name={t.title} button={shown} />}
       {docs.length > 0 && <div className="informative trip-docs"><FileWarning size={17} /><div><p>{tr('trips.docs')}</p><ul>{docs.map(d => <li key={d.id}>{tr(d.when === 'before' ? 'trips.docBefore' : 'trips.docMargin', { what: [d.label || tr('trips.doc.' + d.kind), d.holder].filter(Boolean).join(', '), date: full(d.expires_on) })}</li>)}</ul></div></div>}
       {shown && (detail === 'failed' ? <LoadProblem text="general.readFailed" onRetry={() => loadTrip(t.id)} /> : detail || demo ? <><div className="trip-body">{luggage(t, (detail || EMPTY).items)}{bookings(t, (detail || EMPTY).bookings)}</div>
         {tripState(t, today) === 'next' && <button type="button" className="text-link" onClick={() => onNavigate('vacation')}><House size={15} /> {tr('trips.prepareHome')}</button>}</> : <p className="muted">{tr('general.loading')}</p>)}</li>;
