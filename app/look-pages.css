@@ -184,3 +184,9 @@
 [data-look=taccuino] .homework-line{border-color:var(--rule)}
 [data-look=taccuino] .homework-rows>li{border-color:transparent;border-radius:3px;background:var(--grain),var(--sheet);box-shadow:var(--shadow)}
 }
+/* Dove l'ho messo */
+@media screen{
+[data-look=taccuino] :is(.place,.place-thing,.places-found>li){border-color:var(--rule)}
+[data-look=taccuino] .place-inside{border-left-color:var(--marker)}
+[data-look=taccuino] .place-box>.place-line .extra-pill{background:var(--note-yellow);color:var(--ink);border-radius:2px}
+}

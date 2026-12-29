@@ -150,6 +150,7 @@
     "test:breaks": "node scripts/prove-vacanze-figli.mjs",
     "test:styles": "node scripts/prove-stili.mjs",
     "test:homework": "node scripts/prove-compiti.mjs",
+    "test:places": "node scripts/prove-dove.mjs",
     "test:meeting": "node scripts/prove-riunione.mjs",
     "test:lessons": "node scripts/prove-lezioni.mjs",
     "test:voice": "node scripts/prove-voce.mjs",

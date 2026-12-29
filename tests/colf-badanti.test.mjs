@@ -167,7 +167,7 @@ test('avvisi del lavoro giornaliero: a tutta la casa, nella sua lingua, una volt
 });
 
 test('collegamenti: menu, lavoro giornaliero, notifiche, backup e ripristino', () => {
-  assert.equal(menuGroupOf('staff'), 'money');
+  assert.equal(menuGroupOf('staff'), 'kids');
   assert.equal(menuGroupOf('insights'), 'tools', '«Consumi e previsioni» tra gli strumenti, per fare posto');
   for (const g of MENU_GROUPS) assert.ok(g.items.length <= 12, g.id);
   assert.match(read('app/MainApp.jsx'), /\{tab==='staff'&&<Staff client=\{client\} demo=\{demo\}/);
