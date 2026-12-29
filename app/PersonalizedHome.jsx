@@ -25,10 +25,11 @@ const blankExtras=()=>({shopping:[],assets:[],contracts:[],decisions:[],inventor
 
 // tile: nell'aspetto «Taccuino», con i riquadri compatti, un foglietto con il titolo e il riassunto: si tocca e si apre la
 // sezione. Con i riquadri estesi, e nell'aspetto «Essenziale», c'è anche l'elenco (app/look.css).
-function HomeWidget({title,icon:Icon,count,actionLabel,onAction,children,tile=''}){
+// mark: quello che non si può perdere quando l'elenco è chiuso (bollette scadute, una più cara del solito).
+function HomeWidget({title,icon:Icon,count,actionLabel,onAction,children,tile='',mark=null}){
  return <section className={'panel home3-card'+(tile?` home3-tile home3-tile-${tile}`:'')}>{tile&&<><span className="tape" aria-hidden="true"/><span className="home3-figure" aria-hidden="true"/></>}
   <div className="home3-card-head">
-   <div className="home3-card-name"><span className="home3-card-icon"><Icon size={19}/></span><div><h2>{title}</h2>{count&&<small>{count}</small>}</div></div>
+   <div className="home3-card-name"><span className="home3-card-icon"><Icon size={19}/></span><div><h2>{title}</h2>{mark&&<div className="home3-mark">{mark}</div>}{count&&<small>{count}</small>}</div></div>
    <button type="button" className="home3-card-link" onClick={onAction}>{actionLabel}<ChevronRight size={15}/></button>
   </div>
   <div className="home3-card-body">{children}</div>
@@ -119,7 +120,7 @@ export default function PersonalizedHome({
  }),[bills,tasks,extras,tr]);
  const limit=expanded?5:3;
  const dueAmount=openBills.reduce((sum,b)=>sum+(Number(b.amount)||0),0);
- const urgent=openBills.filter(b=>b.due_date&&b.due_date<=todayRome()).length;
+ const urgent=openBills.filter(b=>b.due_date&&b.due_date<=todayRome()).length,dear=openBills.find(b=>highBills?.has(b.id));
  const reset=()=>{setPrefs(normalizeHomePreferences(null));setShowToday(true);setStatus('');};
  const cancel=()=>{setPrefs(normalizeHomePreferences(savedPrefs));setShowToday(savedToday);setEditing(false);setError('');};
  const save=async()=>{
@@ -164,6 +165,7 @@ export default function PersonalizedHome({
  const cards={
   ...extraCards,
   bills:<HomeWidget key="bills" tile="bills" icon={ReceiptText} title={tr('home.widget.bills')}
+    mark={(urgent>0||dear)&&<>{urgent>0&&<b>{tr('home.widget.bills.late',{count:urgent})}</b>}{dear&&<HighBillTag info={highBills.get(dear.id)}/>}</>}
     count={tr('home.widget.bills.count',{count:openBills.length,amount:money(dueAmount)})}
     onAction={()=>onNavigate('bills')} actionLabel={tr('home.openAll')}>
     {urgent>0&&<p className="home3-alert"><Bell size={15}/> {tr('home.widget.bills.alert',{count:urgent})}</p>}
