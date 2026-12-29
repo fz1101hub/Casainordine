@@ -42,6 +42,8 @@ fake.state.rpc.v46_adjust_stock = ({ p_item, p_delta }) => {
 const browser = await launch();
 const ui = await openPage(browser);
 const { page } = ui;
+// Le bollette con «Segna pagata» nella Home ci sono con l'elenco aperto: qui si prova il doppio tocco, non l'aspetto.
+await page.addInitScript(() => localStorage.setItem('casainordine-look', JSON.stringify({ look: 'essenziale', tape: 'few', hand: 'no' })));
 await page.clock.setFixedTime(new Date('2026-12-01T09:00:00Z'));
 const requests = (method, path) => fake.state.requests.filter(r => r.method === method && r.path === path).length;
 
