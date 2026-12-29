@@ -7,6 +7,7 @@ import { favorBalances, normalizeFavor, span, FAVOR_KINDS } from '../lib/favors.
 import { generations, normalizeRelative, readBorn, relation, treeRows, treeSuggestions, yearsOf } from '../lib/family-tree.mjs';
 import { aroundToday, byYear, normalizeMoment, timelineItems, TIMELINE_TYPES } from '../lib/timeline.mjs';
 import { TRANSLATIONS } from '../lib/i18n.mjs';
+import * as search from '../lib/search.mjs';
 
 const TODAY = '2026-12-29', it = TRANSLATIONS.it;
 
@@ -66,4 +67,8 @@ test('linea del tempo: in fila da sola, solo quello che è successo, e «qualche
   assert.deepEqual(items.map(i => i.title), ['Analisi 1', 'Cane sì', 'Bagno', 'Sicilia', 'Casa nuova', 'Luca']); assert.equal(items[0].detail, 'Bea · 28'); assert.deepEqual(byYear(items).map(g => g.year), ['2026', '2025', '2024', '2020', '2015']);
   assert.deepEqual(aroundToday(items, TODAY).map(i => [i.title, i.years]), [['Casa nuova', 6]]); assert.deepEqual(aroundToday([{ id: 'x', date: '2020-01-01', title: 'Capodanno' }], TODAY).map(i => i.years), [7]);
   assert.equal(normalizeMoment({ title: 'X', on_date: '2027-01-01' }, TODAY).error, 'timeline.error.date'); for (const t of TIMELINE_TYPES) assert.ok(it[`timeline.type.${t}`] && it[`timeline.types.${t}`], t);
+});
+test('ricerca: la data è il nome di una colonna letta, altrimenti la richiesta al database non parte', () => {
+  const sources = Object.values(search).find(v => Array.isArray(v) && v[0]?.table); assert.ok(sources.length > 40);
+  for (const x of sources) if (x.date) { assert.equal(typeof x.date, 'string', x.type); assert.ok(x.fields.split(',').includes(x.date), x.type); }
 });
