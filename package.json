@@ -147,6 +147,7 @@
     "test:sticky": "node scripts/prove-foglietti.mjs",
     "test:lesson-sheet": "node scripts/prove-orario-da-foto.mjs",
     "test:breaks": "node scripts/prove-vacanze-figli.mjs",
+    "test:meeting": "node scripts/prove-riunione.mjs",
     "test:lessons": "node scripts/prove-lezioni.mjs",
     "test:voice": "node scripts/prove-voce.mjs",
     "test:audit-natale": "node scripts/prove-audit-natale.mjs",
