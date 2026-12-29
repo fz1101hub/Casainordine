@@ -14,7 +14,7 @@ import WeeklySheet from './WeeklySheet';
 import { lazyPart } from './lazy-part';
 import { Stickies, useStickies } from './Stickies';
 // Importare un calendario .ics (29 dicembre 2026, giro 24).
-const CalendarImport = lazyPart(() => import('./CalendarImport'));
+const CalendarImport = lazyPart(() => import('./CalendarImport')), LightWeek = lazyPart(() => import('./LightWeek'), { loading: () => null });
 
 const EMPTY = {};
 const KINDS_KEY = 'casainordine-agenda-kinds';
@@ -130,6 +130,7 @@ function Agenda({ client, demo, user, homeId, canWrite = false, members = [], fo
       <p className="agenda-summary" role="status">{loading ? tr('general.loading') : total > 0 ? tr('agenda.total', { amount: money(total) }) : visibleCount ? tr('agenda.count', { count: visibleCount }) : tr('agenda.empty')}</p>
     </div>
     {late.length > 0 && range.from <= today && <section className="panel agenda-late-box"><h2>{tr('agenda.lateTitle')}</h2><ul>{late.map(item => <Item key={item.id} item={item} showDate />)}</ul></section>}
+    {view === 'week' && weeks[0] && <LightWeek client={client} demo={demo} canWrite={canWrite} items={items} days={weeks[0]} titleOf={titleOf} onChanged={load} onOpen={onOpen} onNotify={onNotify} />}
     {view === 'week'
       ? <div className="agenda-week">{weeks[0].map(iso => dayList(iso))}</div>
       : <div className="agenda-month-wrap">
