@@ -39,7 +39,7 @@ try {
   // Home: etichetta sulla bolletta del gas, non sulle altre.
   const home = (await main.innerText()).replace(/\s+/g, ' ');
   check(home.includes(`Gas dicembre`) && home.includes(label), `Home: «${label}» sulla bolletta del gas`);
-  check((await main.locator('.bill-high').count()) === 1, 'Home: una sola bolletta segnata (luce +5% e acqua stimata no)');
+  check((await main.locator('.bill-high:visible').count()) === 1, 'Home: una sola bolletta segnata (luce +5% e acqua stimata no)');
 
   // Campanella: puntino e voce con il confronto.
   check(await page.locator('.bell-button .notification-dot').count() === 1, 'campanella con il puntino');
