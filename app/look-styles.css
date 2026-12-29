@@ -26,6 +26,7 @@
 
 /* Domestica: i pulsanti chiari hanno la terracotta degli altri */
 [data-style=domestica] .btn-soft{color:var(--green-dark)}
+@media(hover:hover){[data-style=domestica] .btn-soft:hover{background:var(--green-tint)}}
 /* Domestica: pennellate di tempera, senza nastro sui riquadri */
 [data-style=domestica] .home3-tile{filter:none}
 [data-style=domestica] .home3-tile::before{inset:0 -4px;background:var(--note,var(--sheet));mask:url(/look/pennellata.webp) center/100% 100% no-repeat}
