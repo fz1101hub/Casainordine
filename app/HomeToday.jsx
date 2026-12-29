@@ -74,7 +74,7 @@ export default function HomeToday({ client, demo, user, homeId, canWrite, refres
   }
 
   const shown = all ? items : items.slice(0, SHOWN), hidden = items.length - shown.length;
-  return <section className="panel home3-card home-today" aria-labelledby="home-today-title">
+  return <section className="panel home3-card home-today" aria-labelledby="home-today-title"><span className="tape" aria-hidden="true" />
     <div className="home3-card-head"><div className="home3-card-name"><span className="home3-card-icon"><Sun size={19} /></span><div><h2 id="home-today-title">{tr('home.today.title')}</h2></div></div>
       <button type="button" className="home3-card-link" onClick={() => onNavigate('agenda')}>{tr('home.today.open')}<ChevronRight size={15} /></button></div>
     <div className="home3-card-body"><div className="home-today-groups">{HOME_TODAY_GROUPS.map(group => {
@@ -82,7 +82,7 @@ export default function HomeToday({ client, demo, user, homeId, canWrite, refres
       return list.length > 0 && <div key={group}><h3>{tr('home.today.group.' + group)}</h3><ul>{list.map(item => {
         const Icon = ICONS[item.kind], title = agendaTitle(item, tr, { waste: wasteReady && hasWaste });
         return <li key={item.id} className={item.group === 'late' ? 'home-today-late' : ''}>
-          <button type="button" className="home-today-item" onClick={() => onNavigate(item.tab)}><Icon size={17} aria-hidden="true" /><span><b>{title}</b> <small>{detail(item)}</small></span></button>
+          <button type="button" className="home-today-item" onClick={() => onNavigate(item.tab)}><Icon size={17} aria-hidden="true" /><span><b className="hand">{title}</b> <small>{detail(item)}</small></span></button>
           {item.kind === 'chore' && canWrite && <button type="button" className="home3-check" disabled={busy} aria-label={tr('home.today.doneNamed', { title: item.title })} title={tr('home.today.done')} onClick={() => done(item)}><Check size={17} /></button>}
         </li>;
       })}</ul></div>;

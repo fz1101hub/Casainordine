@@ -55,6 +55,7 @@ try {
   check(t.includes('Nonna') && t.includes('09:30'), 'la visita con la persona e l\'ora');
 
   // Filtri: solo la salute.
+  await main.locator('.agenda-filter-button').click();
   for (const kind of ['bill', 'installment', 'task']) await main.getByRole('button', { name: tr('agenda.kind.' + kind), exact: true }).click();
   t = await text();
   check(!t.includes('Luce di dicembre') && t.includes('Cardiologo'), 'senza bollette, rate e attività resta la visita');

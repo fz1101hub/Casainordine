@@ -3,12 +3,12 @@
 // settimana o per mese, con le voci in ritardo in cima e il totale da pagare. Toccando una voce si apre
 // la sua sezione. I calcoli sono in lib/agenda.mjs.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Printer } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Printer, ListFilter } from 'lucide-react';
 import { useLanguage, useSection, withSection } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
-import { AGENDA_KINDS, AGENDA_LATE_DAYS, agendaKinds, savedAgendaKinds, agendaRange, agendaDays, agendaItems, agendaByDay, agendaTotal, shiftAnchor, weeklySheet, weekStart } from '../lib/agenda.mjs';
+import { AGENDA_GROUPS, AGENDA_KINDS, AGENDA_LATE_DAYS, agendaShown, agendaKinds, savedAgendaKinds, agendaRange, agendaDays, agendaItems, agendaByDay, agendaTotal, shiftAnchor, weeklySheet, weekStart } from '../lib/agenda.mjs';
 import { loadHousehold } from '../lib/household-sources.mjs';
 import { agendaTitle, agendaExtra } from '../lib/agenda-text.mjs';
 import WeeklySheet from './WeeklySheet';
@@ -85,9 +85,12 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
   // Nello spazio nuovo si riparte vuoti (niente voci dello spazio di prima mentre si legge).
   useEffect(() => { setSources(EMPTY); }, [homeId, user?.id]);
 
+  // Linguetta scelta (tutto, casa, soldi, figli, famiglia) e scelta dei tipi, aperta con «Filtra».
+  const [group, setGroup] = useState('all'), [filtering, setFiltering] = useState(false);
+  const shown = useMemo(() => agendaShown(kinds, group), [kinds, group]);
   const items = useMemo(() => agendaItems(sources, { from: range.from, to: range.to, today }), [sources, range.from, range.to, today]);
-  const { days, late } = useMemo(() => agendaByDay(items, range, kinds), [items, range, kinds]);
-  const total = useMemo(() => agendaTotal(items, range, kinds), [items, range, kinds]);
+  const { days, late } = useMemo(() => agendaByDay(items, range, shown), [items, range, shown]);
+  const total = useMemo(() => agendaTotal(items, range, shown), [items, range, shown]);
   const money = cents => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(cents / 100);
   const weeks = useMemo(() => agendaDays(range), [range]);
   const heading = view === 'month'
@@ -103,7 +106,7 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
   const Item = ({ item, showDate = false }) => <li>
     <button type="button" className={`agenda-item agenda-${item.kind}${item.late ? ' agenda-late' : ''}`} onClick={() => onOpen(item.tab)}>
       <span className="agenda-kind">{tr('agenda.kind.' + item.kind)}</span>
-      <span className="agenda-text"><b>{titleOf(item)}</b>{(detailOf(item) || showDate) && <small>{[showDate ? date(item.date, { day: 'numeric', month: 'short' }) : '', detailOf(item)].filter(Boolean).join(' · ')}</small>}</span>
+      <span className="agenda-text"><b className="hand">{titleOf(item)}</b>{(detailOf(item) || showDate) && <small>{[showDate ? date(item.date, { day: 'numeric', month: 'short' }) : '', detailOf(item)].filter(Boolean).join(' · ')}</small>}</span>
       {item.late && <span className="extra-pill agenda-late-pill">{tr('agenda.late')}</span>}
     </button>
   </li>;
@@ -125,7 +128,7 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
   }, [printing]);
   const printWeek = () => {
     const from = view === 'week' ? range.from : weekStart(selected >= range.from && selected <= range.to ? selected : range.first);
-    setPrinting(weeklySheet(agendaItems(sources, { from, to: addDaysISO(from, 6), today }), { therapies: sources.therapies || [], people: sources.people || [] }, from, kinds));
+    setPrinting(weeklySheet(agendaItems(sources, { from, to: addDaysISO(from, 6), today }), { therapies: sources.therapies || [], people: sources.people || [] }, from, shown));
   };
   const go = step => { const next = shiftAnchor(anchor, view, step); setAnchor(next); setSelected(view === 'month' ? next : next); };
   const switchView = next => { setView(next); setAnchor(selected || today); };
@@ -144,7 +147,11 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
         <button type="button" className="icon-button" onClick={() => go(1)} aria-label={tr(view === 'month' ? 'agenda.nextMonth' : 'agenda.nextWeek')}><ChevronRight size={18} /></button>
         <button type="button" className="btn btn-soft" onClick={() => { setAnchor(today); setSelected(today); }}>{tr('agenda.today')}</button>
       </div>
-      <div className="agenda-filters" role="group" aria-label={tr('agenda.filters')}>
+      <div className="agenda-tabs" role="group" aria-label={tr('agenda.tabs')}>
+        {['all', ...Object.keys(AGENDA_GROUPS)].map(id => <button key={id} type="button" className={`agenda-tab agenda-tab-${id}`} aria-pressed={group === id} onClick={() => setGroup(id)}>{tr('agenda.tab.' + id)}</button>)}
+        <button type="button" className="agenda-filter-button" aria-expanded={filtering} aria-controls="agenda-filters" onClick={() => setFiltering(v => !v)}><ListFilter size={17} aria-hidden="true" /> {tr('agenda.filter')}{kinds.length < AGENDA_KINDS.length && <span className="agenda-filter-count">{tr('agenda.filterHidden', { count: AGENDA_KINDS.length - kinds.length })}</span>}</button>
+      </div>
+      <div id="agenda-filters" className="agenda-filters" role="group" aria-label={tr('agenda.filters')} hidden={!filtering}>
         {AGENDA_KINDS.map(kind => <button key={kind} type="button" className={`agenda-chip agenda-${kind}`} aria-pressed={kinds.includes(kind)} onClick={() => toggleKind(kind)}>{tr('agenda.kind.' + kind)}</button>)}
       </div>
       <p className="agenda-summary" role="status">{loading ? tr('general.loading') : total > 0 ? tr('agenda.total', { amount: money(total) }) : visibleCount ? tr('agenda.count', { count: visibleCount }) : tr('agenda.empty')}</p>

@@ -150,7 +150,9 @@
     "test:supabase-local": "bash scripts/supabase-locale.sh"
   },
   "dependencies": {
+    "@fontsource-variable/source-serif-4": "5.3.0",
     "@fontsource/dm-sans": "5.3.0",
+    "@fontsource/kalam": "5.3.0",
     "@fontsource/plus-jakarta-sans": "5.3.0",
     "@supabase/supabase-js": "^2.119.2",
     "@tesseract.js-data/eng": "1.0.0",

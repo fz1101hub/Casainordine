@@ -105,7 +105,7 @@ function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [
           {(mine || owner) && <button type="button" className="icon-button danger" aria-label={tr('board.deleteNamed', { title })} title={tr('board.delete')} onClick={() => remove('home_notes', 'notes', note, title, tr('board.deleteConfirm', { title }))}><Trash2 size={16} /></button>}</div>}</div>
       {editing?.id === note.id ? <form className="extra-form board-form" onSubmit={e => saveNote(e, note)}><Field label={tr('board.message')}><textarea rows={3} maxLength={NOTE_LIMITS.body} required value={editing.body} onChange={e => setEditing(x => ({ ...x, body: e.target.value }))} /></Field>{options(editing, patch => setEditing(x => ({ ...x, ...patch })))}
         <div className="extra-buttons"><button className="btn btn-primary" disabled={working}>{tr('board.save')}</button><button type="button" className="btn btn-soft" onClick={() => setEditing(null)}>{tr('board.cancel')}</button></div></form>
-        : <p className="board-body">{note.body}</p>}
+        : <p className="board-body hand">{note.body}</p>}
       {homeId && (mine || read) && readers.length > 0 && <small className="board-readers"><Check size={13} aria-hidden="true" /> {tr('board.readBy', { names: readers.map(personName).join(', ') })}</small>}
       {homeId && !mine && !read && <button type="button" className="btn btn-soft" disabled={working} aria-label={tr('board.readNamed', { title })} onClick={() => markRead(note)}><Check size={15} /> {tr('board.read')}</button>}
     </li>;
