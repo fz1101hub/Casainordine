@@ -5,7 +5,7 @@ import {Brush,
   Plus, Search, CheckCircle2, CalendarDays, LogOut, ArrowUpRight, TrendingDown,
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
-  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, TentTree, MessagesSquare, Refrigerator, MapPin, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
+  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, TentTree, MessagesSquare, Refrigerator, MapPin, UsersRound, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
   Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, HousePlus, BriefcaseBusiness, BookOpenText, MessageSquareText, Ticket, Pencil,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
@@ -83,6 +83,7 @@ const Breaks=lazy(()=>import('./Breaks'));
 const Meeting=lazy(()=>import('./Meeting'));
 const Fridge=lazy(()=>import('./Fridge'));
 const Places=lazy(()=>import('./Places'));
+const Groups=lazy(()=>import('./Groups'));
 const SafetyPlan=lazy(()=>import('./SafetyPlan'));
 const QuickAdd=lazy(()=>import('./QuickAdd'));
 const Chores=lazy(()=>import('./Chores'));
@@ -141,6 +142,7 @@ const menu = [
   {id:'meeting',icon:MessagesSquare},
   {id:'fridge',icon:Refrigerator},
   {id:'places',icon:MapPin},
+  {id:'groups',icon:UsersRound},
   {id:'board',icon:MessageSquareText},
   {id:'cards',icon:Ticket},
   {id:'purchases',icon:PackageCheck},
@@ -1229,6 +1231,7 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='occasions'&&<Occasions client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/>}
         {tab==='waste'&&<Waste client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='staff'&&<Staff client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='groups'&&<Groups client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='places'&&<Places client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
         {tab==='fridge'&&<Fridge client={client} demo={demo} user={user} homeId={activeHomeId} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onNavigate={changePage}/>}
         {tab==='meeting'&&<Meeting client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} onNavigate={changePage} onNotify={notify}/>}

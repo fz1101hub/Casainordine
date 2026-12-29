@@ -551,6 +551,9 @@ jobs:
       - name: Importare un calendario
         timeout-minutes: 4
         run: node scripts/prove-calendario-importato.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Spese di gruppo
+        timeout-minutes: 4
+        run: node scripts/prove-spese-gruppo.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Correzioni dell'audit di Natale (Indietro, errori, telefono, sola lettura)
         timeout-minutes: 4
         run: node scripts/prove-audit-natale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)

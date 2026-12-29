@@ -190,3 +190,9 @@
 [data-look=taccuino] .place-inside{border-left-color:var(--marker)}
 [data-look=taccuino] .place-box>.place-line .extra-pill{background:var(--note-yellow);color:var(--ink);border-radius:2px}
 }
+/* Spese di gruppo */
+@media screen{
+[data-look=taccuino] .group{border-color:var(--rule);border-radius:3px;background:var(--grain),var(--sheet);box-shadow:var(--shadow)}
+[data-look=taccuino] :is(.group-body,.group-moves li,.group-costs>li,.group-each li){border-color:var(--rule)}
+[data-look=taccuino] :is(.group-people,.group-who){border-color:var(--rule);border-radius:3px}
+}
