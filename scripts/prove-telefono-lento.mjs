@@ -76,13 +76,13 @@ const firstJs = inPhase('prima').filter(r => r.type === 'Script');
 Object.assign(results.primaVisita, { jsKB: kb(firstJs), jsFile: firstJs.length, cssKB: kb(inPhase('prima').filter(r => r.type === 'Stylesheet')), fontKB: kb(inPhase('prima').filter(r => r.type === 'Font')), lavoriLunghi: await longTasks() });
 check(results.primaVisita.jsKB <= JS_BUDGET_KB, `prima visita: JavaScript ${results.primaVisita.jsKB} KB compressi (limite ${JS_BUDGET_KB} KB)`);
 
-// 2. Accesso: quando compare il cruscotto con le bollette.
+// 2. Accesso: quando compare il cruscotto con le bollette (l'elenco, o il foglietto con quante sono aperte).
 t0 = start('accesso');
 await page.locator('input[type=email]').fill(mario.email);
 await page.locator('input[type=password]').fill(mario.password);
 await page.locator('.auth-card form button.btn-primary').click();
 await page.locator('nav .nav-group-head').first().waitFor({ timeout: 120000 });
-const shown = await page.waitForFunction(() => /GasNord|Lumen Casa|FibraVeloce/.test(document.querySelector('main')?.innerText || ''), null, { timeout: 120000 }).then(() => true, () => false);
+const shown = await page.waitForFunction(() => /GasNord|Lumen Casa|FibraVeloce/.test(document.querySelector('main')?.innerText || '') || /[1-9]\d* apert/.test(document.querySelector('.home3-tile-bills')?.innerText || ''), null, { timeout: 120000 }).then(() => true, () => false);
 results.accesso = { cruscotto: Date.now() - t0 };
 await page.waitForLoadState('networkidle').catch(() => {});
 await page.waitForTimeout(1500);
@@ -94,7 +94,7 @@ check(!duplicates('accesso').length, `accesso: nessun dato chiesto due volte ${d
 t0 = start('seconda');
 await page.reload({ waitUntil: 'commit' });
 await page.locator('nav .nav-group-head').first().waitFor({ timeout: 120000 });
-const shownAgain = await page.waitForFunction(() => /GasNord|Lumen Casa|FibraVeloce/.test(document.querySelector('main')?.innerText || ''), null, { timeout: 120000 }).then(() => true, () => false);
+const shownAgain = await page.waitForFunction(() => /GasNord|Lumen Casa|FibraVeloce/.test(document.querySelector('main')?.innerText || '') || /[1-9]\d* apert/.test(document.querySelector('.home3-tile-bills')?.innerText || ''), null, { timeout: 120000 }).then(() => true, () => false);
 results.secondaVisita = { cruscotto: Date.now() - t0 };
 await page.waitForLoadState('networkidle').catch(() => {});
 await page.waitForTimeout(1500);
