@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const workflow = readFileSync(new URL('../.github/workflows/tests.yml', import.meta.url), 'utf8');
-const accessJob = workflow.slice(workflow.indexOf('\n  accesso:'), workflow.indexOf('\n  database:'));
+// Le lingue sono in un lavoro a parte, subito prima di «accesso» (giro 23).
+const accessJob = workflow.slice(workflow.indexOf('\n  lingue-accesso:'), workflow.indexOf('\n  database:'));
 const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts;
 const browserTests = readdirSync(new URL('../scripts/', import.meta.url))
   .filter(name => /^prove-.*\.mjs$/.test(name))
@@ -17,7 +18,7 @@ test('ci sono le prove con accesso attese', () => {
     assert.ok(browserTests.includes(name), `manca scripts/${name}`);
 });
 
-test('ogni prova con accesso gira nel lavoro «accesso» della CI', () => {
+test('ogni prova con accesso gira nei lavori «lingue-accesso» e «accesso» della CI', () => {
   assert.ok(accessJob.length > 100, 'lavoro «accesso» non trovato');
   for (const name of browserTests) assert.match(accessJob, new RegExp(`node scripts/${name.replace('.', '\\.')} http://localhost:3000`), `${name} non gira nella CI`);
 });
