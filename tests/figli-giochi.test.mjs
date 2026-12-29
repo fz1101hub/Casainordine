@@ -53,3 +53,7 @@ test('sfide: contano i passi di tutti, il giorno del traguardo, il tempo che res
   assert.equal(normalizeChallenge({ title: 'x', goal: '2.5', starts_on: TODAY }).error, 'challenges.error.goal'); assert.equal(normalizeChallenge({ title: 'x', goal: '3', starts_on: TODAY, ends_on: '2026-12-01' }).error, 'challenges.error.dates'); assert.equal(normalizeStep({ amount: 1, on_date: '2026-12-30' }, walks, TODAY).error, 'challenges.error.day'); assert.equal(normalizeStep({ amount: 1, on_date: '2026-12-19' }, walks, TODAY).error, 'challenges.error.day'); assert.equal(normalizeStep({ amount: 0, on_date: TODAY }, walks, TODAY).error, 'challenges.error.amount');
   for (const [k, goal] of CHALLENGE_IDEAS) assert.ok(it[`challenges.idea.${k}`] && it[`challenges.unit.${k}`] && goal > 0, k);
 });
+test('al massimo della lunghezza, con tutte le lettere accentate, passi e foglietti stanno nei limiti del database', () => {
+  const bytes = value => Buffer.byteLength(JSON.stringify(value).replaceAll('":', '": ').replaceAll(',"', ', "')), long = 'è'.repeat(500);
+  assert.ok(bytes(normalizeSkill({ child: 'L', title: 'T', steps: Array(30).fill(long).join('\n') }, [], () => ID).value.steps.map(s => ({ ...s, done_on: TODAY }))) <= 8000); assert.ok(bytes(normalizeHunt({ title: 'T', stops: Array.from({ length: 30 }, () => ({ clue: long, place: long })) }).value.stops) <= 20000);
+});
