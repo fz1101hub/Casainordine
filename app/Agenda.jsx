@@ -12,12 +12,15 @@ import { AGENDA_GROUPS, AGENDA_KINDS, AGENDA_LATE_DAYS, agendaShown, agendaKinds
 import { loadHousehold } from '../lib/household-sources.mjs';
 import { agendaTitle, agendaExtra } from '../lib/agenda-text.mjs';
 import WeeklySheet from './WeeklySheet';
+import { Stickies, useStickies } from './Stickies';
 
 const MISSING = new Set(['42P01', 'PGRST205', '42703']);
 const EMPTY = {};
 const KINDS_KEY = 'casainordine-agenda-kinds';
 
-function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', onOpen = () => {}, onNotify = () => {} }) {
+function Agenda({ client, demo, user, homeId, canWrite = false, members = [], former = [], demoData = null, spaceName = '', onOpen = () => {}, onNotify = () => {} }) {
+  // Foglietti attaccati ai giorni (app/Stickies.jsx).
+  const stickies = useStickies({ client, demo, user, homeId, canWrite, members, former, about: 'day', onNotify });
   const { t: tr, date, locale } = useLanguage();
   // Nomi delle scadenze fiscali, dei tipi di documento e dei rifiuti: dizionari delle loro sezioni.
   const taxTexts = useSection('taxes'), docTexts = useSection('iddocs'), wasteTexts = useSection('waste');
@@ -110,11 +113,12 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
       {item.late && <span className="extra-pill agenda-late-pill">{tr('agenda.late')}</span>}
     </button>
   </li>;
-  const DayList = ({ iso }) => {
+  const dayList = iso => {
     const list = days.get(iso) || [];
-    return <section className={`agenda-day${iso === today ? ' agenda-today' : ''}`} aria-label={date(iso, { weekday: 'long', day: 'numeric', month: 'long' })}>
+    return <section key={iso} className={`agenda-day${iso === today ? ' agenda-today' : ''}`} aria-label={date(iso, { weekday: 'long', day: 'numeric', month: 'long' })}>
       <h3><span>{weekday(iso)}</span> {date(iso, { day: 'numeric', month: 'short' })}{iso === today && <small> · {tr('agenda.today')}</small>}</h3>
       {list.length ? <ul>{list.map(item => <Item key={item.id} item={item} />)}</ul> : <p className="muted">{tr('agenda.emptyDay')}</p>}
+      <Stickies stickies={stickies} about="day" on={iso} name={date(iso, { weekday: 'long', day: 'numeric', month: 'long' })} />
     </section>;
   };
   // Foglio della settimana: la settimana mostrata (nel mese, quella del giorno scelto); si stampa e sparisce.
@@ -158,7 +162,7 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
     </div>
     {late.length > 0 && range.from <= today && <section className="panel agenda-late-box"><h2>{tr('agenda.lateTitle')}</h2><ul>{late.map(item => <Item key={item.id} item={item} showDate />)}</ul></section>}
     {view === 'week'
-      ? <div className="agenda-week">{weeks[0].map(iso => <DayList key={iso} iso={iso} />)}</div>
+      ? <div className="agenda-week">{weeks[0].map(iso => dayList(iso))}</div>
       : <div className="agenda-month-wrap">
         <table className="agenda-month">
           <thead><tr>{weeks[0].map(iso => <th key={iso} scope="col">{weekday(iso)}</th>)}</tr></thead>
@@ -173,7 +177,7 @@ function Agenda({ client, demo, user, homeId, demoData = null, spaceName = '', o
             </td>;
           })}</tr>)}</tbody>
         </table>
-        <DayList iso={selected >= range.from && selected <= range.to ? selected : range.first} />
+        {dayList(selected >= range.from && selected <= range.to ? selected : range.first)}
       </div>}
     {printing && <WeeklySheet sheet={printing} spaceName={spaceName} titleOf={titleOf} detailOf={detailOf} />}
   </div>;

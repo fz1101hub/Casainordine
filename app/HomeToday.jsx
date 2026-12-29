@@ -48,7 +48,7 @@ export default function HomeToday({ client, demo, user, homeId, canWrite, refres
 
   const day = iso => date(iso, { weekday: 'short', day: 'numeric', month: 'short' });
   const detail = item => {
-    if (item.kind === 'note') return tr('home.today.note');
+    if (item.kind === 'note') return item.about === 'day' ? (item.about_on === today ? tr('sticky.forToday') : tr('sticky.forDay', { date: day(item.about_on) })) : item.about ? tr('sticky.about', { what: item.about_label || tr('nav.shopping') }) : tr('home.today.note');
     if (item.when) return tr('home.today.' + item.when, { date: day(item.date) });
     const mine = item.kind === 'chore' && item.chore.people?.[item.chore.turn]?.user_id === user?.id;
     return [mine ? tr('home.today.yourTurn') : agendaExtra(item, tr), ['allowance', 'voucher', 'purchase', 'fine'].includes(item.kind) && item.cents > 0 ? money(item.cents / 100) : '', item.time, item.place, item.group === 'soon' || item.group === 'late' ? day(item.date) : ''].filter(Boolean).join(' · ');
