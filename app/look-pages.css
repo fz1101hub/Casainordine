@@ -165,7 +165,7 @@
 [data-look=taccuino] .breaks-pick{border-radius:3px;background:var(--grain),var(--t-bg-ffffff);border-color:var(--rule)}
 [data-look=taccuino] .breaks-pick.active{background:var(--grain),var(--note-green);border-color:transparent;box-shadow:var(--shadow);color:var(--text)}
 [data-look=taccuino] .breaks-days li{border-color:var(--rule)}
-[data-look=taccuino] .lesson{box-shadow:0 1px 2px var(--line)}
+[data-look=taccuino] .lesson{box-shadow:inset 3px 0 0 currentColor,0 1px 2px var(--line)}
 [data-look=taccuino] .lesson-next{border:0;border-radius:2px;background:var(--grain),var(--note-yellow);box-shadow:var(--shadow);padding:.9rem 1.1rem}
 [data-look=taccuino] .lesson-next :is(small,li>span){color:var(--text)}
 [data-look=taccuino] .lesson-grade{font-size:24px;color:var(--accent)}
