@@ -2,7 +2,7 @@
 // La nostra linea del tempo (scelta dell'utente del 29 dicembre 2026, giro 26; migrate_v134): anno per anno, quello che c'è già
 // nell'app (viaggi, lavori, decisioni, nascite, esami, traguardi) e i momenti scritti a mano. lib/timeline.mjs.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Baby, Flag, GraduationCap, Hammer, Info, Luggage, Milestone, PawPrint, Pencil, PiggyBank, Plus, Sparkles, Star, Trash2, Trophy, Vote } from 'lucide-react';
+import { Baby, GraduationCap, Hammer, Info, Luggage, Milestone, PawPrint, Pencil, PiggyBank, Plus, Sparkles, Star, Trash2, Trophy, Vote } from 'lucide-react';
 import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { useSpaceRows } from './use-space-rows';
 import { useLatestRequest } from './use-stable';
@@ -10,7 +10,7 @@ import { todayRome } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
 import { MOMENT_LIMITS as L, TIMELINE_TYPES, aroundToday, byYear, normalizeMoment, timelineItems } from '../lib/timeline.mjs';
 
-const ICONS = { moment: Star, trip: Luggage, project: Hammer, decision: Vote, birth: Baby, exam: GraduationCap, skill: Sparkles, challenge: Trophy, goal: PiggyBank, pet: PawPrint, home: Flag }, YEARS = 4;
+const ICONS = { moment: Star, trip: Luggage, project: Hammer, decision: Vote, birth: Baby, exam: GraduationCap, skill: Sparkles, challenge: Trophy, goal: PiggyBank, pet: PawPrint }, YEARS = 4;
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 function TimelineSection({ client, demo, user, homeId, canWrite, onNavigate = () => {}, onNotify = () => {} }) {
   const { t: tr, date } = useLanguage(), rows = useSpaceRows({ client, demo, user, homeId, canWrite, onNotify, tr, table: 'home_moments' }), { writable, missing } = rows, today = todayRome(), [data, setData] = useState(demo ? {} : null), [failed, setFailed] = useState(false), [form, setForm] = useState(null), [off, setOff] = useState([]), [years, setYears] = useState(YEARS), begin = useLatestRequest(), userId = user?.id;
