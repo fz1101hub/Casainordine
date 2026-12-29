@@ -1068,7 +1068,10 @@ export default function MainApp({initialRecovery=false}) {
   const [quick,setQuick]=useState(null),[quickVersion,setQuickVersion]=useState(0);
   function openQuick(text=''){if(!canWrite){notify(tr('v32.feedback.30'),{error:true});return;}setQuick({text});}
   // Una scadenza non capita resta vuota, da scrivere: mai quella proposta di solito (fra sette giorni).
-  function quickBill(values){setForm({...billDefault,...values});setModal('bill');}
+  // Dette più bollette insieme (app/QuickAdd.jsx): chiuso un modulo si apre la prossima.
+  const billQueue=useRef([]);
+  function quickBill(values,rest=[]){billQueue.current=rest;setForm({...billDefault,...values});setModal('bill');}
+  useEffect(()=>{if(!modal&&billQueue.current.length){const [next,...rest]=billQueue.current;quickBill(next,rest);}},[modal]);
   function quickAdded(target){if(target!==tab||!dirtyForms(document.querySelector('main')).length)setQuickVersion(v=>v+1);}
   // Avviso modifiche non salvate (lib/unsaved.mjs): prima di cambiare pagina o casa, o di uscire.
   useEffect(()=>installUnsavedTracking(),[]);

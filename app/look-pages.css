@@ -31,6 +31,27 @@
 :root{--sticky-paper:#fbe9ae;--sticky-ink:#3b3320;--sticky-line:#927b3c;--sticky-heart:#b03a24}
 @media screen{:root[data-theme=dark]{--sticky-paper:#d8b768;--sticky-ink:#2c2312;--sticky-line:#6d5726;--sticky-heart:#8e2413}}
 @media print{.sticky-add,.sticky-buttons,.sticky-form{display:none!important}}
+/* Aggiunta a voce e più cose insieme (app/QuickAdd.jsx) */
+.quick-say{display:flex;align-items:flex-end;gap:10px}
+.quick-say .extra-field{flex:1;min-width:0}
+.quick-mic{flex:none;display:flex;align-items:center;justify-content:center;width:54px;height:54px;border:0;border-radius:50%;background:var(--green);color:var(--t-fg-ffffff)}
+.quick-mic.listening{animation:quick-listen 1.6s ease-in-out infinite}
+@keyframes quick-listen{50%{outline:7px solid var(--green-tint)}}
+@media(prefers-reduced-motion:reduce){.quick-mic.listening{animation:none;outline:5px solid var(--green-tint)}}
+.quick-heard{margin:0;font-size:15px;line-height:1.4;color:var(--muted)}
+.quick-heard:empty{display:none}
+.quick-dialog>.btn-primary:last-child{position:sticky;bottom:0;flex:none;min-height:48px;font-size:15px}
+.quick-many-title{font-size:16px;margin:4px 0 0}
+.quick-many{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.quick-one{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.quick-one-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.quick-one-head label{display:flex;align-items:center;gap:11px;flex:1;min-width:0;min-height:44px;cursor:pointer}
+.quick-one-head input{flex:none;width:21px;height:21px;margin:0;accent-color:var(--green)}
+.quick-one-head label>svg{flex:none;color:var(--green-dark)}
+.quick-one-head b{display:block;font-size:15px;overflow-wrap:anywhere}
+.quick-one-head small{font-size:13px;color:var(--muted)}
+.quick-one.skipped b{text-decoration:line-through;color:var(--muted)}
+.quick-one-body{display:flex;flex-direction:column;gap:.8rem;border-top:1px solid var(--line);margin-top:8px;padding-top:12px}
 @media screen{
 /* Aspetto «Taccuino». Agenda: una pagina con la spirale, la data a margine e una riga per cosa */
 [data-look=taccuino] .agenda{display:flex;flex-direction:column;gap:0}
@@ -88,6 +109,13 @@
 [data-look=taccuino] .sticky-form{transform:none}
 [data-look=taccuino][data-tape=many] .stickies li::before{content:'';position:absolute;top:-9px;left:14px;width:46px;height:19px;background:url(/look/nastro-carta.webp) center/100% 100% no-repeat;transform:rotate(-3deg);pointer-events:none}
 [data-look=taccuino] .sticky-add{border-color:transparent;padding-left:4px}
+
+[data-look=taccuino] .quick-dialog{border-radius:8px;background:var(--grain),var(--surface)}
+[data-look=taccuino] .quick-one{border-color:transparent;border-radius:3px;background:var(--grain),var(--note-yellow);box-shadow:var(--shadow)}
+[data-look=taccuino] .quick-one:nth-child(3n+2){background:var(--grain),var(--note-green)}
+[data-look=taccuino] .quick-one:nth-child(3n){background:var(--grain),var(--note-blue)}
+[data-look=taccuino] .quick-one small{color:var(--text)}
+[data-look=taccuino] .quick-one .quick-type{background:var(--surface)}
 
 /* Lista della spesa: un foglio a righe, tenuto dal nastro */
 .shopping-sheet{position:relative}
