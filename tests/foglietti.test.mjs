@@ -8,7 +8,7 @@ import { RESTORE_ORDER, prepareRows } from '../lib/backup-restore.mjs';
 const B = '20000000-0000-4000-8000-000000000001';
 
 test('a che cosa si attacca: giorno, bolletta, spesa; niente a metà', () => {
-  assert.deepEqual(NOTE_ABOUT, ['day', 'bill', 'shopping', 'lesson', 'chore', 'task', 'trip']);
+  assert.deepEqual(NOTE_ABOUT, ['day', 'bill', 'shopping', 'lesson', 'chore', 'task', 'trip', 'meal', 'event']);
   assert.deepEqual(aboutFields({ about: 'day', on: '2027-01-14' }), { about: 'day', about_id: null, about_on: '2027-01-14', about_label: '', until_on: '2027-01-14' });
   assert.deepEqual(aboutFields({ about: 'bill', id: B, label: 'Bolletta della luce' }), { about: 'bill', about_id: B, about_on: null, about_label: 'Bolletta della luce' });
   assert.equal(aboutFields({ about: 'bill', id: B, label: 'x'.repeat(300) }).about_label.length, 120);

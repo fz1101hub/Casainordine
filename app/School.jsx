@@ -22,6 +22,8 @@ import { EVENT_KINDS, REMIND_DAYS, SCHOOL_LIMITS, WEEKDAYS, dayOf, eventGroups, 
 const ShiftProblems = lazyPart(() => import('./ShiftProblems'));
 // Le lezioni ora per ora e gli esami (29 dicembre 2026, giro 22).
 const Lessons = lazyPart(() => import('./Lessons'));
+// I compiti (29 dicembre 2026, giro 24).
+const Homework = lazyPart(() => import('./Homework'));
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 const blankStudent = () => ({ id: null, name: '', school: '', class_name: '', contact: '', term_start: '', term_end: '', level: 'school', course: '', notes: '' });
@@ -111,6 +113,15 @@ function SchoolSection({ client, demo, user, homeId, canWrite, members = [], for
     if (failed(error)) return undefined;
     put('events', rows); setForm(null); onNotify(tr('school.saved', { title: result.value.title })); return undefined;
   }); };
+  // Le verifiche lette dal registro insieme ai compiti (HomeworkSheet.jsx).
+  async function addTests(student_id, list) {
+    // «Verifica: Scienze: sulle cellule», non due volte la parola «verifica».
+    const label = tr('school.kind.test').toLowerCase(), short = text => { const [first, ...rest] = text.split(' '); return rest.length && first.toLowerCase().replace(/[:.]$/, '') === label ? rest.join(' ') : text; };
+    const values = []; for (const t of list) { const result = normalizeEvent({ kind: 'test', title: [t.subject, short(t.title)].filter(Boolean).join(': ').slice(0, SCHOOL_LIMITS.eventTitle), on_date: t.due_on, remind_days: '1' }); if (result.error) { refuse(result.error); return false; } values.push(result.value); }
+    if (data.events.filter(e => e.student_id === student_id).length + values.length > SCHOOL_LIMITS.events) { refuse('school.error.limit'); return false; }
+    const { data: rows, error } = demo ? { data: values.map(v => ({ ...v, id: uid(), student_id, done_on: null })) } : await client.from('home_student_events').insert(values.map(v => ({ ...v, student_id, done_on: null }))).select('*'); if (failed(error)) return false;
+    put('events', rows); return true;
+  }
   // Il cambio di un giorno; uguale al solito, non serve più.
   async function setRide(item, value) {
     const usual = !value || (value.takes === (item.slot.takes || '') && value.collects === (item.slot.collects || ''));
@@ -263,6 +274,7 @@ function SchoolSection({ client, demo, user, homeId, canWrite, members = [], for
           <button type="button" className="icon-button" aria-label={tr('school.nextWeek')} title={tr('school.nextWeek')} onClick={() => setWeek(w => addDaysISO(w, 7))}><ChevronRight size={18} /></button></div></div>
         <div className="school-days">{days.filter(d => d.items.length || new Date(`${d.iso}T12:00:00Z`).getUTCDay() % 6 !== 0).map(d => <div key={d.iso} className={d.iso === today ? 'school-day school-today' : 'school-day'}><h3>{date(d.iso, { weekday: 'long', day: 'numeric', month: 'short' })}{d.iso === today && <> <span className="extra-pill">{tr('school.today')}</span></>}</h3>
           {d.items.length ? <ul className="school-list">{d.items.map(weekItem)}</ul> : <p className="muted">{tr('school.nothing')}</p>}</div>)}</div></section>}
+      {students.length > 0 && <Homework client={client} demo={demo} students={shown} events={data.events} today={today} writable={writable} onTests={addTests} onNotify={onNotify} />}
       {students.length > 0 && <Lessons client={client} demo={demo} user={user} homeId={homeId} members={members} former={former} students={shown} slots={data.slots} events={data.events} week={week} today={today} writable={writable} onStudent={row => put('students', [row])} onExam={newExam} onGrade={setGrade} onNotify={onNotify} />}
       {students.length > 0 && <ShiftProblems client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} week={week} sources={data} homes={homes} onRide={(item, value) => saving(() => setRide(item, value))} onNavigate={onNavigate} onNotify={onNotify} />}
       <div className="extra-buttons"><button type="button" className="btn btn-soft" onClick={() => onNavigate('custody')}><House size={16} /> {tr('nav.custody')}</button></div>

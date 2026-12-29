@@ -57,7 +57,9 @@ try {
   await radio('dark').check();
   check(await theme(page) === 'dark' && await lightness(page) < 0.15, 'scelto Scuro: pagina scura');
   await page.emulateMedia({ media: 'print' });
-  check(await lightness(page) > 0.85, `in stampa la pagina resta chiara (luminosità ${(await lightness(page)).toFixed(2)})`);
+  // Senza sfondo si vede la carta (così un foglio in più non si riempie di colore): conta che la scritta sia scura.
+  const paper = await page.evaluate(() => { const light = value => { const c = value.match(/\d+(\.\d+)?/g).map(Number); return c[3] === 0 ? 1 : (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255; }, look = e => getComputedStyle(e); return { ground: Math.min(light(look(document.documentElement).backgroundColor), light(look(document.body).backgroundColor)), ink: light(look(document.body).color) }; });
+  check(paper.ground > 0.85 && paper.ink < 0.4, `in stampa la pagina resta chiara, con la scritta scura (${paper.ground.toFixed(2)}, ${paper.ink.toFixed(2)})`);
   await page.emulateMedia({ media: 'screen' });
 
   // 4. Come il dispositivo: niente scelta salvata, e il cambio del dispositivo si vede subito.

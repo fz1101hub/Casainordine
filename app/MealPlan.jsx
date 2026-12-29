@@ -15,6 +15,7 @@ import { notifyDeleted } from './use-undo-delete';
 import { titleKey } from '../lib/stock.mjs';
 import { foodForWeek } from '../lib/food.mjs';
 import { useFamilyDay } from './use-family-day';
+import { Stickies, StickyAction, hasStickies, useStickies } from './Stickies';
 import { hasFamilyDay, tableOn } from '../lib/family-day.mjs';
 import { MEAL_SLOTS, MEAL_LIMITS, weekStart, weekDays, mealsOfDay, shoppingNeeds, quantityText, copyWeek, recentDishes, normalizeMeal } from '../lib/meals.mjs';
 
@@ -24,9 +25,11 @@ const blank = (day, slot = 'dinner') => ({ id: null, on_date: day, slot, title: 
 
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
-function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], onShoppingChanged = () => {}, onNotify = () => {} }) {
+function MealPlanSection({ client, demo, user, homeId, canWrite, members = [], former = [], shopping = [], onShoppingChanged = () => {}, onNotify = () => {} }) {
   const { t: tr, date, locale } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
+  // Foglietti attaccati a un pasto (app/Stickies.jsx): «tira fuori il ragù dal freezer».
+  const stickies = useStickies({ client, demo, user, homeId, canWrite, members, former, about: 'meal', onNotify });
   const today = todayRome();
   const [monday, setMonday] = useState(() => weekStart(todayRome()));
   const [meals, setMeals] = useState([]), [stock, setStock] = useState([]);
@@ -212,8 +215,10 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, shopping = [], 
             {!list.length ? <small className="muted">{tr('meals.dayEmpty')}</small> : <ul>{list.map(meal => <li key={meal.id}>
               <div><span className="meal-slot">{tr('meals.slot.' + meal.slot)}</span> <b>{meal.title}</b>
                 {meal.ingredients?.length > 0 && <small>{ingredientsText(meal)}</small>}
-                {meal.notes && <small>{meal.notes}</small>}</div>
+                {meal.notes && <small>{meal.notes}</small>}
+                {hasStickies(stickies, { about: 'meal', id: meal.id }) && <Stickies stickies={stickies} about="meal" id={meal.id} label={meal.title} name={meal.title} button={false} />}</div>
               {writable && <span className="extra-buttons">
+                <StickyAction stickies={stickies} about="meal" id={meal.id} name={`${meal.title}, ${day(meal.on_date)}`} className="icon-button" />
                 <button type="button" className="icon-button" aria-label={tr('meals.editAria', { title: meal.title, day: day(meal.on_date) })} title={tr('meals.edit')} onClick={() => openForm({ ...meal, ingredients: [...(meal.ingredients || []).map(i => ({ name: i.name, qty: i.qty || '' })), { name: '', qty: '' }] })}><Pencil size={15} /></button>
                 <button type="button" className="icon-button danger" aria-label={tr('meals.deleteAria', { title: meal.title, day: day(meal.on_date) })} title={tr('meals.delete')} onClick={() => remove(meal)}><Trash2 size={15} /></button>
               </span>}

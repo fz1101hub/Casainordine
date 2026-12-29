@@ -15,11 +15,14 @@ import { selectAll, selectIn } from '../lib/select-all.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
 import { memberName } from '../lib/member-names.mjs';
+import { Stickies, StickyAction, hasStickies, useStickies } from './Stickies';
 import { NOTE_LIMITS, normalizeNote, noteShown, noteStart, readersOf, sortNotes } from '../lib/board.mjs';
 import { EVENT_LIMITS, EVENT_REMIND, EVENT_REPEATS, clock, eventLists, normalizeEvent } from '../lib/family-events.mjs';
 
 // Film, libri, ristoranti e gite da provare: app/Wishes.jsx (migrate_v121).
 const Wishes = lazyPart(() => import('./Wishes'));
+// Importare un calendario .ics (giro 24): sta anche nell'Agenda.
+const CalendarImport = lazyPart(() => import('./CalendarImport'));
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 const EMPTY = { events: [], notes: [], reads: [] };
@@ -36,10 +39,11 @@ function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [
   const day = iso => date(iso, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   const when = stamp => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(stamp));
 
-  const load = useCallback(async () => {
+  // quiet: si rilegge senza svuotare la pagina (un foglietto attaccato a un evento).
+  const load = useCallback(async options => {
     const fresh = beginLoad();
     if (demo || !client || !user?.id) { setLoading(false); return; }
-    setLoading(true);
+    if (options?.quiet !== true) setLoading(true);
     const all = table => selectAll(count => { const q = client.from(table).select('*', count ? { count: 'exact' } : undefined); return (homeId ? q.eq('home_id', homeId) : q.eq('user_id', user.id).is('home_id', null)).order('id'); });
     const [events, notes] = await Promise.all([all('home_events'), all('home_notes')]), ids = (notes.data || []).map(n => n.id);
     const reads = homeId && ids.length ? await selectIn((part, count) => client.from('home_note_reads').select('id,note_id,user_id,read_at', count ? { count: 'exact' } : undefined).in('note_id', part).order('id'), ids) : { data: [] };
@@ -51,6 +55,8 @@ function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setMissing(null); setData(EMPTY); setForm(null); setEditing(null); setDraft(blankNote()); load(); }, [load]);
 
+  // Foglietti attaccati a un evento (app/Stickies.jsx): sono messaggi della bacheca, qui sopra e accanto all'evento.
+  const stickies = useStickies({ client, demo, user, homeId, canWrite, members, former, about: 'event', onNotify, onChange: () => load({ quiet: true }) }), restick = note => { if (note?.about === 'event') stickies.load(); };
   const notes = useMemo(() => sortNotes(data.notes), [data.notes]), shown = notes.filter(n => noteShown(n, today)), expired = notes.filter(n => !noteShown(n, today));
   const events = useMemo(() => eventLists(data.events, today), [data.events, today]);
   const failed = error => { if (error) onNotify(friendlyError(error, tr), { error: true }); return Boolean(error); };
@@ -75,7 +81,7 @@ function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [
     if (result.error) { onNotify(tr(result.error, { max: NOTE_LIMITS.body }), { error: true }); return; }
     const { data: row, error } = await write('home_notes', 'notes', note.id, result.value);
     if (failed(error)) return;
-    put('notes', row); setEditing(null); onNotify(tr('board.saved', { title: noteStart(row.body, 40) }));
+    put('notes', row); restick(row); setEditing(null); onNotify(tr('board.saved', { title: noteStart(row.body, 40) }));
   }); };
   const pin = note => saving(async () => {
     const { data: row, error } = await write('home_notes', 'notes', note.id, { pinned: !note.pinned });
@@ -85,13 +91,13 @@ function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [
     const { data: row, error } = demo ? { data: { id: uid(), note_id: note.id, user_id: me } } : await client.from('home_note_reads').insert({ note_id: note.id, user_id: user.id }).select('id,note_id,user_id,read_at').single();
     // Già segnato da un altro dispositivo: va bene così.
     if (error?.code === '23505') { load(); return; }
-    if (!failed(error)) put('reads', row);
+    if (!failed(error)) { put('reads', row); restick(note); }
   });
   async function remove(table, key, row, title, question) {
     if (!(await askConfirm(question, { danger: true, confirmLabel: tr('board.delete') }))) return;
     if (!demo) { const { data: gone, error } = await client.from(table).delete().eq('id', row.id).select('id'); if (failed(error)) return; if (!gone?.length) { onNotify(tr('v32.flow.changedByOther'),{error:true}); load(); return; } }
     const before = data;
-    setData(d => ({ ...d, [key]: d[key].filter(x => x.id !== row.id), reads: d.reads.filter(r => r.note_id !== row.id) })); setForm(null); setEditing(null);
+    setData(d => ({ ...d, [key]: d[key].filter(x => x.id !== row.id), reads: d.reads.filter(r => r.note_id !== row.id) })); setForm(null); setEditing(null); if (table === 'home_notes') restick(row);
     await notifyDeleted({ client, demo, table, id: row.id, title, message: tr('board.deleted', { title }), tr, onNotify, reload: load, restore: () => setData(before) });
   }
   const options = (value, set) => <div className="board-options"><label className="extra-toggle"><input type="checkbox" checked={value.pinned} onChange={e => set({ pinned: e.target.checked })} />{tr('board.pin')}</label>
@@ -141,8 +147,9 @@ function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [
       {e.people?.length > 0 && <small><Users size={13} aria-hidden="true" /> {e.people.join(', ')}</small>}
       {e.place && <small><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.place)}`} target="_blank" rel="noopener noreferrer"><MapPin size={13} aria-hidden="true" /> {e.place}</a></small>}
       {e.notes && <small>{e.notes}</small>}</div>
-    {writable && <div className="extra-buttons"><button type="button" className="icon-button" aria-label={tr('board.editNamed', { title: e.title })} title={tr('board.edit')} onClick={() => openForm(e)}><Pencil size={16} /></button>
+    {writable && <div className="extra-buttons"><StickyAction stickies={stickies} about="event" id={e.id} name={e.title} className="icon-button" /><button type="button" className="icon-button" aria-label={tr('board.editNamed', { title: e.title })} title={tr('board.edit')} onClick={() => openForm(e)}><Pencil size={16} /></button>
       <button type="button" className="icon-button danger" aria-label={tr('board.deleteNamed', { title: e.title })} title={tr('board.delete')} onClick={() => remove('home_events', 'events', e, e.title, tr(e.repeats === 'none' ? 'board.deleteConfirm' : 'board.deleteAllConfirm', { title: e.title }))}><Trash2 size={16} /></button></div>}</div>
+    {hasStickies(stickies, { about: 'event', id: e.id }) && <Stickies stickies={stickies} about="event" id={e.id} label={e.title} name={e.title} button={false} />}
     {form?.id === e.id && eventForm()}</li>; };
 
   return <div className="extra-main board">
@@ -163,6 +170,7 @@ function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [
         {events.past.length > 0 && <details className="board-old"><summary>{tr('board.past', { count: events.past.length })}</summary><ul className="board-list">{events.past.slice(0, 50).map(e => eventRow(e, null))}</ul></details>}
         <button type="button" className="text-link" onClick={() => onOpen('agenda')}>{tr('board.openAgenda')}</button></section>
     </div>)}
+    {!missing && !loading && <CalendarImport client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} onDone={load} onNotify={onNotify} />}
     <Wishes client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} members={members} former={former} onEvent={load} onNotify={onNotify} />
   </div>;
 }

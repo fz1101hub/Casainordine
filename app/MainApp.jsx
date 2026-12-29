@@ -5,7 +5,7 @@ import {Brush,
   Plus, Search, CheckCircle2, CalendarDays, LogOut, ArrowUpRight, TrendingDown,
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
-  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, TentTree, MessagesSquare, Refrigerator, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
+  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, TentTree, MessagesSquare, Refrigerator, MapPin, UsersRound, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
   Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, HousePlus, BriefcaseBusiness, BookOpenText, MessageSquareText, Ticket, Pencil,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
@@ -82,6 +82,8 @@ const Benefits=lazy(()=>import('./Benefits'));
 const Breaks=lazy(()=>import('./Breaks'));
 const Meeting=lazy(()=>import('./Meeting'));
 const Fridge=lazy(()=>import('./Fridge'));
+const Places=lazy(()=>import('./Places'));
+const Groups=lazy(()=>import('./Groups'));
 const SafetyPlan=lazy(()=>import('./SafetyPlan'));
 const QuickAdd=lazy(()=>import('./QuickAdd'));
 const Chores=lazy(()=>import('./Chores'));
@@ -139,6 +141,8 @@ const menu = [
   {id:'household',icon:Users},
   {id:'meeting',icon:MessagesSquare},
   {id:'fridge',icon:Refrigerator},
+  {id:'places',icon:MapPin},
+  {id:'groups',icon:UsersRound},
   {id:'board',icon:MessageSquareText},
   {id:'cards',icon:Ticket},
   {id:'purchases',icon:PackageCheck},
@@ -282,7 +286,7 @@ export default function MainApp({initialRecovery=false}) {
   const [user,setUser] = useState(null), [initializing,setInitializing] = useState(!demo);
   const [data,setData] = useState({bills:[],utilities:[],tasks:[],suppliers:[],summaries:[],profile:null,reminders:[]});
   const [tab,setTab] = useState('dashboard'), [mobile,setMobile] = useState(false);
-  useEffect(()=>{if(new URLSearchParams(window.location.search).has('asset'))setTab('tags')},[]);
+  useEffect(()=>{const q=new URLSearchParams(window.location.search);if(q.has('asset'))setTab('tags');else if(q.has('posto'))setTab('places')},[]);
   const [homes,setHomes] = useState([]),[activeHomeId,setActiveHomeId]=useState(null),[homeMembers,setHomeMembers]=useState([]),[formerMembers,setFormerMembers]=useState([]);
   const homeMembership=homes.find(h=>h.home_id===activeHomeId);
   const canWrite=!activeHomeId||['owner','editor'].includes(homeMembership?.role);
@@ -337,8 +341,8 @@ export default function MainApp({initialRecovery=false}) {
     setHomes(allowed);
     // Si riapre lo spazio usato l'ultima volta su questo dispositivo, se la casa c'è ancora: prima si tornava sempre
     // in «Privato», e quello che si aggiungeva non lo vedeva nessuno (audit del 25 dicembre 2026).
-    // Il QR di un oggetto (?asset=) decide lui lo spazio.
-    const last=homesRead.current||new URLSearchParams(window.location.search).has('asset')?null:readLastSpace(uid);homesRead.current=true;
+    // Il QR di un oggetto (?asset=) o l'etichetta di una scatola (?posto=) decide lui lo spazio.
+    const link=new URLSearchParams(window.location.search),last=homesRead.current||link.has('asset')||link.has('posto')?null:readLastSpace(uid);homesRead.current=true;
     const opening=last&&allowed.some(h=>h.home_id===last)?last:null;
     // I dati di «Privato» ancora in arrivo si scartano (dataSeq): non sono quelli della casa che si apre.
     if(opening){dataSeq.current++;setDataLoaded(false);setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
@@ -1078,7 +1082,8 @@ export default function MainApp({initialRecovery=false}) {
   const billQueue=useRef([]);
   function quickBill(values,rest=[]){billQueue.current=rest;setForm({...billDefault,...values});setModal('bill');}
   useEffect(()=>{if(!modal&&billQueue.current.length){const [next,...rest]=billQueue.current;quickBill(next,rest);}},[modal]);
-  function quickAdded(target){if(target!==tab||!dirtyForms(document.querySelector('main')).length)setQuickVersion(v=>v+1);}
+  // Le sezioni con quickVersion nella chiave si rileggono, e un modulo aperto con dati scritti non si perde: resta la pagina com'è.
+  function quickAdded(){if(tab==='dashboard'||!dirtyForms(document.querySelector('main')).length)setQuickVersion(v=>v+1);}
   // Avviso modifiche non salvate (lib/unsaved.mjs): prima di cambiare pagina o casa, o di uscire.
   useEffect(()=>installUnsavedTracking(),[]);
   // Finestra della bolletta, dell'utenza o dell'attività chiusa per sbaglio (fuori, ×, Esc) con dati scritti:
@@ -1160,10 +1165,11 @@ export default function MainApp({initialRecovery=false}) {
   const assetHandled=useRef(false);
   useEffect(()=>{
     if(!client||!user?.id||assetHandled.current)return;
-    const ref=new URLSearchParams(window.location.search).get('asset');
+    // L'etichetta di una scatola o di un armadio («Dove l'ho messo», lib/places.mjs) funziona allo stesso modo.
+    const query=new URLSearchParams(window.location.search),place=query.get('posto'),ref=place||query.get('asset');
     if(!ref||!/^[0-9a-f-]{36}$/i.test(ref))return;
     let current=true;
-    client.from('maintenance_assets').select('home_id').eq('id',ref).maybeSingle().then(({data:asset,error})=>{
+    client.from(place?'home_places':'maintenance_assets').select('home_id').eq('id',ref).maybeSingle().then(({data:asset,error})=>{
       if(!current||error||!asset)return;
       if(asset.home_id&& !homes.some(h=>h.home_id===asset.home_id))return;
       // Una volta sola: prima ogni ricarica delle case riportava l'utente sulla scheda QR.
@@ -1172,7 +1178,7 @@ export default function MainApp({initialRecovery=false}) {
         setActiveHomeId(asset.home_id||null);
         setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));
       }
-      setTab('tags');
+      setTab(place?'places':'tags');
     });
     return()=>{current=false};
   },[client,user?.id,homes,activeHomeId]);
@@ -1208,7 +1214,7 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='stock'&&<Stock client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='garden'&&<Garden client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='pets'&&<Pets client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
-        {tab==='school'&&<School client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} onNotify={notify} onNavigate={changePage}/>}
+        {tab==='school'&&<School key={'school'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} onNotify={notify} onNavigate={changePage}/>}
         {tab==='shifts'&&<ShiftsPage client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onNavigate={changePage}/>}
         {tab==='custody'&&<Custody client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onNavigate={changePage}/>}
         {tab==='guide'&&<GuestGuide client={client} demo={demo} user={user} homeId={activeHomeId} homeName={homeMembership?.homes?.name||''} canWrite={canWrite} onNotify={notify}/>}
@@ -1226,9 +1232,11 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='occasions'&&<Occasions client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/>}
         {tab==='waste'&&<Waste client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='staff'&&<Staff client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='groups'&&<Groups key={'groups'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='places'&&<Places key={'places'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
         {tab==='fridge'&&<Fridge client={client} demo={demo} user={user} homeId={activeHomeId} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onNavigate={changePage}/>}
-        {tab==='meeting'&&<Meeting client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} onNavigate={changePage} onNotify={notify}/>}
-        {tab==='breaks'&&<Breaks client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
+        {tab==='meeting'&&<Meeting key={'meeting'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} onNavigate={changePage} onNotify={notify}/>}
+        {tab==='breaks'&&<Breaks key={'breaks'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
         {tab==='benefits'&&<Benefits client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onProcedure={wanted=>{setProcedureIntent(wanted);changePage('procedures');}}/>}
         {tab==='iddocs'&&<FamilyDocuments client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onProcedure={wanted=>{setProcedureIntent(wanted);changePage('procedures');}}/>}
         {tab==='agenda'&&<Agenda client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} demoData={demo?{bills:data.bills,tasks:data.tasks}:null} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onOpen={changePage} onNotify={notify}/>}

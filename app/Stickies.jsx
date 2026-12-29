@@ -18,8 +18,8 @@ const READS = 'id,note_id,user_id,read_at,heart', EMPTY = { notes: [], reads: []
 
 const keyOf = ({ about, id = null, on = null }) => [about, id || on || ''].join(':');
 
-export function useStickies({ client, demo, user, homeId, canWrite, members = [], former = [], about, active = true, onNotify = () => {} }) {
-  const { t: tr } = useLanguage(), beginLoad = useLatestRequest(), notify = useStableCallback(onNotify);
+export function useStickies({ client, demo, user, homeId, canWrite, members = [], former = [], about, active = true, onNotify = () => {}, onChange }) {
+  const { t: tr } = useLanguage(), beginLoad = useLatestRequest(), notify = useStableCallback(onNotify), changed = useStableCallback(onChange || (() => {}));
   const [data, setData] = useState(EMPTY), [ready, setReady] = useState(Boolean(demo)), [working, setWorking] = useState(false), [openKey, setOpenKey] = useState('');
   const me = user?.id || 'demo';
   const load = useCallback(async () => {
@@ -40,14 +40,14 @@ export function useStickies({ client, demo, user, homeId, canWrite, members = []
     const failed = error => { if (error) notify(friendlyError(error, tr), { error: true }); return Boolean(error); };
     const saving = async work => { if (working) return false; setWorking(true); try { return await work(); } finally { setWorking(false); } };
     return {
-      about, openKey, setOpenKey, ready, working, me, names, shared: Boolean(homeId), writable: Boolean(demo || canWrite), notes: data.notes, reads: data.reads,
+      about, openKey, setOpenKey, ready, working, me, names, shared: Boolean(homeId), writable: Boolean(demo || canWrite), notes: data.notes, reads: data.reads, load,
       add: (body, target) => saving(async () => {
         const result = normalizeNote({ body }, { today: todayRome() });
         if (result.error) { notify(tr(result.error === 'board.error.long' ? 'sticky.long' : 'sticky.empty', { max: NOTE_LIMITS.body }), { error: true }); return false; }
         const value = { ...result.value, ...aboutFields(target), author: me };
         const { data: row, error } = demo ? { data: { ...value, id: uid(), created_at: new Date().toISOString() } } : await client.from('home_notes').insert({ ...value, user_id: user.id, home_id: homeId || null }).select(NOTE_COLUMNS).single();
         if (failed(error)) return false;
-        setData(d => ({ ...d, notes: [...d.notes, row] })); notify(tr(homeId ? 'sticky.added' : 'sticky.addedAlone')); return true;
+        setData(d => ({ ...d, notes: [...d.notes, row] })); notify(tr(homeId ? 'sticky.added' : 'sticky.addedAlone')); changed(); return true;
       }),
       // «Ho letto» e il cuore stanno nella stessa riga: il cuore dice anche che l'ho letto.
       react: (note, heart) => saving(async () => {
@@ -57,22 +57,22 @@ export function useStickies({ client, demo, user, homeId, canWrite, members = []
         else if (mine) answer = await client.from('home_note_reads').update({ heart }).eq('id', mine.id).select(READS).single();
         else answer = await client.from('home_note_reads').insert({ note_id: note.id, user_id: user.id, heart }).select(READS).single();
         if (answer.error?.code === '23505') { load(); return; }
-        if (!failed(answer.error)) setData(d => ({ ...d, reads: [...d.reads.filter(r => r.id !== answer.data.id), answer.data] }));
+        if (!failed(answer.error)) setData(d => ({ ...d, reads: [...d.reads.filter(r => r.id !== answer.data.id), answer.data] })); changed();
       }),
       remove: note => saving(async () => {
         if (!demo) { const { data: gone, error } = await client.from('home_notes').delete().eq('id', note.id).select('id'); if (failed(error)) return; if (!gone?.length) { notify(tr('v32.flow.changedByOther'), { error: true }); load(); return; } }
         const before = data, title = noteStart(note.body, 40);
-        setData(d => ({ notes: d.notes.filter(n => n.id !== note.id), reads: d.reads.filter(r => r.note_id !== note.id) }));
+        setData(d => ({ notes: d.notes.filter(n => n.id !== note.id), reads: d.reads.filter(r => r.note_id !== note.id) })); changed();
         await notifyDeleted({ client, demo, table: 'home_notes', id: note.id, title, message: tr('sticky.removed', { title }), tr, onNotify: notify, reload: load, restore: () => setData(before) });
       }),
     };
-  }, [about, openKey, ready, working, me, names, homeId, demo, canWrite, data, client, user?.id, tr, notify, load]);
+  }, [about, openKey, ready, working, me, names, homeId, demo, canWrite, data, client, user?.id, tr, notify, load, changed]);
 }
 
-// Il pulsante in mezzo agli altri di una riga (bollette): apre il foglietto da scrivere sotto la riga.
-export function StickyAction({ stickies: s, about, id = null, on = null, name = '' }) {
+// Il pulsante in mezzo agli altri di una riga (bollette, pasti, eventi): apre il foglietto da scrivere sotto la riga.
+export function StickyAction({ stickies: s, about, id = null, on = null, name = '', className = 'action-btn muted-action' }) {
   const { t: tr } = useLanguage(), key = keyOf({ about, id, on });
-  return s.ready && s.writable ? <button type="button" className="action-btn muted-action sticky-action" aria-expanded={s.openKey === key} title={tr('sticky.add')} aria-label={tr('sticky.addNamed', { what: name })} onClick={() => s.setOpenKey(s.openKey === key ? '' : key)}><StickyNote size={16} /></button> : null;
+  return s.ready && s.writable ? <button type="button" className={`${className} sticky-action`} aria-expanded={s.openKey === key} title={tr('sticky.add')} aria-label={tr('sticky.addNamed', { what: name })} onClick={() => s.setOpenKey(s.openKey === key ? '' : key)}><StickyNote size={16} /></button> : null;
 }
 export const hasStickies = (s, target) => s.ready && (s.openKey === keyOf(target) || notesOf(s.notes, target).length > 0);
 

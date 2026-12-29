@@ -87,7 +87,7 @@ try {
   const axeDark = await ui.axe();
   check(!axeDark.length, `axe nel tema scuro: ${axeDark.join(', ') || 'nessun problema'}`);
   await page.emulateMedia({ media: 'print' });
-  const printLight = await page.evaluate(() => { const c = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number); return (c[0] + c[1] + c[2]) / 3 > 200; });
+  const printLight = await page.evaluate(() => { const s = getComputedStyle(document.body), read = v => v.match(/\d+(\.\d+)?/g).map(Number), mean = c => (c[0] + c[1] + c[2]) / 3, c = read(s.backgroundColor); return (c[3] === 0 || mean(c) > 200) && mean(read(s.color)) < 100; }); // senza sfondo si vede la carta
   check(printLight, 'in stampa il resoconto è chiaro');
   check(await page.locator('.year-print-head').isVisible(), 'in stampa c\'è lo spazio con la data');
   await page.emulateMedia({ media: 'screen', colorScheme: 'light' });
