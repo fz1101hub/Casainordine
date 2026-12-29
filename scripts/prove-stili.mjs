@@ -1,0 +1,37 @@
+// Stili Domestica e Natura (29 dicembre 2026, giro 23), nel browser con accesso e il Supabase finto. Giorno fisso: 10 gennaio 2027.
+// - dalle Impostazioni si sceglie uno stile: cambia subito, resta dopo aver ricaricato, c'è dal primo disegno; l'Essenziale torna com'era;
+// - Home, Agenda, Bollette, Spesa e Impostazioni: contrasti e nomi (axe), chiaro e scuro; niente scorrimento di lato a 320, 390 e 1280;
+// - il disegno della Home non copre i pulsanti; i riquadri si aprono toccandoli; con «Pochi» il nastro sparisce.
+// Uso: node scripts/prove-stili.mjs [http://localhost:3000]   (SCATTI=cartella salva le immagini)
+import { checker, startScenario, openPage, launch } from './accesso-comune.mjs';
+import { translate } from '../lib/i18n.mjs';
+import { LOOK_KEY } from '../lib/look.mjs';
+
+const { check, finish } = checker('Stili Domestica e Natura');
+const tr = (key, params) => translate('it', key, params), A = '11111111-1111-4111-8111-111111111111', HOME = '10000000-0000-4000-8000-000000000001', at = '2025-01-01T00:00:00Z', id = n => `20000000-0000-4000-8000-${String(n).padStart(12, '0')}`, base = { user_id: A, home_id: HOME, created_at: at };
+const { fake, person } = await startScenario({ tokenTtl: 30 * 86400 }), anna = person('anna', A, 'anna@example.org');
+fake.seed('homes', [{ id: HOME, name: 'Casa Rossi', owner_id: A, created_at: at }]); fake.seed('home_members', [{ home_id: HOME, user_id: A, email: anna.email, role: 'owner', joined_at: at }]);
+fake.seed('bills', [['Bolletta della luce', '2027-01-12', 84.2], ['Acqua', '2027-01-05', 41.5]].map(([title, due_date, amount], i) => ({ ...base, id: id(10 + i), title, supplier: title, category: 'Luce', amount, due_date, paid_at: null, is_estimate: false, source: 'manual' })));
+fake.seed('house_tasks', [{ ...base, id: id(20), title: 'Controllare la caldaia', due_date: '2027-01-11', done_at: null, repeat_months: null, assigned_to: null, notes: null }]); fake.seed('home_shopping', [['Mele', '1 kg'], ['Pane', '2']].map(([title, quantity], i) => ({ ...base, id: id(30 + i), title, quantity, checked: false })));
+fake.seed('home_notes', [{ ...base, id: id(40), author: A, body: 'Stasera cucino io!', pinned: true, until_on: null, notified_at: null, edited_at: null, created_at: '2027-01-10T07:00:00Z' }]); for (const t of ['home_note_reads', 'home_events', 'home_recycle_bin']) fake.seed(t, []);
+
+const browser = await launch(), html = page => page.evaluate(() => ({ ...document.documentElement.dataset })), wide = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), green = page => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--green').trim());
+const enter = async (look, scheme, viewport) => { const ui = await openPage(browser, { fixedTime: '2027-01-10T08:00:00Z', viewport, device: { colorScheme: scheme } }); if (look) await ui.context.addInitScript(([k, l]) => { try { localStorage.setItem(k, JSON.stringify({ look: l })); } catch {} }, [LOOK_KEY, look]); await ui.login(anna); await ui.page.locator('select.house-switch').selectOption(HOME); await ui.page.locator('.home3-tile').first().waitFor({ timeout: 15000 }); await ui.page.waitForTimeout(900); return ui; };
+const hit = async (page, name) => page.getByRole('button', { name, exact: true }).first().evaluate(e => { const r = e.getBoundingClientRect(), shelf = document.querySelector('.home-shelf').getBoundingClientRect(); return !(shelf.left < r.right && shelf.right > r.left && shelf.top < r.bottom - 1 && shelf.bottom - 4 > r.top); });
+try {
+  // Dalle Impostazioni.
+  const ui = await enter('', 'light', { width: 390, height: 844 }), { page } = ui, radio = name => page.getByRole('radio', { name: tr(`settings.look.${name}`), exact: true }); let state = await html(page); check(state.look === 'taccuino' && state.style === 'taccuino', 'si parte dal Taccuino'); const start = await green(page);
+  await ui.go(tr('nav.settings')); await radio('look.natura').check(); state = await html(page); check(state.look === 'taccuino' && state.style === 'natura' && await green(page) !== start, 'Natura: cambia subito'); check(await radio('tape.many').isVisible() && await radio('hand.yes').isVisible(), 'nastro e scritte a mano si scelgono anche qui');
+  await page.reload({ waitUntil: 'commit' }); await page.waitForFunction(() => document.body !== null); check((await html(page)).style === 'natura', 'ricaricata: Natura dal primo disegno'); await page.locator('select.house-switch').waitFor({ timeout: 15000 }); await page.waitForTimeout(900);
+  await ui.go(tr('nav.settings')); await radio('look.essenziale').check(); state = await html(page); check(state.look === 'essenziale' && state.style === 'essenziale' && !(await radio('tape.many').count()), 'Essenziale: com\'era prima, senza nastro'); await radio('look.domestica').check(); await radio('tape.few').check(); state = await html(page); check(state.style === 'domestica' && state.tape === 'few', 'Domestica, con poco nastro');
+  await ui.go(tr('nav.dashboard')); await page.locator('.home3-tile').first().waitFor(); check(await page.locator('.home-today .tape').evaluateAll(l => l.every(e => getComputedStyle(e).display === 'none')), 'con «Pochi» niente nastro'); check(!ui.errors.length, `nessun errore nella pagina${ui.errors.length ? ': ' + ui.errors.slice(0, 3).join(' | ') : ''}`); await ui.context.close();
+
+  for (const look of ['domestica', 'natura']) for (const scheme of ['light', 'dark']) {
+    const phone = await enter(look, scheme, { width: 390, height: 844 }), p = phone.page, name = `${look}, ${scheme === 'dark' ? 'scuro' : 'chiaro'}`; check(await hit(p, tr('home.personalize')), `${name}: il disegno non copre i pulsanti`);
+    for (const tab of ['dashboard', 'agenda', 'bills', 'shopping', 'settings', 'board']) { if (tab !== 'dashboard') { await phone.go(tr('nav.' + tab)); await p.waitForTimeout(700); } const axe = await phone.axe(); check(!axe.length, `${name}, ${tab}, axe: ${axe.join(', ') || 'nessun problema'}`); check(await wide(p) <= 0, `${name}, ${tab}: niente scorrimento di lato`); if (process.env.SCATTI) await p.screenshot({ path: `${process.env.SCATTI}/stile-${look}-${scheme}-${tab}.png` }); }
+    await phone.go(tr('nav.dashboard')); const tile = p.locator('.home3-tile-shopping'); await tile.waitFor(); await tile.click({ position: { x: 60, y: 40 } }); await p.waitForTimeout(900); check(await p.locator('.shopping-sheet').count() === 1, `${name}: il riquadro della spesa si apre toccandolo`);
+    await phone.go(tr('nav.dashboard')); await p.setViewportSize({ width: 320, height: 700 }); await p.waitForTimeout(500); check(await wide(p) <= 0, `${name}: 320 di larghezza`); if (process.env.SCATTI) await p.screenshot({ path: `${process.env.SCATTI}/stile-${look}-${scheme}-320.png`, fullPage: true }); check(!phone.errors.length, `${name}: nessun errore`); await phone.context.close();
+    if (scheme === 'light') { const desk = await enter(look, scheme, { width: 1280, height: 900 }), axe = await desk.axe(); check(!axe.length && await wide(desk.page) <= 0, `${name}, computer, axe: ${axe.join(', ') || 'nessun problema'}`); if (process.env.SCATTI) await desk.page.screenshot({ path: `${process.env.SCATTI}/stile-${look}-computer.png`, fullPage: true }); await desk.context.close(); }
+  }
+} catch (error) { check(false, `errore: ${error.message.slice(0, 400)}`); } finally { await browser.close(); fake.close(); }
+finish();

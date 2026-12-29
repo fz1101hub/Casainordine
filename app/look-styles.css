@@ -1,0 +1,69 @@
+/* Stili «Domestica» e «Natura» (scelta dell'utente del 29 dicembre 2026, giro 23): il Taccuino con altri colori e un'altra Home.
+   Le regole comuni restano in look.css e look-pages.css ([data-look=taccuino] vale per tutti e tre); qui solo le differenze.
+   I colori principali sono in look-colors.css (scripts/build-look.mjs), quelli della carta e delle pennellate nelle variabili. */
+:root[data-style=domestica]{--pen:#33261f;--accent:#a8481f;--rule:#e5d3c4;--margin:#e9b8aa;--tape-a:#f3cbb6;--tape-a-light:#f9ddcc;--tape-b:rgba(207,221,191,.5);--tape-b-light:#eef4e4;--sheet:#fffcf5;--note-rose:#f8d3c4;--note-yellow:#fae3b2;--note-green:#d6e3c8;--note-blue:#d1e0e8;--marker:#f5cdb9;--marker-warm:#fae0a6;--wall-image:url(/look/muro-domestica.webp);--shelf:#c79769;--shelf-top:#ddb48c}
+@media screen{:root[data-style=domestica][data-theme=dark]{--pen:#fdf2e6;--accent:#f3ab84;--rule:#6d574b;--margin:#7a5145;--tape-a:#6d4a3a;--tape-a-light:#7a5645;--tape-b:rgba(122,146,102,.35);--tape-b-light:#444d3a;--sheet:#40312a;--note-rose:#5f4035;--note-yellow:#5c4b2c;--note-green:#454f3b;--note-blue:#3d4a52;--marker:#74452f;--marker-warm:#7a6330;--wall-image:radial-gradient(ellipse 620px 420px at 62% 0,rgba(176,96,58,.5),rgba(176,96,58,0));--shelf:#6d4d33;--shelf-top:#8a6545}}
+:root[data-style=natura]{--pen:#24331f;--accent:#8a4d1c;--rule:#d3d9bf;--margin:#c9d3a8;--tape-a:#c8d6ab;--tape-a-light:#dce6c6;--tape-b:rgba(168,190,128,.4);--tape-b-light:#eef3dd;--sheet:#fffef4;--note-rose:#fffdf2;--note-yellow:#eaf0d6;--note-green:#fffdf2;--note-blue:#eaf0d6;--marker:#c9d9a9;--marker-warm:#efdf9d;--wall-image:url(/look/muro-natura.webp)}
+@media screen{:root[data-style=natura][data-theme=dark]{--pen:#f5f8e8;--accent:#eab27a;--rule:#566048;--margin:#5a6a42;--tape-a:#4d5c3a;--tape-a-light:#58684a;--tape-b:rgba(120,146,80,.35);--tape-b-light:#3b4630;--sheet:#30382a;--note-rose:#363e2e;--note-yellow:#3d4a2f;--note-green:#363e2e;--note-blue:#3d4a2f;--marker:#4f6636;--marker-warm:#6f6230;--wall-image:radial-gradient(ellipse 620px 420px at 62% 0,rgba(112,132,70,.45),rgba(112,132,70,0))}}
+
+@media screen{
+/* Home: la pianta con la tazza, oppure la casetta */
+[data-style=domestica] .home-shelf{right:-6px;top:0;width:236px;height:206px;background:url(/look/pianta.webp) center bottom 9px/218px auto no-repeat,linear-gradient(var(--shelf-top) 0 2px,var(--shelf) 0) center bottom/100% 11px no-repeat}
+[data-style=natura] .home-shelf{right:-4px;top:-4px;width:226px;height:194px;background:url(/look/casetta.webp) center bottom/100% auto no-repeat}
+[data-style=domestica] .home3-heading,[data-style=natura] .home3-heading{padding-right:250px;min-height:206px}
+
+/* Riquadri compatti: una striscia per riga, il disegno davanti */
+:is([data-style=domestica],[data-style=natura]) .home3-compact{grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:20px 22px}
+:is([data-style=domestica],[data-style=natura]) .home3-compact .home3-tile{min-height:98px}
+:is([data-style=domestica],[data-style=natura]) .home3-compact .home3-tile .home3-card-head{padding:15px 46px 15px 108px;min-height:98px;display:flex;align-items:center}
+:is([data-style=domestica],[data-style=natura]) .home3-compact .home3-tile .home3-card-name,:is([data-style=domestica],[data-style=natura]) .home3-compact .home3-tile .home3-card-name>div{height:auto}
+:is([data-style=domestica],[data-style=natura]) .home3-compact .home3-tile h2{max-width:none;font-size:20px}
+:is([data-style=domestica],[data-style=natura]) .home3-compact .home3-tile .home3-card-name small{margin-top:3px;padding:0;font-size:14.5px}
+:is([data-style=domestica],[data-style=natura]) .home3-compact .home3-mark{margin-top:4px;flex-direction:row;flex-wrap:wrap;align-items:center}
+:is([data-style=domestica],[data-style=natura]) .home3-compact .home3-tile .home3-card-head::after{content:'';position:absolute;right:23px;top:50%;width:9px;height:9px;margin-top:-5px;border:solid var(--ink);border-width:2px 2px 0 0;transform:rotate(45deg)}
+:is([data-style=domestica],[data-style=natura]) .home3-compact .home3-figure{left:20px;right:auto;top:50%;bottom:auto;width:76px;height:78px;transform:translateY(-50%) rotate(-3deg)}
+:is([data-style=domestica],[data-style=natura]) .home3-compact .home3-tile:nth-child(even) .home3-figure{transform:translateY(-50%) rotate(3deg)}
+
+/* Domestica: i pulsanti chiari hanno la terracotta degli altri */
+[data-style=domestica] .btn-soft{color:var(--green-dark)}
+/* Domestica: pennellate di tempera, senza nastro sui riquadri */
+[data-style=domestica] .home3-tile{filter:none}
+[data-style=domestica] .home3-tile::before{inset:0 -4px;background:var(--note,var(--sheet));mask:url(/look/pennellata.webp) center/100% 100% no-repeat}
+[data-style=domestica] .home3-tile:nth-child(even)::before{mask-image:url(/look/pennellata.webp);transform:scaleX(-1)}
+[data-style=domestica] .home3-expanded .home3-tile::before{inset:-6px -4px;mask:none;border-radius:16px 12px 18px 10px}
+[data-style=domestica] .home3-tile::after,[data-style=domestica][data-tape=many] .home3-tile .tape{display:none}
+[data-style=domestica] .home3-tile-shopping{--note:var(--note-green)}
+[data-style=domestica] .home3-tile-tasks{--note:var(--note-yellow)}
+
+/* Natura: strisce di carta sfalsate, col nastro di foglie */
+[data-style=natura] .home3-compact .home3-tile:nth-child(odd){margin-right:20px}
+[data-style=natura] .home3-compact .home3-tile:nth-child(even){margin-left:20px}
+[data-style=natura] .home3-tile .tape{background-image:url(/look/nastro-salvia.webp)}
+[data-style=natura] .home3-tile:nth-child(even) .tape{background-image:url(/look/nastro-foglie.webp);left:66%}
+[data-style=natura][data-tape=many] .home-today .tape{background-image:url(/look/nastro-foglie.webp)}
+}
+@media screen and (max-width:650px){
+[data-style=domestica] .home3-heading,[data-style=natura] .home3-heading{padding-right:0;min-height:226px}
+[data-style=domestica] .home3-heading-actions,[data-style=natura] .home3-heading-actions{margin-top:auto}
+[data-style=domestica] .home-shelf{right:-16px;top:2px;width:190px;height:168px;background-size:180px auto,100% 10px}
+[data-style=natura] .home-shelf{right:-14px;top:6px;width:186px;height:160px}
+:is([data-style=domestica],[data-style=natura]) .home3-compact{grid-template-columns:minmax(0,1fr);gap:18px}
+[data-style=domestica] .home3-compact{gap:12px}
+}
+@media screen and (max-width:380px){
+[data-style=domestica] .home-shelf{top:16px;width:138px;height:128px;background-size:132px auto,100% 8px}
+[data-style=natura] .home-shelf{top:16px;width:142px;height:122px}
+:is([data-style=domestica],[data-style=natura]) .home3-heading{min-height:180px}
+:is([data-style=domestica],[data-style=natura]) .home3-compact .home3-tile .home3-card-head{padding:13px 38px 13px 92px}
+:is([data-style=domestica],[data-style=natura]) .home3-compact .home3-figure{left:14px;width:66px;height:68px}
+}
+
+/* Impostazioni → Aspetto: gli esempi */
+:root{--look-warm-bg:#f6e0d2;--look-leaf-bg:#dfe5c8;--look-leaf-a:#fffdf2;--look-leaf-b:#d3e0b8;--look-brush-a:#f3c4b0;--look-brush-b:#cbdcb9;--look-brush-c:#f6d993}
+.look-option-domestica .look-sample{flex-direction:column;align-items:stretch;gap:5px;background:var(--look-warm-bg)}
+.look-option-domestica .look-sample i,.look-option-domestica .look-sample i:nth-child(1){flex:1;height:auto;border-radius:0;box-shadow:none;background:var(--look-brush-a);mask:url(/look/pennellata.webp) center/100% 100% no-repeat}
+.look-option-domestica .look-sample i:nth-child(2){background:var(--look-brush-b)}
+.look-option-domestica .look-sample i:nth-child(3){background:var(--look-brush-c)}
+.look-option-natura .look-sample{flex-direction:column;align-items:stretch;gap:6px;background:url(/look/nastro-foglie.webp) 26px 2px/46px auto no-repeat,var(--look-leaf-bg)}
+.look-option-natura .look-sample i,.look-option-natura .look-sample i:nth-child(1){flex:1;height:auto;border-radius:2px;margin-right:14px;background:var(--look-leaf-a)}
+.look-option-natura .look-sample i:nth-child(2){margin:0 0 0 14px;background:var(--look-leaf-b)}

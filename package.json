@@ -148,6 +148,7 @@
     "test:fridge": "node scripts/prove-frigo.mjs",
     "test:lesson-sheet": "node scripts/prove-orario-da-foto.mjs",
     "test:breaks": "node scripts/prove-vacanze-figli.mjs",
+    "test:styles": "node scripts/prove-stili.mjs",
     "test:meeting": "node scripts/prove-riunione.mjs",
     "test:lessons": "node scripts/prove-lezioni.mjs",
     "test:voice": "node scripts/prove-voce.mjs",
