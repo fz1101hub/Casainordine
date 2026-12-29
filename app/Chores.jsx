@@ -6,6 +6,7 @@
 // mattino lo manda il lavoro giornaliero (lib/chore-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Repeat, Check, ArrowLeftRight, BriefcaseBusiness, Pencil, Trash2, Plus, Info, ArrowUp, X } from 'lucide-react';
+import { Stickies, useStickies } from './Stickies';
 import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
@@ -28,7 +29,7 @@ const shortName = email => String(email || '').split('@')[0].slice(0, CHORE_LIMI
 
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
-function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onNotify = () => {} }) {
+function ChoresSection({ client, demo, user, homeId, canWrite, members = [], former = [], onNotify = () => {} }) {
   const { t: tr, date, money } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [chores, setChores] = useState([]), [log, setLog] = useState([]);
@@ -36,6 +37,8 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
   const today = todayRome();
   const [form, setForm] = useState(null), [guest, setGuest] = useState(''), [swap, setSwap] = useState(null);
   const writable = demo || canWrite;
+  // Foglietti attaccati a una faccenda (app/Stickies.jsx).
+  const stickies = useStickies({ client, demo, user, homeId, canWrite, members, former, about: 'chore', onNotify });
   const since = addDaysISO(today, -CHORE_LIMITS.statsDays);
   const day = iso => (iso ? date(iso, { weekday: 'short', day: 'numeric', month: 'short' }) : '—');
   // Chi può entrare nel turno con il suo account: i membri della casa, o nello spazio personale solo tu.
@@ -223,6 +226,7 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
               <button className="btn btn-soft" onClick={() => setSwap(null)}>{tr('chores.cancel')}</button></div>
             <small className="muted">{tr('chores.swapHelp')}</small>
           </div>}
+          <Stickies stickies={stickies} about="chore" id={chore.id} label={chore.title} name={chore.title} />
         </li>;
       })}</ul>}
       {writable && !form && <button className="btn btn-soft" onClick={() => setForm(blank(today))}><Plus size={15} /> {tr('chores.add')}</button>}

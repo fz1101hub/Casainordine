@@ -171,3 +171,11 @@
 [data-look=taccuino] .lesson-grade{font-size:24px;color:var(--accent)}
 [data-look=taccuino] .lesson-form textarea.hand{font-family:var(--font-hand);font-size:calc(16px*var(--hand-size))}
 }
+/* Riunione di famiglia */
+@media screen{
+[data-look=taccuino] .meeting-facts li::before{color:var(--accent);content:'✓'}
+[data-look=taccuino] :is(.meeting-facts li,.meeting-point,.meeting-hints li,.meeting-days>li,.meeting-old){border-color:var(--rule)}
+[data-look=taccuino] .meeting-thanks .sticky:nth-child(even){transform:rotate(.8deg);background:var(--grain),var(--note-rose);color:var(--text)}
+[data-look=taccuino] .meeting-add input.hand{border:0;border-bottom:1.5px solid var(--rule);border-radius:0;background:none;padding-left:.2rem}
+[data-look=taccuino] .meeting-next .hand{font-size:calc(18px*var(--hand-size));color:var(--accent)}
+}

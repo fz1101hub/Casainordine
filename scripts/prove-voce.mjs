@@ -3,6 +3,7 @@
 // Giorno fisso: domenica 10 gennaio 2027, casa «Casa Rossi».
 // - tre cose dette con le pause: spesa, dentista e bolletta, una riga ciascuna; una si toglie, una si corregge;
 // - si salvano insieme, la bolletta passa dal suo modulo; due bollette aprono due moduli, uno dopo l'altro;
+// - per i figli (giro 23): una verifica, una lezione di ogni settimana, la nonna e la scuola chiusa, ognuna al suo posto;
 // - una cosa sola usa il modulo di sempre; permesso negato, silenzio, browser senza ascolto; un errore a metà non raddoppia; axe.
 // Uso: node scripts/prove-voce.mjs [http://localhost:3000]
 import { checker, startScenario, openPage, launch } from './accesso-comune.mjs';
@@ -47,6 +48,14 @@ try {
   await entries.nth(1).getByRole('button', { name: q('many.fixNamed', { title: 'Cena' }), exact: true }).click(); await entries.nth(1).getByLabel(q('day'), { exact: true }).evaluate(e => { e.required = false; }); await entries.nth(1).getByLabel(q('day'), { exact: true }).fill(''); await save();
   check(rows('house_tasks').length === 1 && rows('home_events').length === 1 && await dialog.count() === 1, 'senza il giorno la cena non parte, l\'attività sì'); await entries.nth(1).getByLabel(q('day'), { exact: true }).fill('2027-01-16'); await save();
   check(rows('house_tasks').length === 1 && rows('home_events').length === 2 && !(await dialog.count()), 'corretta: l\'attività non si raddoppia');
+
+  // I figli: Luca e Sara. La lezione senza nome chiede di chi è; la scuola chiusa vale per tutti e due.
+  const LUCA = '31000000-0000-4000-8000-000000000001', SARA = '31000000-0000-4000-8000-000000000002'; fake.seed('home_students', [[LUCA, 'Luca'], [SARA, 'Sara']].map(([id, name]) => ({ id, user_id: A, home_id: HOME, name, school: '', class_name: '', contact: '', term_start: '2026-09-14', term_end: '2027-06-08', level: 'school', course: '', week_a_on: null, notes: '', created_at: '2025-01-01T00:00:00Z' }))); for (const t of ['home_student_events', 'home_lessons', 'home_break_plans']) fake.seed(t, []);
+  await open(); await mic.click(); await say('verifica di matematica di Luca martedì'); await say('lezione di chitarra ogni giovedì dalle 17 alle 18'); await say('la nonna sta con i bambini dal 8 al 10 febbraio'); await say('scuola chiusa venerdì'); await pause(300); check(await entries.count() === 4, `quattro voci per i figli (${await flat(dialog.locator('.quick-many'))})`);
+  axe = await ui.axe(); check(!axe.length, `figli, axe: ${axe.join(', ') || 'nessun problema'}`); if (process.env.SCATTI) await page.screenshot({ path: `${process.env.SCATTI}/voce-figli.png` }); await save(); check(!rows('home_lessons').length && await dialog.count() === 1, 'di chi è la lezione? Si chiede'); await entries.nth(1).locator('label.extra-field', { hasText: q('child') }).locator('select').selectOption(SARA); await save();
+  const ev = rows('home_student_events'), test1 = ev.find(e => e.kind === 'test'), [lesson] = rows('home_lessons'), [plan] = rows('home_break_plans'); check(ev.length === 3 && test1?.student_id === LUCA && test1.on_date === '2027-01-12' && test1.title === 'Matematica' && ev.filter(e => e.kind === 'closed' && e.on_date === '2027-01-15').length === 2, 'verifica di Luca, scuola chiusa per tutti e due');
+  check(lesson?.student_id === SARA && lesson.weekday === 4 && String(lesson.starts_at).startsWith('17:00') && rows('home_lessons').length === 1, 'la chitarra di Sara, ogni giovedì'); check(plan?.who === 'La nonna' && plan.from_on === '2027-02-08' && plan.until_on === '2027-02-10' && plan.state === 'asked' && plan.home_id === HOME && !(await dialog.count()), 'la nonna, da confermare');
+  await open(); await dialog.getByLabel(q('phrase'), { exact: true }).fill('gita di Sara al museo il 20 gennaio'); await pause(300); axe = await ui.axe(); check(!axe.length, `una gita, axe: ${axe.join(', ') || 'nessun problema'}`); await save(); check(rows('home_student_events').some(e => e.kind === 'trip' && e.student_id === SARA && e.on_date === '2027-01-20'), 'anche una sola, scritta');
 
   // Silenzio e permesso negato.
   await open(); await mic.click(); await page.evaluate(() => window.errore('no-speech')); await pause(100); await page.evaluate(() => window.errore('no-speech')); await pause(200);

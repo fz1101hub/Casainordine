@@ -1,14 +1,14 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useLanguage } from './LanguageProvider';
-import { DEFAULT_LOOK, LOOKS, LOOK_OPTIONS, normalizeLook, readLook, saveLook } from '../lib/look.mjs';
+import { DEFAULT_LOOK, LOOKS, LOOK_OPTIONS, lookAttributes, normalizeLook, readLook, saveLook } from '../lib/look.mjs';
 
 const EVENT = 'casainordine-look';
 const storage = () => { try { return window.localStorage; } catch { return null; } };
 
 export function applyLook(value = readLook(storage())) {
   const look = normalizeLook(value);
-  for (const [name, choice] of Object.entries(look)) document.documentElement.setAttribute('data-' + name, choice);
+  for (const [name, choice] of Object.entries(lookAttributes(look))) document.documentElement.setAttribute('data-' + name, choice);
   return look;
 }
 // Segue la scelta fatta in un'altra scheda dello stesso dispositivo.
@@ -42,7 +42,7 @@ export default function LookSelector() {
   </div>;
   return <div className="look-settings">
     {group('look', LOOKS, true)}
-    {value.look === 'taccuino' && <><div className="look-line"><b>{t('settings.look.tape')}</b>{group('tape', LOOK_OPTIONS.tape)}</div>
+    {value.look !== 'essenziale' && <><div className="look-line"><b>{t('settings.look.tape')}</b>{group('tape', LOOK_OPTIONS.tape)}</div>
       <div className="look-line"><b>{t('settings.look.hand')}</b>{group('hand', LOOK_OPTIONS.hand)}</div></>}
   </div>;
 }

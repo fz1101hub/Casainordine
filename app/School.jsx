@@ -31,7 +31,7 @@ const dayDate = weekday => addDaysISO('2026-12-21', weekday - 1);
 
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
-function SchoolSection({ client, demo, user, homeId, canWrite, onNavigate = () => {}, onNotify = () => {} }) {
+function SchoolSection({ client, demo, user, homeId, canWrite, members = [], former = [], onNavigate = () => {}, onNotify = () => {} }) {
   const { t: tr, date } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   const [data, setData] = useState(EMPTY), [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
@@ -263,7 +263,7 @@ function SchoolSection({ client, demo, user, homeId, canWrite, onNavigate = () =
           <button type="button" className="icon-button" aria-label={tr('school.nextWeek')} title={tr('school.nextWeek')} onClick={() => setWeek(w => addDaysISO(w, 7))}><ChevronRight size={18} /></button></div></div>
         <div className="school-days">{days.filter(d => d.items.length || new Date(`${d.iso}T12:00:00Z`).getUTCDay() % 6 !== 0).map(d => <div key={d.iso} className={d.iso === today ? 'school-day school-today' : 'school-day'}><h3>{date(d.iso, { weekday: 'long', day: 'numeric', month: 'short' })}{d.iso === today && <> <span className="extra-pill">{tr('school.today')}</span></>}</h3>
           {d.items.length ? <ul className="school-list">{d.items.map(weekItem)}</ul> : <p className="muted">{tr('school.nothing')}</p>}</div>)}</div></section>}
-      {students.length > 0 && <Lessons client={client} demo={demo} user={user} students={shown} slots={data.slots} events={data.events} week={week} today={today} writable={writable} onStudent={row => put('students', [row])} onExam={newExam} onGrade={setGrade} onNotify={onNotify} />}
+      {students.length > 0 && <Lessons client={client} demo={demo} user={user} homeId={homeId} members={members} former={former} students={shown} slots={data.slots} events={data.events} week={week} today={today} writable={writable} onStudent={row => put('students', [row])} onExam={newExam} onGrade={setGrade} onNotify={onNotify} />}
       {students.length > 0 && <ShiftProblems client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} week={week} sources={data} homes={homes} onRide={(item, value) => saving(() => setRide(item, value))} onNavigate={onNavigate} onNotify={onNotify} />}
       <div className="extra-buttons"><button type="button" className="btn btn-soft" onClick={() => onNavigate('custody')}><House size={16} /> {tr('nav.custody')}</button></div>
       <div className="extra-layout">

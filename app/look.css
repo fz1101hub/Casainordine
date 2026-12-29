@@ -140,9 +140,9 @@ body:has(.has-bar):not(:has(.modal-overlay)) .toast{bottom:84px}
 }
 
 /* Impostazioni → Aspetto */
-.content>.settings-panel+.settings-panel{margin-top:16px}
+.content>.settings-panel+:is(.settings-panel,.settings-grid){margin-top:16px}
 .look-settings{display:flex;flex-direction:column;gap:16px;margin-top:16px}
-.look-picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,190px));gap:14px}
+.look-picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,45%),1fr));gap:14px;max-width:820px}
 .look-option{display:flex;flex-direction:column;gap:9px;padding:10px;border:2px solid var(--line);border-radius:12px;cursor:pointer;font-size:15px;font-weight:600}
 .look-option.selected{border-color:var(--green)}
 .look-option input,.look-choice input{accent-color:var(--green);width:19px;height:19px;margin:0}

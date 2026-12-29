@@ -16,6 +16,7 @@ import './globals.css';
 import './look-colors.css';
 import './look.css';
 import './look-pages.css';
+import './look-styles.css';
 import {LanguageProvider} from './LanguageProvider';
 import {ConfirmHost} from './ConfirmDialog';
 import {translate} from '../lib/i18n.mjs';

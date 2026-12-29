@@ -39,12 +39,12 @@ export function useSpaceRows({ client, demo, user, homeId, canWrite, onNotify, t
     if (failed(error)) return null;
     put(data); return data;
   }
-  async function remove(row, { title, question, message, confirmLabel }) {
+  async function remove(row, { title, question, message, confirmLabel, also }) {
     if (!writable || (question && !(await askConfirm(question, { danger: true, confirmLabel })))) return false;
     if (!demo && failed((await client.from(table).delete().eq('id', row.id)).error)) return false;
     const before = rows;
     setRows(all => all.filter(x => x.id !== row.id));
-    await notifyDeleted({ client, demo, table, id: row.id, title, message, tr, onNotify, reload: load, restore: () => setRows(before) });
+    await notifyDeleted({ client, demo, table, id: row.id, title, message, tr, onNotify, reload: () => { load(); also?.(); }, restore: () => setRows(before) });
     return true;
   }
   return { rows, setRows, loading, missing, working, writable, load, saving, save, remove, failed };

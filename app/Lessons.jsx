@@ -3,24 +3,29 @@
 // settimana ora per ora con materie, aule e insegnanti, che cosa portare, e per chi va all'università gli esami con crediti e media.
 // La settimana è quella scelta nella pagina. I conti sono in lib/lessons.mjs.
 import { useCallback, useEffect, useState } from 'react';
-import { Backpack, BookOpen, Check, ExternalLink, GraduationCap, NotebookPen, Pencil, Plus, Share2, Trash2, TriangleAlert, WandSparkles } from 'lucide-react';
+import { Backpack, BookOpen, Check, ExternalLink, GraduationCap, NotebookPen, Pencil, Plus, Share2, StickyNote, Trash2, TriangleAlert, WandSparkles } from 'lucide-react';
 import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { newId } from './use-space-rows';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
+import LessonSheet from './LessonSheet';
+import { Stickies, StickyAction, hasStickies, useStickies } from './Stickies';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { addDaysISO } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
 import { WEEKDAYS } from '../lib/school.mjs';
+import { notesOf } from '../lib/board.mjs';
 import { LESSON_LIMITS as L, LESSON_WEEKS, bringList, examsOf, finalBase, fromSlots, hm, lessonWeek, lessonsOn, nextLessons, normalizeLesson, overlaps, parseDay, subjectsOf, toneOf } from '../lib/lessons.mjs';
 
 const MISSING = new Set(['42P01', 'PGRST205', 'PGRST202']), LENGTHS = Object.freeze([45, 50, 55, 60, 90, 120]), HTTPS = 'https://';
 const dayDate = weekday => addDaysISO('2026-12-21', weekday - 1), nowTime = () => new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Rome' }).format(new Date());
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
-function LessonsPart({ client, demo, user, students, slots, events, week, today, writable, onStudent, onExam, onGrade, onNotify }) {
+function LessonsPart({ client, demo, user, homeId, members, former, students, slots, events, week, today, writable, onStudent, onExam, onGrade, onNotify }) {
   const { t: tr, date, locale } = useLanguage(), notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), begin = useLatestRequest(), ids = students.map(s => s.id).sort().join();
+  // Foglietti attaccati a una lezione (app/Stickies.jsx): «porta il compasso».
+  const stickies = useStickies({ client, demo, user, homeId, canWrite: writable, members, former, about: 'lesson', onNotify }), noteOf = l => ({ about: 'lesson', id: l.id }), noteLabel = (student, l) => `${l.subject}, ${student.name}`;
   const [lessons, setLessons] = useState([]), [state, setState] = useState(demo ? 'ready' : 'loading'), [form, setForm] = useState(null), [grade, setGrade] = useState(null), [working, setWorking] = useState(false), [clock, setClock] = useState(nowTime);
   const load = useCallback(async () => {
     const fresh = begin(); if (demo || !client || !ids) { setState('ready'); return; }
@@ -61,6 +66,11 @@ function LessonsPart({ client, demo, user, students, slots, events, week, today,
     if (!(await drop(old))) return undefined;
     const next = form.weekday < 5 ? form.weekday + 1 : null; setForm(next && !own(student).some(l => l.weekday === next) ? { ...form, weekday: next, text: '', replace: true } : null); swapped(made, old, tr('lessons.daySaved', { day: weekdayName(form.weekday), count: made.length })); return undefined;
   }); };
+  // Dal foglio, dalla foto o dal testo: le lezioni controllate, al posto di quelle di prima oppure in più.
+  async function takeSheet(student, list, replace) {
+    if (!writable || working) return false; const old = replace ? own(student) : []; if (own(student).length - old.length + list.length > L.perStudent) { refuse('lessons.error.limit'); return false; }
+    setWorking(true); try { const made = await add(list.map(l => ({ ...l, student_id: student.id }))); if (!made || !(await drop(old))) return false; setForm(null); swapped(made, old, tr('lessons.filled', { count: made.length })); return true; } finally { setWorking(false); }
+  }
   const fill = student => saving(async () => { const made = await add(fromSlots(student, slots).slice(0, L.perStudent).map(l => ({ ...l, student_id: student.id }))); if (made) swapped(made, [], tr('lessons.filled', { count: made.length })); });
   const remove = lesson => saving(async () => { const before = lessons; if (!(await drop([lesson]))) return; setForm(null); await notifyDeleted({ client, demo, table: 'home_lessons', id: lesson.id, title: lesson.subject, message: tr('lessons.deleted', { subject: lesson.subject }), tr, onNotify, reload: load, restore: () => setLessons(before) }); });
   const saveGrade = (event, exam) => { event.preventDefault(); saving(async () => { if (!grade.value.trim()) return refuse('lessons.error.grade'); if (await onGrade(exam, { grade: grade.value.trim().slice(0, 12), done_on: exam.done_on || today })) { setGrade(null); onNotify(tr('lessons.gradeSaved', { exam: exam.title })); } return undefined; }); };
@@ -106,19 +116,20 @@ function LessonsPart({ client, demo, user, students, slots, events, week, today,
 
   const block = student => {
     const mine = own(student), grid = lessonWeek(student, lessons, events, week), tone = toneOf(lessons, student.id), next = nextLessons(student, lessons, events, today, clock), bring = next ? bringList(next.list) : [], clash = overlaps(lessons, student.id), ready = !mine.length ? fromSlots(student, slots) : [], stops = grid.days.filter(d => d.stop && lessonsOn(student, lessons, events, d.iso, { always: true }).length), editing = form?.student_id === student.id;
-    const tag = (l, off) => { const style = `lesson roster-tone-${tone(l.subject)}${off ? ' lesson-off' : ''}`, content = <><b>{l.subject}</b><small>–{hm(l.ends_at)}</small>{l.room && <small>{l.room}</small>}{l.weeks !== 'all' && <small>{tr('lessons.weekShort.' + l.weeks)}</small>}{clash[l.id] && <TriangleAlert size={12} aria-hidden="true" />}</>;
+    const tag = (l, off) => { const style = `lesson roster-tone-${tone(l.subject)}${off ? ' lesson-off' : ''}`, content = <><b>{l.subject}</b><small>–{hm(l.ends_at)}</small>{l.room && <small>{l.room}</small>}{l.weeks !== 'all' && <small>{tr('lessons.weekShort.' + l.weeks)}</small>}{clash[l.id] && <TriangleAlert size={12} aria-hidden="true" />}{notesOf(stickies.notes, noteOf(l)).length > 0 && <StickyNote size={12} aria-hidden="true" />}</>;
       return writable ? <button key={l.id} type="button" className={style} onClick={() => edit(student, l)}>{content}<span className="year-sr">. {tr('lessons.edit')}</span></button> : <span key={l.id} className={style}>{content}</span>; };
     return <div key={student.id} className="lesson-student">{(students.length > 1 || student.course) && <h3>{student.level === 'university' ? <GraduationCap size={16} aria-hidden="true" /> : <BookOpen size={16} aria-hidden="true" />} {[student.name, student.course].filter(Boolean).join(' · ')}</h3>}
       <datalist id={`lessons-subjects-${student.id}`}>{subjectsOf(lessons, student.id, today).map(s => <option key={s.subject} value={s.subject} />)}</datalist>
-      {mine.length > 0 ? <>{next && <div className="lesson-next"><p><b>{next.iso === today ? tr('lessons.today') : day(next.iso)}</b>{next.now && <> · {tr('lessons.now', { subject: next.now.subject, time: hm(next.now.ends_at) })}</>}</p><ol>{next.list.map(l => <li key={l.id}><span>{hm(l.starts_at)}</span> <b>{l.subject}</b>{l.room && <small> {l.room}</small>}{/^https:\/\//.test(l.url || '') && <> <a href={l.url} target="_blank" rel="noreferrer" aria-label={tr('lessons.openNamed', { subject: l.subject })}><ExternalLink size={14} aria-hidden="true" /></a></>}</li>)}</ol>{bring.length > 0 && <p className="lesson-bring"><Backpack size={16} aria-hidden="true" /> {tr('lessons.bringLabel')} <span className="hand">{bring.join(', ')}</span></p>}</div>}
+      {mine.length > 0 ? <>{next && <div className="lesson-next"><p><b>{next.iso === today ? tr('lessons.today') : day(next.iso)}</b>{next.now && <> · {tr('lessons.now', { subject: next.now.subject, time: hm(next.now.ends_at) })}</>}</p><ol>{next.list.map(l => <li key={l.id}><span>{hm(l.starts_at)}</span> <b>{l.subject}</b>{l.room && <small> {l.room}</small>}{/^https:\/\//.test(l.url || '') && <> <a href={l.url} target="_blank" rel="noreferrer" aria-label={tr('lessons.openNamed', { subject: l.subject })}><ExternalLink size={14} aria-hidden="true" /></a></>} <StickyAction stickies={stickies} about="lesson" id={l.id} name={noteLabel(student, l)} />{hasStickies(stickies, noteOf(l)) && <Stickies stickies={stickies} about="lesson" id={l.id} label={noteLabel(student, l)} name={noteLabel(student, l)} button={false} />}</li>)}</ol>{bring.length > 0 && <p className="lesson-bring"><Backpack size={16} aria-hidden="true" /> {tr('lessons.bringLabel')} <span className="hand">{bring.join(', ')}</span></p>}</div>}
         {grid.letter && <p className="muted">{tr('lessons.weekNow.' + grid.letter)}</p>}
         {grid.rows.length > 0 && <div className="lesson-scroll" role="region" tabIndex={0} aria-label={`${tr('lessons.title')}, ${student.name}`}><table className="lesson-table"><caption className="year-sr">{`${tr('lessons.title')}, ${student.name}`}</caption><thead><tr><th scope="col"><span className="year-sr">{tr('lessons.time')}</span></th>{grid.days.map(d => <th key={d.iso} scope="col" className={d.iso === today ? 'lesson-today' : ''}><span aria-hidden="true">{date(d.iso, { weekday: 'short' })}</span><span className="year-sr">{day(d.iso)}</span></th>)}</tr></thead>
           <tbody>{grid.rows.map(r => <tr key={r.time}><th scope="row">{r.time}</th>{r.cells.map((list, i) => <td key={grid.days[i].iso}>{list.map(l => tag(l, Boolean(grid.days[i].stop)))}</td>)}</tr>)}</tbody></table></div>}
         {stops.length > 0 && <p className="muted">{stops.map(d => tr('lessons.stop.' + d.stop, { day: date(d.iso, { weekday: 'long', day: 'numeric' }) })).join(' ')}</p>}
         {Object.keys(clash).length > 0 && <p className="garden-warning"><TriangleAlert size={15} aria-hidden="true" /> <span>{tr('lessons.clash', { subjects: [...new Set(mine.filter(l => clash[l.id]).map(l => l.subject))].join(', ') })}</span></p>}</>
         : <p className="muted">{tr(student.level === 'university' ? 'lessons.emptyUni' : 'lessons.empty')}</p>}
-      {editing && (form.type === 'day' ? dayForm(student) : lessonForm(student))}
-      {!editing && <div className="extra-buttons school-actions">{writable && <>{ready.length > 0 && <button type="button" className="btn btn-primary" disabled={working} aria-label={`${tr('lessons.fill')}, ${student.name}`} onClick={() => fill(student)}><WandSparkles size={15} aria-hidden="true" /> {tr('lessons.fill')}</button>}<button type="button" className="btn btn-soft" aria-label={`${tr('lessons.quick')}, ${student.name}`} onClick={() => newDay(student)}><Pencil size={15} aria-hidden="true" /> {tr('lessons.quick')}</button><button type="button" className="btn btn-soft" aria-label={`${tr('lessons.add')}, ${student.name}`} onClick={() => newLesson(student)}><Plus size={15} aria-hidden="true" /> {tr('lessons.add')}</button></>}{mine.length > 0 && <button type="button" className="btn btn-soft" aria-label={`${tr('lessons.share')}, ${student.name}`} onClick={() => share(student, grid)}><Share2 size={15} aria-hidden="true" /> {tr('lessons.share')}</button>}</div>}
+      {editing && form.type !== 'sheet' && (form.type === 'day' ? dayForm(student) : lessonForm(student))}
+      <div className="extra-buttons school-actions">{writable && (!editing || form.type === 'sheet') && <LessonSheet key={student.id} student={student} known={[...new Set(mine.map(l => l.subject))]} hasLessons={mine.length > 0} firstStart={hm(slots.find(s => s.student_id === student.id && s.kind === 'school' && s.starts)?.starts)} weekdayName={weekdayName} working={working} active={editing} onOpen={() => setForm({ type: 'sheet', student_id: student.id })} onClose={() => setForm(null)} onUse={(list, replace) => takeSheet(student, list, replace)} onNotify={onNotify} />}
+        {!editing && <>{writable && <>{ready.length > 0 && <button type="button" className="btn btn-primary" disabled={working} aria-label={`${tr('lessons.fill')}, ${student.name}`} onClick={() => fill(student)}><WandSparkles size={15} aria-hidden="true" /> {tr('lessons.fill')}</button>}<button type="button" className="btn btn-soft" aria-label={`${tr('lessons.quick')}, ${student.name}`} onClick={() => newDay(student)}><Pencil size={15} aria-hidden="true" /> {tr('lessons.quick')}</button><button type="button" className="btn btn-soft" aria-label={`${tr('lessons.add')}, ${student.name}`} onClick={() => newLesson(student)}><Plus size={15} aria-hidden="true" /> {tr('lessons.add')}</button></>}{mine.length > 0 && <button type="button" className="btn btn-soft" aria-label={`${tr('lessons.share')}, ${student.name}`} onClick={() => share(student, grid)}><Share2 size={15} aria-hidden="true" /> {tr('lessons.share')}</button>}</>}</div>
       {mine.length > 0 && <details className="school-past"><summary>{tr('lessons.subjects')}</summary><ul className="school-list">{subjectsOf(lessons, student.id, today).map(s => <li key={s.subject}><div className="school-line"><div><b><i className={`lesson-dot roster-tone-${tone(s.subject)}`} aria-hidden="true" /> {s.subject}</b><small>{[s.teachers.join(', '), tr('lessons.hoursWeek', { count: s.minutes === 60 ? 1 : number(s.minutes / 60) }), s.rooms.join(', ')].filter(Boolean).join(' · ')}</small></div></div></li>)}</ul></details>}
       {exams(student)}</div>;
   };

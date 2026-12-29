@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NOTE_ABOUT, NOTE_COLUMNS, aboutFields, heartsOf, notesOf } from '../lib/board.mjs';
+import { NOTE_ABOUT, NOTE_COLUMNS, NOTE_TABLES, aboutFields, heartsOf, notesOf } from '../lib/board.mjs';
 import { noteAlertCopy } from '../lib/note-alerts.mjs';
 import { homeToday } from '../lib/home-today.mjs';
-import { TABLE_LINKS } from '../lib/backup-restore.mjs';
+import { RESTORE_ORDER, prepareRows } from '../lib/backup-restore.mjs';
 
 const B = '20000000-0000-4000-8000-000000000001';
 
 test('a che cosa si attacca: giorno, bolletta, spesa; niente a metà', () => {
-  assert.deepEqual(NOTE_ABOUT, ['day', 'bill', 'shopping']);
+  assert.deepEqual(NOTE_ABOUT, ['day', 'bill', 'shopping', 'lesson', 'chore', 'task', 'trip']);
   assert.deepEqual(aboutFields({ about: 'day', on: '2027-01-14' }), { about: 'day', about_id: null, about_on: '2027-01-14', about_label: '', until_on: '2027-01-14' });
   assert.deepEqual(aboutFields({ about: 'bill', id: B, label: 'Bolletta della luce' }), { about: 'bill', about_id: B, about_on: null, about_label: 'Bolletta della luce' });
   assert.equal(aboutFields({ about: 'bill', id: B, label: 'x'.repeat(300) }).about_label.length, 120);
@@ -40,4 +40,7 @@ test('Home: il foglietto di oggi resta tutto il giorno anche letto e anche mio; 
   assert.equal(items.find(i => i.title === 'bolletta').about_label, 'Luce'); assert.equal(items.find(i => i.title === 'mio-oggi').unread, false);
 });
 
-test('ripristino in un altro spazio: il foglietto segue la bolletta copiata', () => assert.equal(TABLE_LINKS.home_notes.about_id, 'bills'));
+test('ripristino in un altro spazio: il foglietto segue la cosa a cui è attaccato', () => {
+  for (const [about, table] of Object.entries(NOTE_TABLES)) { assert.ok(RESTORE_ORDER.includes(table), table); assert.equal(prepareRows('home_notes', [{ id: 'n', about, about_id: 'vecchio', body: 'x' }], { userId: 'u', ids: { [table]: { vecchio: 'nuovo' } } })[0].about_id, 'nuovo'); }
+  assert.equal(prepareRows('home_meeting_points', [{ id: 'p', meeting_id: 'm' }], { userId: 'u', ids: { home_meetings: { m: 'nuova' }, home_condo_meetings: { m: 'altra' } } })[0].meeting_id, 'nuova');
+});
