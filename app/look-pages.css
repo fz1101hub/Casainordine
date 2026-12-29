@@ -155,3 +155,19 @@
 [data-look=taccuino] .agenda-week{background-position:80px 0,0 0,0 0}
 [data-look=taccuino] .agenda-week .agenda-day{grid-template-columns:62px minmax(0,1fr)}
 }
+/* Vacanze dei figli e orario delle lezioni: strisce di nastro */
+@media screen{
+[data-look=taccuino] :is(.breaks-cell,.lesson,.breaks-key i){border-radius:1px}
+[data-look=taccuino] :is(.breaks-month,.breaks-key) .breaks-plan{background:repeating-linear-gradient(118deg,var(--tape-a) 0 3px,var(--tape-a-light) 3px 6px)}
+[data-look=taccuino] :is(.breaks-month,.breaks-key) .breaks-other{background:repeating-linear-gradient(90deg,var(--tape-b) 0 9px,transparent 9px 18px),repeating-linear-gradient(0deg,var(--tape-b) 0 9px,transparent 9px 18px),var(--tape-b-light);color:var(--text)}
+[data-look=taccuino] :is(.breaks-month,.breaks-key) .breaks-asked{background:var(--grain),var(--note-yellow);color:var(--text)}
+[data-look=taccuino] .breaks-cell.breaks-past{background:none}
+[data-look=taccuino] .breaks-pick{border-radius:3px;background:var(--grain),var(--t-bg-ffffff);border-color:var(--rule)}
+[data-look=taccuino] .breaks-pick.active{background:var(--grain),var(--note-green);border-color:transparent;box-shadow:var(--shadow);color:var(--text)}
+[data-look=taccuino] .breaks-days li{border-color:var(--rule)}
+[data-look=taccuino] .lesson{box-shadow:0 1px 2px var(--line)}
+[data-look=taccuino] .lesson-next{border:0;border-radius:2px;background:var(--grain),var(--note-yellow);box-shadow:var(--shadow);padding:.9rem 1.1rem}
+[data-look=taccuino] .lesson-next :is(small,li>span){color:var(--text)}
+[data-look=taccuino] .lesson-grade{font-size:24px;color:var(--accent)}
+[data-look=taccuino] .lesson-form textarea.hand{font-family:var(--font-hand);font-size:calc(16px*var(--hand-size))}
+}

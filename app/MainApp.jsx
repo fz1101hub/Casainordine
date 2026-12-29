@@ -5,7 +5,7 @@ import {Brush,
   Plus, Search, CheckCircle2, CalendarDays, LogOut, ArrowUpRight, TrendingDown,
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
-  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
+  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, TentTree, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
   Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, HousePlus, BriefcaseBusiness, BookOpenText, MessageSquareText, Ticket, Pencil,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
@@ -79,6 +79,7 @@ const Trips=lazy(()=>import('./Trips'));
 const Contacts=lazy(()=>import('./Contacts'));
 const Procedures=lazy(()=>import('./Procedures'));
 const Benefits=lazy(()=>import('./Benefits'));
+const Breaks=lazy(()=>import('./Breaks'));
 const SafetyPlan=lazy(()=>import('./SafetyPlan'));
 const QuickAdd=lazy(()=>import('./QuickAdd'));
 const Chores=lazy(()=>import('./Chores'));
@@ -146,6 +147,7 @@ const menu = [
   {id:'energy',icon:Sun},
   {id:'handover',icon:LifeBuoy},
   {id:'school',icon:GraduationCap},
+  {id:'breaks',icon:TentTree},
   {id:'custody',icon:HousePlus},
   {id:'shifts',icon:BriefcaseBusiness},
   {id:'guide',icon:BookOpenText},
@@ -1220,6 +1222,7 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='occasions'&&<Occasions client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/>}
         {tab==='waste'&&<Waste client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='staff'&&<Staff client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='breaks'&&<Breaks client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
         {tab==='benefits'&&<Benefits client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onProcedure={wanted=>{setProcedureIntent(wanted);changePage('procedures');}}/>}
         {tab==='iddocs'&&<FamilyDocuments client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onProcedure={wanted=>{setProcedureIntent(wanted);changePage('procedures');}}/>}
         {tab==='agenda'&&<Agenda client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} demoData={demo?{bills:data.bills,tasks:data.tasks}:null} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onOpen={changePage} onNotify={notify}/>}

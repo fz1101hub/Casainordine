@@ -145,6 +145,8 @@
     "test:benefits": "node scripts/prove-bonus.mjs",
     "test:safety": "node scripts/prove-piano-emergenze.mjs",
     "test:sticky": "node scripts/prove-foglietti.mjs",
+    "test:breaks": "node scripts/prove-vacanze-figli.mjs",
+    "test:lessons": "node scripts/prove-lezioni.mjs",
     "test:voice": "node scripts/prove-voce.mjs",
     "test:audit-natale": "node scripts/prove-audit-natale.mjs",
     "test:pets": "node scripts/prove-animali.mjs",

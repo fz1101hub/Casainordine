@@ -135,7 +135,7 @@ test('calendario e collegamenti', () => {
   assert.match(read('app/api/calendar/[token]/route.js'), /schoolEvents\(students/);
   assert.match(read('lib/daily-jobs.mjs'), /await processSchoolAlerts\(admin,today,counts,/);
   assert.ok(MENU_GROUPS.find(g => g.id === 'kids').items.includes('school'));
-  const sql = read('supabase/migrate_v92_scuola_figli.sql');
+  const sql = read('supabase/migrate_v92_scuola_figli.sql') + read('supabase/migrate_v131_vacanze_lezioni.sql');
   for (const kind of EVENT_KINDS) assert.ok(sql.includes(`'${kind}'`), kind);
   assert.ok(sql.includes(`n >= ${SCHOOL_LIMITS.slots} `) && sql.includes(`n >= ${SCHOOL_LIMITS.events} `) && sql.includes(`n >= ${SCHOOL_LIMITS.students} `));
 });

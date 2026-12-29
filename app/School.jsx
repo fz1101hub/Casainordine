@@ -14,14 +14,17 @@ import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
 import { lazyPart } from './lazy-part';
 import { rideParents, withPeriods } from '../lib/custody.mjs';
+import { STUDENT_LEVELS } from '../lib/lessons.mjs';
 import { EVENT_KINDS, REMIND_DAYS, SCHOOL_LIMITS, WEEKDAYS, dayOf, eventGroups, hour, knownPeople, mondayOf, normalizeEvent, normalizeRide, normalizeSlot, normalizeStudent, subjectList } from '../lib/school.mjs';
 
 // Chi va a prendere i figli quando qualcuno lavora (27 dicembre 2026), scaricato con la sezione. I turni e i figli con due case
 // hanno la loro pagina dal 28 dicembre.
 const ShiftProblems = lazyPart(() => import('./ShiftProblems'));
+// Le lezioni ora per ora e gli esami (29 dicembre 2026, giro 22).
+const Lessons = lazyPart(() => import('./Lessons'));
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
-const blankStudent = () => ({ id: null, name: '', school: '', class_name: '', contact: '', term_start: '', term_end: '', notes: '' });
+const blankStudent = () => ({ id: null, name: '', school: '', class_name: '', contact: '', term_start: '', term_end: '', level: 'school', course: '', notes: '' });
 const EMPTY = { students: [], slots: [], rides: [], events: [] };
 // 21 dicembre 2026 è un lunedì: da qui i nomi dei giorni nella lingua scelta.
 const dayDate = weekday => addDaysISO('2026-12-21', weekday - 1);
@@ -150,7 +153,8 @@ function SchoolSection({ client, demo, user, homeId, canWrite, onNavigate = () =
 
   const studentForm = () => <form className="extra-form school-form" onSubmit={saveStudent}>
     <h3>{tr(form.id ? 'school.editStudent' : 'school.addStudent')}</h3>
-    <div className="extra-row">{text('name', 'school.name', SCHOOL_LIMITS.name, { required: true })}{text('school', 'school.school', SCHOOL_LIMITS.school)}{text('class_name', 'school.class', SCHOOL_LIMITS.className)}</div>
+    <div className="extra-row">{text('name', 'school.name', SCHOOL_LIMITS.name, { required: true })}<Field label={tr('school.level')}><select value={form.level} onChange={e => set({ level: e.target.value })}>{STUDENT_LEVELS.map(k => <option key={k} value={k}>{tr('school.level.' + k)}</option>)}</select></Field></div>
+    <div className="extra-row">{text('school', form.level === 'university' ? 'school.university' : 'school.school', SCHOOL_LIMITS.school)}{form.level === 'university' && text('course', 'school.course', SCHOOL_LIMITS.course)}{text('class_name', form.level === 'university' ? 'school.year' : 'school.class', SCHOOL_LIMITS.className)}</div>
     {text('contact', 'school.contact', SCHOOL_LIMITS.contact)}
     <div className="extra-row">{input('term_start', 'school.termStart', 'date')}{input('term_end', 'school.termEnd', 'date')}</div>
     <small className="muted">{tr('school.termHelp')}</small>
@@ -173,6 +177,8 @@ function SchoolSection({ client, demo, user, homeId, canWrite, onNavigate = () =
     {text('title', 'school.what', SCHOOL_LIMITS.eventTitle, { required: true, minLength: 2, placeholder: tr('school.whatPlaceholder.' + form.kind) })}
     <div className="extra-row"><Field label={tr('school.date')}><input type="date" required value={form.on_date} onChange={e => set({ on_date: e.target.value })} /></Field>
       {['trip', 'closed', 'other'].includes(form.kind) && input('until_on', 'school.untilDay', 'date')}{form.kind !== 'closed' && input('at_time', 'school.time', 'time')}</div>
+    {form.kind !== 'closed' && text('place', 'school.place', SCHOOL_LIMITS.place)}
+    {form.kind === 'exam' && <div className="extra-row"><Field label={tr('school.credits')}><input type="number" inputMode="numeric" min="1" max={SCHOOL_LIMITS.credits} value={form.credits} onChange={e => set({ credits: e.target.value })} /></Field>{text('grade', 'school.grade', SCHOOL_LIMITS.grade, { placeholder: tr('school.gradePlaceholder') })}</div>}
     {form.kind !== 'closed' && text('bring', 'school.bring', SCHOOL_LIMITS.eventBring)}
     {form.kind === 'closed' && <label className="extra-toggle"><input type="checkbox" checked={form.stops_activities} onChange={e => set({ stops_activities: e.target.checked })} />{tr('school.stopsActivities')}</label>}
     <Field label={tr('school.remind')}><select value={form.remind_days} onChange={e => set({ remind_days: e.target.value })}><option value="">{tr('school.remind.none')}</option>{REMIND_DAYS.map(n => <option key={n} value={String(n)}>{n === 0 ? tr('school.remind.same') : tr('school.remind.days', { count: n })}</option>)}</select></Field>
@@ -185,8 +191,11 @@ function SchoolSection({ client, demo, user, homeId, canWrite, onNavigate = () =
     setForm({ type: 'slot', id: null, student_id: student.id, kind, title: '', weekdays: last ? first.slice(0, 1) : first, starts: hour(last?.starts), ends: hour(last?.ends), subjects: '', place: '', bring: '', takes: last?.takes || '', collects: last?.collects || '', from_on: '', until_on: '' });
   }
   const editSlot = s => setForm({ type: 'slot', id: s.id, student_id: s.student_id, kind: s.kind, weekday: s.weekday, title: s.title, weekdays: [s.weekday], starts: hour(s.starts), ends: hour(s.ends), subjects: s.subjects || '', place: s.place || '', bring: s.bring || '', takes: s.takes || '', collects: s.collects || '', from_on: s.from_on || '', until_on: s.until_on || '' });
-  const newEvent = () => setForm({ type: 'event', id: null, student_id: who || students[0].id, kind: 'test', title: '', on_date: '', until_on: '', at_time: '', bring: '', remind_days: '1', stops_activities: false, notes: '' });
-  const editEvent = e => setForm({ type: 'event', id: e.id, student_id: e.student_id, kind: e.kind, title: e.title, on_date: e.on_date, until_on: e.until_on || '', at_time: hour(e.at_time), bring: e.bring || '', remind_days: e.remind_days === null ? '' : String(e.remind_days), stops_activities: Boolean(e.stops_activities), notes: e.notes || '' });
+  const newEvent = (preset = {}) => setForm({ type: 'event', id: null, student_id: who || students[0].id, kind: 'test', title: '', on_date: '', until_on: '', at_time: '', place: '', credits: '', grade: '', bring: '', remind_days: '1', stops_activities: false, notes: '', ...preset });
+  // Un appello si scrive nel modulo degli appuntamenti: ci si arriva dalle lezioni.
+  const newExam = student => { newEvent({ student_id: student.id, kind: 'exam', remind_days: '7' }); setTimeout(() => document.getElementById('school-events')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); };
+  async function setGrade(row, value) { if (!writable || (!demo && failed((await client.from('home_student_events').update(value).eq('id', row.id)).error))) return false; put('events', [{ ...row, ...value }]); return true; }
+  const editEvent = e => setForm({ type: 'event', id: e.id, student_id: e.student_id, kind: e.kind, title: e.title, on_date: e.on_date, until_on: e.until_on || '', at_time: hour(e.at_time), place: e.place || '', credits: e.credits ?? '', grade: e.grade || '', bring: e.bring || '', remind_days: e.remind_days === null ? '' : String(e.remind_days), stops_activities: Boolean(e.stops_activities), notes: e.notes || '' });
   const is = (type, id) => form?.type === type && form.id === id;
 
   const weekItem = item => {
@@ -203,12 +212,12 @@ function SchoolSection({ client, demo, user, homeId, canWrite, onNavigate = () =
     </li>;
   };
   const eventRow = (e, past = false) => <li key={e.id} className="school-event">
-    <div className="school-line"><div><b>{e.title}</b><small><span className="extra-pill">{tr('school.kind.' + e.kind)}</span> {[students.length > 1 ? nameOf(e.student_id) : '', e.until_on ? tr('school.range', { from: day(e.on_date), to: day(e.until_on) }) : day(e.on_date), hour(e.at_time)].filter(Boolean).join(' · ')}</small>
+    <div className="school-line"><div><b>{e.title}</b><small><span className="extra-pill">{tr('school.kind.' + e.kind)}</span> {[students.length > 1 ? nameOf(e.student_id) : '', e.until_on ? tr('school.range', { from: day(e.on_date), to: day(e.until_on) }) : day(e.on_date), hour(e.at_time), e.place, e.credits && tr('school.creditsShown', { count: e.credits }), e.grade && tr('school.gradeShown', { grade: e.grade })].filter(Boolean).join(' · ')}</small>
       {e.bring && <small><Backpack size={13} aria-hidden="true" /> {tr('school.bringShown', { what: e.bring })}</small>}{e.notes && <small>{e.notes}</small>}</div>
     {writable && <div className="extra-buttons">
       {e.done_on ? <button type="button" className="icon-button" aria-label={tr('school.reopenNamed', { title: e.title })} title={tr('school.reopen')} onClick={() => setDone(e, null)}><RotateCcw size={16} /></button>
         : e.kind !== 'closed' && !past && <button type="button" className="icon-button" aria-label={tr('school.doneNamed', { title: e.title })} title={tr('school.done')} onClick={() => setDone(e, today)}><Check size={16} /></button>}
-      {!past && <button type="button" className="icon-button" aria-label={tr('school.editNamed', { title: e.title })} title={tr('school.edit')} onClick={() => editEvent(e)}><Pencil size={16} /></button>}
+      {(!past || e.kind === 'exam') && <button type="button" className="icon-button" aria-label={tr('school.editNamed', { title: e.title })} title={tr('school.edit')} onClick={() => editEvent(e)}><Pencil size={16} /></button>}
       <button type="button" className="icon-button danger" aria-label={tr('school.deleteNamed', { title: e.title })} title={tr('school.delete')} onClick={() => remove('home_student_events', e, e.title, tr('school.deleteConfirm', { title: e.title }))}><Trash2 size={16} /></button></div>}</div>
     {is('event', e.id) && eventForm()}</li>;
   const slotRow = s => {
@@ -228,7 +237,7 @@ function SchoolSection({ client, demo, user, homeId, canWrite, onNavigate = () =
         {writable && <div className="extra-buttons"><button type="button" className="icon-button" aria-label={tr('school.editNamed', { title: student.name })} title={tr('school.edit')} onClick={() => setForm({ type: 'student', ...Object.fromEntries(Object.keys(blankStudent()).map(k => [k, student[k] ?? ''])) })}><Pencil size={16} /></button>
           <button type="button" className="icon-button danger" aria-label={tr('school.deleteNamed', { title: student.name })} title={tr('school.delete')} onClick={() => remove('home_students', student, student.name, tr('school.deleteStudentConfirm', { name: student.name }))}><Trash2 size={16} /></button></div>}</div>
       {is('student', student.id) && studentForm()}
-      <p className="muted">{[student.school, student.class_name].filter(Boolean).join(' · ') || tr('school.noSchool')}</p>
+      <p className="muted">{[student.school, student.course, student.class_name].filter(Boolean).join(' · ') || tr('school.noSchool')}</p>
       {student.contact && <p>{student.contact}</p>}{student.notes && <p className="muted">{student.notes}</p>}
       <h3>{tr('school.timetable')}</h3>{lessons.length ? <ul className="school-list">{lessons.map(slotRow)}</ul> : <p className="muted">{tr('school.noLessons')}</p>}
       <h3><Dumbbell size={16} aria-hidden="true" /> {tr('school.activities')}</h3>{activities.length ? <ul className="school-list">{activities.map(slotRow)}</ul> : <p className="muted">{tr('school.noActivities')}</p>}
@@ -253,13 +262,14 @@ function SchoolSection({ client, demo, user, homeId, canWrite, onNavigate = () =
           <button type="button" className="icon-button" aria-label={tr('school.nextWeek')} title={tr('school.nextWeek')} onClick={() => setWeek(w => addDaysISO(w, 7))}><ChevronRight size={18} /></button></div></div>
         <div className="school-days">{days.filter(d => d.items.length || new Date(`${d.iso}T12:00:00Z`).getUTCDay() % 6 !== 0).map(d => <div key={d.iso} className={d.iso === today ? 'school-day school-today' : 'school-day'}><h3>{date(d.iso, { weekday: 'long', day: 'numeric', month: 'short' })}{d.iso === today && <> <span className="extra-pill">{tr('school.today')}</span></>}</h3>
           {d.items.length ? <ul className="school-list">{d.items.map(weekItem)}</ul> : <p className="muted">{tr('school.nothing')}</p>}</div>)}</div></section>}
+      {students.length > 0 && <Lessons client={client} demo={demo} user={user} students={shown} slots={data.slots} events={data.events} week={week} today={today} writable={writable} onStudent={row => put('students', [row])} onExam={newExam} onGrade={setGrade} onNotify={onNotify} />}
       {students.length > 0 && <ShiftProblems client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} week={week} sources={data} homes={homes} onRide={(item, value) => saving(() => setRide(item, value))} onNavigate={onNavigate} onNotify={onNotify} />}
       <div className="extra-buttons"><button type="button" className="btn btn-soft" onClick={() => onNavigate('custody')}><House size={16} /> {tr('nav.custody')}</button></div>
       <div className="extra-layout">
         {students.length > 0 && <section className="panel extra-panel" aria-labelledby="school-events"><h2 id="school-events"><CalendarClock size={19} /> {tr('school.events')}</h2>
           {events.next.length ? <ul className="school-list">{events.next.map(e => eventRow(e))}</ul> : <p className="muted">{tr('school.noEvents')}</p>}
           {events.past.length > 0 && <details className="school-past"><summary>{tr('school.past', { count: events.past.length })}</summary><ul className="school-list">{events.past.slice(0, 50).map(e => eventRow(e, true))}</ul></details>}
-          {writable && !is('event', null) && <button type="button" className="btn btn-soft" onClick={newEvent}><Plus size={15} /> {tr('school.addEvent')}</button>}
+          {writable && !is('event', null) && <button type="button" className="btn btn-soft" onClick={() => newEvent()}><Plus size={15} /> {tr('school.addEvent')}</button>}
           {is('event', null) && eventForm()}</section>}
         {shown.map(studentPanel)}
         {writable && <section className="panel extra-panel">{is('student', null) ? studentForm() : <><h2><Plus size={19} /> {tr(students.length ? 'school.another' : 'school.first')}</h2><p className="muted">{tr('school.noAccount')}</p><button type="button" className={students.length ? 'btn btn-soft' : 'btn btn-primary'} onClick={() => setForm({ type: 'student', ...blankStudent() })}><Plus size={15} /> {tr('school.addStudent')}</button></>}</section>}

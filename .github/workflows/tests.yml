@@ -491,6 +491,12 @@ jobs:
       - name: Aggiungere a voce (riconoscimento finto)
         timeout-minutes: 4
         run: node scripts/prove-voce.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Vacanze dei figli
+        timeout-minutes: 4
+        run: node scripts/prove-vacanze-figli.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Orario delle lezioni
+        timeout-minutes: 4
+        run: node scripts/prove-lezioni.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Correzioni dell'audit di Natale (Indietro, errori, telefono, sola lettura)
         timeout-minutes: 4
         run: node scripts/prove-audit-natale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
