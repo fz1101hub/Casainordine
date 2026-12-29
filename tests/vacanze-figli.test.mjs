@@ -58,6 +58,8 @@ test('due case: i giorni con l\'altro genitore sono a posto', () => {
   const custody = [{ id: 'k', children: 'Luca, Mia', home_a: 'Da Anna', home_b: 'Da Bruno', here: 'a', starts_on: '2027-02-01', ends_on: null, nights: [...'aaaaaaabbbbbbb'], periods: [] }], all = carnival({ custody, shifts: [office('a', 'Anna')] });
   assert.deepEqual(all.counts, { open: 0, asked: 0, plan: 0, home: 0, other: 5 }); assert.deepEqual(all.homes, [{ name: 'Da Bruno', days: 5 }]);
   const moved = carnival({ custody, custodyDays: [{ custody_id: 'k', on_date: '2027-02-12', place: 'a' }], shifts: [office('a', 'Anna')] }); assert.equal(moved.counts.open, 1); assert.deepEqual(moved.homes, [{ name: 'Da Anna', days: 1 }, { name: 'Da Bruno', days: 4 }]);
+  // I turni dell'altro genitore ci sono, ma quando è libero sta a casa sua.
+  const known = [{ ...custody[0], parent_a: 'Anna', parent_b: 'bruno ' }], free = { ...office('b', 'Bruno'), slots: Array(7).fill('') }, moves = [{ custody_id: 'k', on_date: '2027-02-12', place: 'a' }]; assert.equal(carnival({ custody: known, custodyDays: moves, shifts: [office('a', 'Anna'), free] }).counts.open, 1); assert.equal(carnival({ custody, custodyDays: moves, shifts: [office('a', 'Anna'), free] }).counts.home, 1);
 });
 test('le ferie da prendere: solo i giorni in cui si lavorerebbe', () => {
   const days = ['2027-02-12', '2027-02-13', '2027-02-15']; assert.deepEqual(leaveDays(office('a', 'Anna'), [], days).map(d => d.on_date), ['2027-02-12', '2027-02-15']); assert.deepEqual(leaveDays(office('a', 'Anna'), [], days)[0], { shift_id: 'a', on_date: '2027-02-12', slot: '', kind: 'leave', code: '', note: '' });

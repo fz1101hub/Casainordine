@@ -1325,7 +1325,7 @@ html[data-simple] .main,html[data-simple] dialog,html[data-simple] .toast{zoom:1
 .quick-type{display:flex;align-items:center;gap:.35rem;min-height:40px;padding:.35rem .75rem;border:1px solid var(--field-border);border-radius:99px;font-size:13px;font-weight:600;cursor:pointer}.quick-type input{position:absolute;opacity:0;pointer-events:none}.quick-type.selected{border-color:var(--green);background:var(--green-tint);color:var(--green)}.quick-type:focus-within{outline:2px solid var(--green);outline-offset:2px}
 .quick-items{list-style:none;margin:0;padding:0}.quick-items li{display:flex;justify-content:space-between;align-items:center;gap:.6rem;border-top:1px solid var(--line);padding:.2rem 0;overflow-wrap:anywhere}.quick-items li:first-child{border-top:0}
 .search-add b{display:flex;align-items:center;gap:.4rem;overflow-wrap:anywhere}
-@media(max-width:650px){.quick-overlay{padding:0}.quick-dialog{max-width:none;height:100%;max-height:100%;border-radius:0}}
+@media(max-width:650px){.quick-overlay{padding:0}.quick-dialog{max-width:none;height:100%;max-height:100%;border-radius:0}body:has(.toast) .quick-overlay{align-items:flex-start}body:has(.toast) .quick-overlay>.quick-dialog{height:calc(100% - 88px);max-height:calc(100% - 88px)}}
 
 /* Audit dell'interfaccia (25 dicembre 2026). Il testo nascosto delle etichette non deve allargare la pagina oltre lo
    schermo: resta dentro la tabella che scorre. */
