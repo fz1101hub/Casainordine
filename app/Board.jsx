@@ -20,6 +20,8 @@ import { EVENT_LIMITS, EVENT_REMIND, EVENT_REPEATS, clock, eventLists, normalize
 
 // Film, libri, ristoranti e gite da provare: app/Wishes.jsx (migrate_v121).
 const Wishes = lazyPart(() => import('./Wishes'));
+// Importare un calendario .ics (giro 24): sta anche nell'Agenda.
+const CalendarImport = lazyPart(() => import('./CalendarImport'));
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 const EMPTY = { events: [], notes: [], reads: [] };
@@ -163,6 +165,7 @@ function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [
         {events.past.length > 0 && <details className="board-old"><summary>{tr('board.past', { count: events.past.length })}</summary><ul className="board-list">{events.past.slice(0, 50).map(e => eventRow(e, null))}</ul></details>}
         <button type="button" className="text-link" onClick={() => onOpen('agenda')}>{tr('board.openAgenda')}</button></section>
     </div>)}
+    {!missing && !loading && <CalendarImport client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} onDone={load} onNotify={onNotify} />}
     <Wishes client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} members={members} former={former} onEvent={load} onNotify={onNotify} />
   </div>;
 }

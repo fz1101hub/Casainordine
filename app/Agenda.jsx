@@ -11,7 +11,10 @@ import { AGENDA_GROUPS, AGENDA_KINDS, AGENDA_LATE_DAYS, agendaShown, agendaKinds
 import { loadAgenda } from '../lib/agenda-sources.mjs';
 import { agendaTitle, agendaExtra } from '../lib/agenda-text.mjs';
 import WeeklySheet from './WeeklySheet';
+import { lazyPart } from './lazy-part';
 import { Stickies, useStickies } from './Stickies';
+// Importare un calendario .ics (29 dicembre 2026, giro 24).
+const CalendarImport = lazyPart(() => import('./CalendarImport'));
 
 const EMPTY = {};
 const KINDS_KEY = 'casainordine-agenda-kinds';
@@ -145,6 +148,7 @@ function Agenda({ client, demo, user, homeId, canWrite = false, members = [], fo
         </table>
         {dayList(selected >= range.from && selected <= range.to ? selected : range.first)}
       </div>}
+    <CalendarImport client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} onDone={load} onNotify={onNotify} />
     {printing && <WeeklySheet sheet={printing} spaceName={spaceName} titleOf={titleOf} detailOf={detailOf} />}
   </div>;
 }
