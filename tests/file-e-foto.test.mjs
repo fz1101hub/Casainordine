@@ -44,6 +44,6 @@ test('le foto si preparano prima di controllarne il tipo', () => {
     assert.ok(prepared > 0 && prepared < src.indexOf(before), `${file}: preparePhoto prima di «${before}»`);
   }
   const reader = readFileSync('lib/document-reader.js', 'utf8');
-  assert.equal((reader.match(/file=\(await preparePhoto\(file,\{onProgress\}\)\)\.file;/g) || []).length, 4);
+  assert.equal((reader.match(/file=\(await preparePhoto\(file,\{onProgress\}\)\)\.file;/g) || []).length, 5);
   assert.match(readFileSync('lib/document-upload.mjs', 'utf8'), /preparePhoto\(file\)/);
 });

@@ -9,6 +9,7 @@ import { readFailed } from './read-state';
 import { newId } from './use-space-rows';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
+import LessonSheet from './LessonSheet';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { addDaysISO } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
@@ -61,6 +62,11 @@ function LessonsPart({ client, demo, user, students, slots, events, week, today,
     if (!(await drop(old))) return undefined;
     const next = form.weekday < 5 ? form.weekday + 1 : null; setForm(next && !own(student).some(l => l.weekday === next) ? { ...form, weekday: next, text: '', replace: true } : null); swapped(made, old, tr('lessons.daySaved', { day: weekdayName(form.weekday), count: made.length })); return undefined;
   }); };
+  // Dal foglio, dalla foto o dal testo: le lezioni controllate, al posto di quelle di prima oppure in più.
+  async function takeSheet(student, list, replace) {
+    if (!writable || working) return false; const old = replace ? own(student) : []; if (own(student).length - old.length + list.length > L.perStudent) { refuse('lessons.error.limit'); return false; }
+    setWorking(true); try { const made = await add(list.map(l => ({ ...l, student_id: student.id }))); if (!made || !(await drop(old))) return false; setForm(null); swapped(made, old, tr('lessons.filled', { count: made.length })); return true; } finally { setWorking(false); }
+  }
   const fill = student => saving(async () => { const made = await add(fromSlots(student, slots).slice(0, L.perStudent).map(l => ({ ...l, student_id: student.id }))); if (made) swapped(made, [], tr('lessons.filled', { count: made.length })); });
   const remove = lesson => saving(async () => { const before = lessons; if (!(await drop([lesson]))) return; setForm(null); await notifyDeleted({ client, demo, table: 'home_lessons', id: lesson.id, title: lesson.subject, message: tr('lessons.deleted', { subject: lesson.subject }), tr, onNotify, reload: load, restore: () => setLessons(before) }); });
   const saveGrade = (event, exam) => { event.preventDefault(); saving(async () => { if (!grade.value.trim()) return refuse('lessons.error.grade'); if (await onGrade(exam, { grade: grade.value.trim().slice(0, 12), done_on: exam.done_on || today })) { setGrade(null); onNotify(tr('lessons.gradeSaved', { exam: exam.title })); } return undefined; }); };
@@ -117,8 +123,9 @@ function LessonsPart({ client, demo, user, students, slots, events, week, today,
         {stops.length > 0 && <p className="muted">{stops.map(d => tr('lessons.stop.' + d.stop, { day: date(d.iso, { weekday: 'long', day: 'numeric' }) })).join(' ')}</p>}
         {Object.keys(clash).length > 0 && <p className="garden-warning"><TriangleAlert size={15} aria-hidden="true" /> <span>{tr('lessons.clash', { subjects: [...new Set(mine.filter(l => clash[l.id]).map(l => l.subject))].join(', ') })}</span></p>}</>
         : <p className="muted">{tr(student.level === 'university' ? 'lessons.emptyUni' : 'lessons.empty')}</p>}
-      {editing && (form.type === 'day' ? dayForm(student) : lessonForm(student))}
-      {!editing && <div className="extra-buttons school-actions">{writable && <>{ready.length > 0 && <button type="button" className="btn btn-primary" disabled={working} aria-label={`${tr('lessons.fill')}, ${student.name}`} onClick={() => fill(student)}><WandSparkles size={15} aria-hidden="true" /> {tr('lessons.fill')}</button>}<button type="button" className="btn btn-soft" aria-label={`${tr('lessons.quick')}, ${student.name}`} onClick={() => newDay(student)}><Pencil size={15} aria-hidden="true" /> {tr('lessons.quick')}</button><button type="button" className="btn btn-soft" aria-label={`${tr('lessons.add')}, ${student.name}`} onClick={() => newLesson(student)}><Plus size={15} aria-hidden="true" /> {tr('lessons.add')}</button></>}{mine.length > 0 && <button type="button" className="btn btn-soft" aria-label={`${tr('lessons.share')}, ${student.name}`} onClick={() => share(student, grid)}><Share2 size={15} aria-hidden="true" /> {tr('lessons.share')}</button>}</div>}
+      {editing && form.type !== 'sheet' && (form.type === 'day' ? dayForm(student) : lessonForm(student))}
+      <div className="extra-buttons school-actions">{writable && (!editing || form.type === 'sheet') && <LessonSheet key={student.id} student={student} known={[...new Set(mine.map(l => l.subject))]} hasLessons={mine.length > 0} firstStart={hm(slots.find(s => s.student_id === student.id && s.kind === 'school' && s.starts)?.starts)} weekdayName={weekdayName} working={working} active={editing} onOpen={() => setForm({ type: 'sheet', student_id: student.id })} onClose={() => setForm(null)} onUse={(list, replace) => takeSheet(student, list, replace)} onNotify={onNotify} />}
+        {!editing && <>{writable && <>{ready.length > 0 && <button type="button" className="btn btn-primary" disabled={working} aria-label={`${tr('lessons.fill')}, ${student.name}`} onClick={() => fill(student)}><WandSparkles size={15} aria-hidden="true" /> {tr('lessons.fill')}</button>}<button type="button" className="btn btn-soft" aria-label={`${tr('lessons.quick')}, ${student.name}`} onClick={() => newDay(student)}><Pencil size={15} aria-hidden="true" /> {tr('lessons.quick')}</button><button type="button" className="btn btn-soft" aria-label={`${tr('lessons.add')}, ${student.name}`} onClick={() => newLesson(student)}><Plus size={15} aria-hidden="true" /> {tr('lessons.add')}</button></>}{mine.length > 0 && <button type="button" className="btn btn-soft" aria-label={`${tr('lessons.share')}, ${student.name}`} onClick={() => share(student, grid)}><Share2 size={15} aria-hidden="true" /> {tr('lessons.share')}</button>}</>}</div>
       {mine.length > 0 && <details className="school-past"><summary>{tr('lessons.subjects')}</summary><ul className="school-list">{subjectsOf(lessons, student.id, today).map(s => <li key={s.subject}><div className="school-line"><div><b><i className={`lesson-dot roster-tone-${tone(s.subject)}`} aria-hidden="true" /> {s.subject}</b><small>{[s.teachers.join(', '), tr('lessons.hoursWeek', { count: s.minutes === 60 ? 1 : number(s.minutes / 60) }), s.rooms.join(', ')].filter(Boolean).join(' · ')}</small></div></div></li>)}</ul></details>}
       {exams(student)}</div>;
   };
