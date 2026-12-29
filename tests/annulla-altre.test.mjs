@@ -6,12 +6,10 @@ import { UNDOABLE_TABLES, binEntryTitle, findBinEntry } from '../lib/undo.mjs';
 import { translate } from '../lib/i18n.mjs';
 
 test('le tabelle con «Annulla» sono esattamente quelle che il cestino accetta (ultima migrazione)', () => {
-  // L'ultima migrazione che ridefinisce il vincolo del cestino.
-  const dir = new URL('../supabase/', import.meta.url);
-  const last = readdirSync(dir).filter(f => /^migrate_v\d+.*\.sql$/.test(f)).map(f => ({ f, n: Number(f.match(/^migrate_v(\d+)/)[1]) }))
-    .filter(({ f }) => readFileSync(new URL(f, dir), 'utf8').includes('home_recycle_bin_source_table_check')).sort((a, b) => b.n - a.n)[0].f;
-  const sql = readFileSync(new URL(last, dir), 'utf8');
-  const list = sql.match(/check \(source_table in \(([^)]*)\)\)/)[1].split(',').map(s => s.trim().replace(/'/g, ''));
+  // L'ultima migrazione che scrive il vincolo per intero, più quelle dopo che aggiungono tabelle all'elenco che c'è (da v134: 'nome'::text).
+  const dir = new URL('../supabase/', import.meta.url), files = readdirSync(dir).filter(f => /^migrate_v\d+.*\.sql$/.test(f)).map(f => ({ n: Number(f.match(/^migrate_v(\d+)/)[1]), sql: readFileSync(new URL(f, dir), 'utf8') })).filter(f => f.sql.includes('home_recycle_bin_source_table_check')).sort((a, b) => a.n - b.n);
+  const full = files.findLastIndex(f => /check \(source_table in \(/.test(f.sql)), list = new Set(files[full].sql.match(/check \(source_table in \(([^)]*)\)\)/)[1].split(',').map(s => s.trim().replace(/'/g, '')));
+  for (const f of files.slice(full + 1)) for (const [, name] of f.sql.matchAll(/'(\w+)'::text/g)) list.add(name);
   assert.deepEqual([...list].sort(), [...UNDOABLE_TABLES].sort());
 });
 
