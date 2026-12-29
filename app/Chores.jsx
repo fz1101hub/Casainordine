@@ -5,7 +5,7 @@
 // persona scelta; il conto degli ultimi 30 giorni dice chi l'ha fatta quante volte. L'avviso del
 // mattino lo manda il lavoro giornaliero (lib/chore-alerts.mjs).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Repeat, Check, ArrowLeftRight, Pencil, Trash2, Plus, Info, ArrowUp, X } from 'lucide-react';
+import { Repeat, Check, ArrowLeftRight, BriefcaseBusiness, Pencil, Trash2, Plus, Info, ArrowUp, X } from 'lucide-react';
 import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { readFailed } from './read-state';
 import { askConfirm } from './ConfirmDialog';
@@ -17,6 +17,8 @@ import { selectIn } from '../lib/select-all.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
 import { markChoreDone, undoChoreDone } from '../lib/chore-actions.mjs';
+import { useFamilyDay } from './use-family-day';
+import { choreHint } from '../lib/family-day.mjs';
 import { CHORE_EVERY, CHORE_LIMITS, turnOf, upcomingOrder, choreState, swapWith, doneCounts, nextAfterDone, normalizeChore } from '../lib/chores.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
@@ -62,6 +64,8 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setMissing(null); setChores([]); setLog([]); setForm(null); setSwap(null); load(); }, [load]);
 
+  // Turni di lavoro e figli con due case (giro 21): a chi tocca può essere al lavoro, o dall'altro genitore.
+  const family = useFamilyDay({ client, demo, userId: user?.id, homeId, from: today, to: addDaysISO(today, 1) });
   const sorted = useMemo(() => [...chores].sort((a, b) => a.next_on.localeCompare(b.next_on) || a.title.localeCompare(b.title)), [chores]);
   const everyLabel = n => (CHORE_EVERY.includes(Number(n)) ? tr(`chores.every.${n}`) : tr('chores.everyDays', { days: Number(n) }));
   const when = chore => {
@@ -159,8 +163,7 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
     onNotify(tr('chores.undone', { title: chore.title }));
   }
 
-  async function confirmSwap(chore) {
-    const index = Number(swap?.index);
+  async function confirmSwap(chore, index = Number(swap?.index)) {
     const reordered = swapWith(chore, index);
     if (!writable || !reordered) return;
     const was = turnOf(chore)?.name, now = chore.people[index]?.name;
@@ -194,7 +197,7 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
       {loading ? <p className="muted">{tr('general.loading')}</p> : !sorted.length ? <p className="muted">{tr('chores.empty')}</p> :
       <ul className="chore-list">{sorted.map(chore => {
         const who = turnOf(chore), state = choreState(chore, today), order = upcomingOrder(chore).slice(1);
-        const counts = doneCounts(chore, log, since);
+        const counts = doneCounts(chore, log, since), hint = choreHint(chore, family, today);
         return <li key={chore.id} className={`chore chore-${state}`}>
           <div className="chore-head">
             <div><b>{chore.title}</b>
@@ -211,6 +214,7 @@ function ChoresSection({ client, demo, user, homeId, canWrite, members = [], onN
               <button className="icon-button danger" aria-label={tr('chores.deleteAria', { title: chore.title })} title={tr('chores.delete')} onClick={() => remove(chore)}><Trash2 size={16} /></button>
             </div>}
           </div>
+          {hint && swap?.id !== chore.id && <div className="chore-hint"><p><BriefcaseBusiness size={14} aria-hidden="true" /> {tr(`chores.hint.${hint.why}`, { name: hint.name })}</p>{hint.swap && writable && <button type="button" className="btn btn-soft" disabled={working} aria-label={`${tr('chores.hintSwap', { name: hint.swap.name })}: ${chore.title}`} onClick={() => confirmSwap(chore, hint.swap.index)}><ArrowLeftRight size={15} /> {tr('chores.hintSwap', { name: hint.swap.name })}</button>}</div>}
           {swap?.id === chore.id && <div className="chore-swap">
             <Field label={tr('chores.swapWith', { name: who?.name || '' })}><select value={swap.index} onChange={e => setSwap({ id: chore.id, index: e.target.value })}>
               <option value="">{tr('chores.choosePerson')}</option>

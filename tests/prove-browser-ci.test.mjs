@@ -33,3 +33,8 @@ test('i ruoli si mostrano con il loro nome, non con il codice', () => {
   // Come testo (dopo un tag o un «·»); value={m.role} nel selettore va bene.
   assert.doesNotMatch(hub, /[>·]\s*\{(?:h|m|i)\.role\}/, 'un ruolo è ancora mostrato come codice (owner, editor, viewer)');
 });
+
+// Due punti e spazio dentro un nome senza virgolette rompono il file: GitHub non avvia nessuna prova, e il pulsante resta verde (28 dicembre 2026).
+test('i nomi dei passi della CI non rompono il file', () => {
+  for (const [, name] of workflow.matchAll(/^\s*- name: (.*)$/gm)) assert.ok(/^(["']).*\1$/.test(name) || !/: |\s#/.test(name), `metti le virgolette: ${name}`);
+});
