@@ -82,7 +82,7 @@
 [data-look=taccuino] .agenda-day ul{gap:0}
 [data-look=taccuino] .agenda-item{border-left:0;background:none;border-radius:3px;padding:8px 4px;min-height:48px;align-items:center;flex-wrap:nowrap;gap:12px}
 [data-look=taccuino] .agenda-day li+li{border-top:1px solid var(--rule)}
-[data-look=taccuino] .agenda-item:hover{background:var(--green-tint)}
+@media(hover:hover){[data-look=taccuino] .agenda-item:hover{background:var(--green-tint)}}
 [data-look=taccuino] .agenda-kind{order:2;min-width:auto;max-width:38%;padding:0;text-align:right;font-size:13px;display:inline-flex;align-items:center;gap:6px}
 [data-look=taccuino] .agenda-kind::before{content:'';flex:none;width:9px;height:9px;border-radius:50%;background:var(--agenda-color)}
 [data-look=taccuino] .agenda-text b{font-size:calc(16px*var(--hand-size))}

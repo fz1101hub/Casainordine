@@ -66,6 +66,11 @@ test('fogli di stile dell\'aspetto: i colori solo nelle variabili, con lo scuro;
   assert.ok(total < 260 * 1024, `immagini: ${Math.round(total / 1024)} KB`);
 });
 
+test('sul telefono una riga toccata non resta colorata: gli sfondi al passaggio del mouse solo dove c\'è un mouse', () => {
+  const all = read('../app/globals.css') + pages + styles;
+  for (const name of ['home-today-item', 'agenda-item', 'btn-soft', 'icon-button', 'nav-item', 'mini-pay']) for (const m of all.matchAll(new RegExp(`(.{0,24})(?:\\[data-[\\w-]+=\\w+\\] )?\\.${name}:hover\\{background:var`, 'g'))) assert.match(m[1], /@media\(hover:hover\)\{$/, m[0]);
+});
+
 test('Agenda: ogni tipo sta in una linguetta sola; la linguetta restringe i tipi scelti', () => {
   assert.deepEqual(Object.values(AGENDA_GROUPS).flat().sort(), [...AGENDA_KINDS].sort());
   assert.deepEqual(agendaShown(['bill', 'task', 'school'], 'money'), ['bill']); assert.deepEqual(agendaShown(['bill', 'task'], 'all'), ['bill', 'task']); assert.deepEqual(agendaShown([], 'home'), []);
