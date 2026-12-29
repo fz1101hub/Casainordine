@@ -91,5 +91,5 @@ test('spesa: quantità, doppioni, tetto; senza casa diventa un\'attività', () =
 test('collegamenti: niente servizi esterni, le bollette passano dal modulo di sempre', () => {
   const dialog = read('app/QuickAdd.jsx'), page = read('app/MainApp.jsx');
   assert.doesNotMatch(dialog + read('lib/quick-add.mjs'), /fetch\(|SpeechRecognition|https?:/);
-  assert.doesNotMatch(dialog, /from\('bills'\)/); assert.match(page, /function quickBill\(values\)\{setForm\(\{\.\.\.billDefault,\.\.\.values\}\);setModal\('bill'\);\}/);
+  assert.doesNotMatch(dialog, /from\('bills'\)/); assert.match(page, /function quickBill\(values,rest=\[\]\)\{billQueue\.current=rest;setForm\(\{\.\.\.billDefault,\.\.\.values\}\);setModal\('bill'\);\}/);
 });

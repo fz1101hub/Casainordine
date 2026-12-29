@@ -66,7 +66,9 @@ const LANGUAGES = ['it', 'en', 'es', 'fr', 'de', 'pt'];
 const browser = await chromium.launch();
 const results = new Map();
 try {
-  for (const lang of LANGUAGES) results.set(lang, await crawl(browser, lang));
+  // Due lingue alla volta: quasi tutto il tempo è attesa, e con ogni sezione nuova il giro si allunga.
+  const waiting = [...LANGUAGES], crawled = async () => { for (let lang = waiting.shift(); lang; lang = waiting.shift()) results.set(lang, await crawl(browser, lang)); };
+  await Promise.all([crawled(), crawled()]);
 } finally { await browser.close(); }
 
 // Coincidenze linguistiche verificate nella CI 1964: in portoghese «Data prevista»
@@ -74,7 +76,8 @@ try {
 const SAME_BY_LANGUAGE = { pt: new Set(['SOS Casa', 'Data prevista']) };
 const KEY = /^[a-z][a-z0-9]*(?:\.[a-zA-Z0-9_-]+)+$/;
 const italian = results.get('it');
-for (const [lang, seen] of results) {
+for (const lang of LANGUAGES) {
+  const seen = results.get(lang);
   console.log(`[${lang}] Testi visti: ${seen.size}`);
   if (!seen.size) {
     console.error(`[${lang}] Nessun testo rilevato`);

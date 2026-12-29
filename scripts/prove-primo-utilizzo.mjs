@@ -62,7 +62,7 @@ async function walk(browser, lang) {
     // Per cominciare: tre modi, il saluto con un nome vero, niente numeri di versione.
     check(await page.locator('.home3-start .btn').count() === 3, `${lang}: «${tr('home.start.title')}» propone tre modi per cominciare`);
     const heading = await page.locator('.home3-heading').innerText().catch(() => '');
-    check(heading.includes(tr('home.greeting', { who: ', Nuova' })) && !/\d\.\d/.test(heading), `${lang}: saluto «${heading.split('\n').slice(0, 2).join(' ')}»`);
+    check((heading.includes(tr('home.greeting', { who: ', Nuova' })) || heading.includes(tr('home.greetingEvening', { who: ', Nuova' }))) && !/\d\.\d/.test(heading), `${lang}: saluto «${heading.split('\n').slice(0, 2).join(' ')}»`);
     await ui.go(tr('nav.bills'));
     await look('bollette vuote');
     await page.getByRole('button', { name: tr('form.addBill') }).first().click();

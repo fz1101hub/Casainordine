@@ -3,7 +3,7 @@
 // da ricordare per oggi, domani o i prossimi giorni dalle sezioni nuove. Si spegne da «Personalizza»
 // (user_home_preferences.show_today, migrate_v87). Una faccenda si segna fatta da qui, con «Annulla».
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Recycle, Repeat, UtensilsCrossed, CalendarClock, Cake, Building, HandCoins, PiggyBank, Handshake, GraduationCap, CalendarHeart, MessageSquareText, Ticket, PackageCheck, Luggage, FileCheck2, CarFront, RefreshCw, Umbrella, BriefcaseBusiness, Backpack, BadgeEuro, Baby, Wrench, House, HeartHandshake, Siren, Check, ChevronRight, Sun } from 'lucide-react';
+import { Recycle, Repeat, UtensilsCrossed, CalendarClock, Cake, Building, HandCoins, PiggyBank, Handshake, GraduationCap, CalendarHeart, MessageSquareText, Ticket, PackageCheck, Luggage, FileCheck2, CarFront, RefreshCw, Umbrella, BriefcaseBusiness, Backpack, BadgeEuro, Baby, Wrench, House, HeartHandshake, Siren, TentTree, Check, ChevronRight, Sun } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
@@ -14,7 +14,7 @@ import { markChoreDone, undoChoreDone } from '../lib/chore-actions.mjs';
 import { useLatestRequest } from './use-stable';
 import { agendaTitle, agendaExtra } from '../lib/agenda-text.mjs';
 
-const ICONS = { waste: Recycle, chore: Repeat, meal: UtensilsCrossed, food: CalendarClock, occasion: Cake, condo: Building, staff: HandCoins, allowance: PiggyBank, loan: Handshake, school: GraduationCap, event: CalendarHeart, note: MessageSquareText, voucher: Ticket, purchase: PackageCheck, trip: Luggage, procedure: FileCheck2, car: CarFront, subscription: RefreshCw, policy: Umbrella, shift: BriefcaseBusiness, work: BriefcaseBusiness, fine: Siren, care: HeartHandshake, custody: House, material: Wrench, cover: Baby, benefit: BadgeEuro, kit: Backpack };
+const ICONS = { waste: Recycle, chore: Repeat, meal: UtensilsCrossed, food: CalendarClock, occasion: Cake, condo: Building, staff: HandCoins, allowance: PiggyBank, loan: Handshake, school: GraduationCap, event: CalendarHeart, note: MessageSquareText, voucher: Ticket, purchase: PackageCheck, trip: Luggage, procedure: FileCheck2, car: CarFront, subscription: RefreshCw, policy: Umbrella, shift: BriefcaseBusiness, work: BriefcaseBusiness, fine: Siren, care: HeartHandshake, custody: House, material: Wrench, cover: Baby, benefit: BadgeEuro, break: TentTree, kit: Backpack };
 const SHOWN = 6;
 
 export default function HomeToday({ client, demo, user, homeId, canWrite, refreshKey = 0, onNavigate, onNotify = () => {} }) {
@@ -48,7 +48,7 @@ export default function HomeToday({ client, demo, user, homeId, canWrite, refres
 
   const day = iso => date(iso, { weekday: 'short', day: 'numeric', month: 'short' });
   const detail = item => {
-    if (item.kind === 'note') return tr('home.today.note');
+    if (item.kind === 'note') return item.about === 'day' ? (item.about_on === today ? tr('sticky.forToday') : tr('sticky.forDay', { date: day(item.about_on) })) : item.about ? tr('sticky.about', { what: item.about_label || tr('nav.shopping') }) : tr('home.today.note');
     if (item.when) return tr('home.today.' + item.when, { date: day(item.date) });
     const mine = item.kind === 'chore' && item.chore.people?.[item.chore.turn]?.user_id === user?.id;
     return [mine ? tr('home.today.yourTurn') : agendaExtra(item, tr), ['allowance', 'voucher', 'purchase', 'fine'].includes(item.kind) && item.cents > 0 ? money(item.cents / 100) : '', item.time, item.place, item.group === 'soon' || item.group === 'late' ? day(item.date) : ''].filter(Boolean).join(' · ');
@@ -74,7 +74,7 @@ export default function HomeToday({ client, demo, user, homeId, canWrite, refres
   }
 
   const shown = all ? items : items.slice(0, SHOWN), hidden = items.length - shown.length;
-  return <section className="panel home3-card home-today" aria-labelledby="home-today-title">
+  return <section className="panel home3-card home-today" aria-labelledby="home-today-title"><span className="tape" aria-hidden="true" />
     <div className="home3-card-head"><div className="home3-card-name"><span className="home3-card-icon"><Sun size={19} /></span><div><h2 id="home-today-title">{tr('home.today.title')}</h2></div></div>
       <button type="button" className="home3-card-link" onClick={() => onNavigate('agenda')}>{tr('home.today.open')}<ChevronRight size={15} /></button></div>
     <div className="home3-card-body"><div className="home-today-groups">{HOME_TODAY_GROUPS.map(group => {
@@ -82,7 +82,7 @@ export default function HomeToday({ client, demo, user, homeId, canWrite, refres
       return list.length > 0 && <div key={group}><h3>{tr('home.today.group.' + group)}</h3><ul>{list.map(item => {
         const Icon = ICONS[item.kind], title = agendaTitle(item, tr, { waste: wasteReady && hasWaste });
         return <li key={item.id} className={item.group === 'late' ? 'home-today-late' : ''}>
-          <button type="button" className="home-today-item" onClick={() => onNavigate(item.tab)}><Icon size={17} aria-hidden="true" /><span><b>{title}</b> <small>{detail(item)}</small></span></button>
+          <button type="button" className="home-today-item" onClick={() => onNavigate(item.tab)}><Icon size={17} aria-hidden="true" /><span><b className="hand">{title}</b> <small>{detail(item)}</small></span></button>
           {item.kind === 'chore' && canWrite && <button type="button" className="home3-check" disabled={busy} aria-label={tr('home.today.doneNamed', { title: item.title })} title={tr('home.today.done')} onClick={() => done(item)}><Check size={17} /></button>}
         </li>;
       })}</ul></div>;

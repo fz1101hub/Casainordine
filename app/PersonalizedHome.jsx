@@ -23,10 +23,13 @@ import {
 const DEMO_KEY='casainordine-home-v3-demo';
 const blankExtras=()=>({shopping:[],assets:[],contracts:[],decisions:[],inventory:[]});
 
-function HomeWidget({title,icon:Icon,count,actionLabel,onAction,children}){
- return <section className="panel home3-card">
+// tile: nell'aspetto «Taccuino», con i riquadri compatti, un foglietto con il titolo e il riassunto: si tocca e si apre la
+// sezione. Con i riquadri estesi, e nell'aspetto «Essenziale», c'è anche l'elenco (app/look.css).
+// mark: quello che non si può perdere quando l'elenco è chiuso (bollette scadute, una più cara del solito).
+function HomeWidget({title,icon:Icon,count,actionLabel,onAction,children,tile='',mark=null}){
+ return <section className={'panel home3-card'+(tile?` home3-tile home3-tile-${tile}`:'')}>{tile&&<><span className="tape" aria-hidden="true"/><span className="home3-figure" aria-hidden="true"/></>}
   <div className="home3-card-head">
-   <div className="home3-card-name"><span className="home3-card-icon"><Icon size={19}/></span><div><h2>{title}</h2>{count&&<small>{count}</small>}</div></div>
+   <div className="home3-card-name"><span className="home3-card-icon"><Icon size={19}/></span><div><h2>{title}</h2>{mark&&<div className="home3-mark">{mark}</div>}{count&&<small>{count}</small>}</div></div>
    <button type="button" className="home3-card-link" onClick={onAction}>{actionLabel}<ChevronRight size={15}/></button>
   </div>
   <div className="home3-card-body">{children}</div>
@@ -38,6 +41,9 @@ export default function PersonalizedHome({
  sampleExtras=null,onSampleShoppingChange=()=>{},onNavigate,onNewBill,onNewTask,onPay,onToggleTask,onRefresh,onNotify=()=>{},loaded=true,dataVersion=0,onQuickAdd=null
 }){
  const {t:tr,money,date}=useLanguage();
+ // Dalle 18 (ora del dispositivo) si dice buonasera. Dopo il primo disegno: il server non sa che ore sono per chi legge.
+ const [evening,setEvening]=useState(false);
+ useEffect(()=>{const h=new Date().getHours();setEvening(h>=18||h<4);},[]);
  // Errori sempre nella lingua di adesso (app/use-stable.js).
  const trNow=useStableCallback(tr);
  const shortDate=iso=>date(iso,{day:'numeric',month:'short'});
@@ -114,7 +120,7 @@ export default function PersonalizedHome({
  }),[bills,tasks,extras,tr]);
  const limit=expanded?5:3;
  const dueAmount=openBills.reduce((sum,b)=>sum+(Number(b.amount)||0),0);
- const urgent=openBills.filter(b=>b.due_date&&b.due_date<=todayRome()).length;
+ const urgent=openBills.filter(b=>b.due_date&&b.due_date<=todayRome()).length,dear=openBills.find(b=>highBills?.has(b.id));
  const reset=()=>{setPrefs(normalizeHomePreferences(null));setShowToday(true);setStatus('');};
  const cancel=()=>{setPrefs(normalizeHomePreferences(savedPrefs));setShowToday(savedToday);setEditing(false);setError('');};
  const save=async()=>{
@@ -158,7 +164,8 @@ export default function PersonalizedHome({
  const extraCards=useExtraCards({ids:selected,client,demo,user,homeId,canWrite,limit,refreshKey,onNavigate,onNotify,HomeWidget,bills,utilities});
  const cards={
   ...extraCards,
-  bills:<HomeWidget key="bills" icon={ReceiptText} title={tr('home.widget.bills')}
+  bills:<HomeWidget key="bills" tile="bills" icon={ReceiptText} title={tr('home.widget.bills')}
+    mark={(urgent>0||dear)&&<>{urgent>0&&<b>{tr('home.widget.bills.late',{count:urgent})}</b>}{dear&&<><span>{dear.title}</span><HighBillTag info={highBills.get(dear.id)}/></>}</>}
     count={tr('home.widget.bills.count',{count:openBills.length,amount:money(dueAmount)})}
     onAction={()=>onNavigate('bills')} actionLabel={tr('home.openAll')}>
     {urgent>0&&<p className="home3-alert"><Bell size={15}/> {tr('home.widget.bills.alert',{count:urgent})}</p>}
@@ -169,7 +176,7 @@ export default function PersonalizedHome({
       </div></div>)}</div>:<p className="home3-empty">{tr('home.widget.bills.empty')}</p>}
     <div className="home3-footer"><button type="button" className="home3-small-link" onClick={onNewBill} disabled={!canWrite}><Plus size={15}/> {tr('home.widget.bills.new')}</button></div>
    </HomeWidget>,
-  shopping:<HomeWidget key="shopping" icon={ShoppingBasket} title={tr('home.widget.shopping')}
+  shopping:<HomeWidget key="shopping" tile="shopping" icon={ShoppingBasket} title={tr('home.widget.shopping')}
    count={homeId?tr('home.widget.shopping.count',{count:uncheckedShopping.length}):tr('home.widget.shopping.shared')}
    actionLabel={tr(homeId?'home.widget.shopping.open':'home.widget.shopping.newhome')} onAction={()=>onNavigate(homeId?'shopping':'household')}>
    {!homeId?<p className="home3-empty">{tr('home.widget.shopping.nohome')}</p>:
@@ -179,7 +186,7 @@ export default function PersonalizedHome({
      <span><b>{item.title}</b><small>{tr('home.shop.quantity',{quantity:item.quantity||'1'})}</small></span>
     </label>)}</div>:<p className="home3-empty">{tr('home.widget.shopping.empty')}</p>}
    </HomeWidget>,
-  tasks:<HomeWidget key="tasks" icon={ListChecks} title={tr('home.widget.tasks')}
+  tasks:<HomeWidget key="tasks" tile="tasks" icon={ListChecks} title={tr('home.widget.tasks')}
    count={tr('home.widget.tasks.count',{count:openTasks.length})} actionLabel={tr('home.openAll')} onAction={()=>onNavigate('tasks')}>
    {openTasks.length?<div className="home3-rows">{openTasks.slice(0,limit).map(t=><label key={t.id} className="home3-item home3-shop-item">
     <input type="checkbox" disabled={!canWrite} checked={false} onChange={()=>onToggleTask(t)}/>
@@ -187,7 +194,7 @@ export default function PersonalizedHome({
    </label>)}</div>:<p className="home3-empty">{tr('home.widget.tasks.empty')}</p>}
    <div className="home3-footer"><button type="button" className="home3-small-link" disabled={!canWrite} onClick={onNewTask}><Plus size={15}/> {tr('home.widget.tasks.new')}</button></div>
    </HomeWidget>,
-  five_minutes:<HomeWidget key="five_minutes" icon={ClipboardCheck} title={tr('home.widget.briefing')}
+  five_minutes:<HomeWidget key="five_minutes" tile="minutes" icon={ClipboardCheck} title={tr('home.widget.briefing')}
    count={tr('home.widget.briefing.count')} actionLabel={tr('home.widget.briefing.open')} onAction={()=>onNavigate('briefing')}>
    {extraLoading?<p className="home3-empty">{tr('home.widget.briefing.loading')}</p>:
     briefing.length?<ol className="home3-priorities">{briefing.slice(0,expanded?5:3).map(x=><li key={x.id}><button type="button" onClick={()=>onNavigate(x.section)}>{x.label}<ChevronRight size={14}/></button></li>)}</ol>:
@@ -195,8 +202,8 @@ export default function PersonalizedHome({
    </HomeWidget>
  };
  return <div className="home3">
-  <div className="page-heading home3-heading">
-   <div><div className="eyebrow">{tr('home.eyebrow')}</div><h1>{tr('home.greeting',{who:displayName?', '+displayName:''})} <span className="wave">✳</span></h1>
+  <div className="page-heading home3-heading"><span className="home-shelf" aria-hidden="true"/>
+   <div><div className="eyebrow">{tr('home.eyebrow')}</div><h1>{tr(evening?'home.greetingEvening':'home.greeting',{who:displayName?', '+displayName:''})} <span className="wave">✳</span></h1><span className="home3-date hand">{date(todayRome(),{weekday:'long',day:'numeric',month:'long'})}</span>
     <p>{tr('home.subtitle')}</p></div>
    <div className="home3-heading-actions">
     <button type="button" className="btn btn-soft" onClick={refresh}><RotateCcw size={16}/> {tr('general.update')}</button>
@@ -245,12 +252,12 @@ export default function PersonalizedHome({
    <small>{tr('home.editor.privacy')}</small>
   </section>}
   {showToday&&!prefsLoading&&!demo&&<HomeToday client={client} user={user} homeId={homeId} canWrite={canWrite} refreshKey={refreshKey} onNavigate={onNavigate} onNotify={onNotify}/>}
-  <WhatsNew onNavigate={onNavigate} createdAt={user?.created_at||null}/>
   {extraError&&<p className="home3-warning" role="status">{extraError}</p>}
   {prefsLoading?<div className="panel home3-loading"><Clock size={18}/> {tr('home.loading')}</div>:
    <div className={'home3-grid '+(expanded?'home3-expanded':'home3-compact')}>
     {selected.map(id=>cards[id])}
    </div>}
+  <WhatsNew onNavigate={onNavigate} createdAt={user?.created_at||null}/>
   <div className="home3-bottom">
    <span><Wallet size={16}/> {tr('home.overview.hint')}</span>
    <button type="button" className="home3-small-link" onClick={()=>onNavigate('overview')}>{tr('home.seeAll')} <ChevronRight size={15}/></button>

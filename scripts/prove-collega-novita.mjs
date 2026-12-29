@@ -65,6 +65,7 @@ try {
   check(t.includes('Pulire il bagno') && t.includes(tr('agenda.turnOf', { name: 'bruno' })), 'il turno del bagno con chi tocca');
   check(t.includes(tr('agenda.thirteenth', { name: 'Maria Verdi' })), 'la tredicesima di Maria');
   check(t.includes(tr('agenda.meal.dinner')), 'la cena del 24');
+  await main.locator('.agenda-filter-button').click();
   for (const kind of ['waste', 'chore', 'staff']) await main.getByRole('button', { name: tr('agenda.kind.' + kind), exact: true }).click();
   t = await text(main);
   check(!t.includes('Pulire il bagno') && !t.includes(tr('agenda.thirteenth', { name: 'Maria Verdi' })) && t.includes('Capitone'), 'filtri: resta il menu');

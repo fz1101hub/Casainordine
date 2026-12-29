@@ -4,7 +4,7 @@
 // stanno anche nell'Agenda, in «Oggi in casa» e nel calendario del telefono; gli avvisi li mandano
 // lib/event-alerts.mjs e lib/note-alerts.mjs.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarHeart, Check, Info, MapPin, MessageSquareText, Pencil, Pin, PinOff, Plus, Repeat, Trash2, Users } from 'lucide-react';
+import { CalendarHeart, Check, Info, MapPin, MessageSquareText, Pencil, Pin, PinOff, Plus, Repeat, StickyNote, Trash2, Users } from 'lucide-react';
 import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { lazyPart } from './lazy-part';
 import { readFailed } from './read-state';
@@ -99,13 +99,13 @@ function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [
   const noteRow = note => {
     const mine = note.author === me, readers = readersOf(note, data.reads), read = readers.includes(me), title = noteStart(note.body, 40);
     return <li key={note.id} className={`board-note${note.pinned ? ' board-pinned' : ''}${!mine && homeId && !read ? ' board-new' : ''}`}>
-      <div className="board-note-head"><small><b>{personName(note.author)}</b> · {when(note.created_at)}{note.edited_at ? ` · ${tr('board.edited')}` : ''}{note.until_on ? ` · ${tr('board.untilShown', { date: day(note.until_on) })}` : ''}</small>
+      <div className="board-note-head"><small><b>{personName(note.author)}</b> · {when(note.created_at)}{note.edited_at ? ` · ${tr('board.edited')}` : ''}{note.until_on && note.about !== 'day' ? ` · ${tr('board.untilShown', { date: day(note.until_on) })}` : ''}</small>
         {writable && <div className="extra-buttons"><button type="button" className="icon-button" disabled={working} aria-label={tr(note.pinned ? 'board.unpinNamed' : 'board.pinNamed', { title })} title={tr(note.pinned ? 'board.unpin' : 'board.pin')} onClick={() => pin(note)}>{note.pinned ? <PinOff size={16} /> : <Pin size={16} />}</button>
           {mine && <button type="button" className="icon-button" aria-label={tr('board.editNamed', { title })} title={tr('board.edit')} onClick={() => setEditing({ id: note.id, body: note.body, pinned: note.pinned, until_on: note.until_on || '' })}><Pencil size={16} /></button>}
           {(mine || owner) && <button type="button" className="icon-button danger" aria-label={tr('board.deleteNamed', { title })} title={tr('board.delete')} onClick={() => remove('home_notes', 'notes', note, title, tr('board.deleteConfirm', { title }))}><Trash2 size={16} /></button>}</div>}</div>
       {editing?.id === note.id ? <form className="extra-form board-form" onSubmit={e => saveNote(e, note)}><Field label={tr('board.message')}><textarea rows={3} maxLength={NOTE_LIMITS.body} required value={editing.body} onChange={e => setEditing(x => ({ ...x, body: e.target.value }))} /></Field>{options(editing, patch => setEditing(x => ({ ...x, ...patch })))}
         <div className="extra-buttons"><button className="btn btn-primary" disabled={working}>{tr('board.save')}</button><button type="button" className="btn btn-soft" onClick={() => setEditing(null)}>{tr('board.cancel')}</button></div></form>
-        : <p className="board-body">{note.body}</p>}
+        : <>{note.about && <small className="board-about"><StickyNote size={13} aria-hidden="true" /> {note.about === 'day' ? tr('sticky.forDay', { date: day(note.about_on) }) : tr('sticky.about', { what: note.about_label || tr('nav.shopping') })}</small>}<p className="board-body hand">{note.body}</p></>}
       {homeId && (mine || read) && readers.length > 0 && <small className="board-readers"><Check size={13} aria-hidden="true" /> {tr('board.readBy', { names: readers.map(personName).join(', ') })}</small>}
       {homeId && !mine && !read && <button type="button" className="btn btn-soft" disabled={working} aria-label={tr('board.readNamed', { title })} onClick={() => markRead(note)}><Check size={15} /> {tr('board.read')}</button>}
     </li>;
