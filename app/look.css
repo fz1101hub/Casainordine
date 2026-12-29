@@ -94,7 +94,8 @@
 
 /* Barra in basso, sul telefono (in tutti e due gli aspetti) */
 @media screen and (max-width:900px){
-body:has(.has-bar) .toast{bottom:84px}
+/* Con una finestra aperta la barra è coperta: l'avviso torna in fondo, sotto il pulsante «Salva». */
+body:has(.has-bar):not(:has(.modal-overlay)) .toast{bottom:84px}
 .has-bar .content{padding-bottom:112px}
 .bottom-bar{display:flex;position:fixed;z-index:8;left:0;right:0;bottom:0;align-items:center;justify-content:space-between;padding:7px 10px calc(7px + env(safe-area-inset-bottom));background:var(--surface);box-shadow:0 -1px 0 var(--line),0 -6px 18px rgba(40,34,24,.08)}
 .bar-item{position:relative;z-index:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:1;min-width:0;min-height:52px;padding:0 2px;border:0;background:none;color:var(--muted);font-size:12.5px;font-weight:600}

@@ -165,7 +165,7 @@ export default function PersonalizedHome({
  const cards={
   ...extraCards,
   bills:<HomeWidget key="bills" tile="bills" icon={ReceiptText} title={tr('home.widget.bills')}
-    mark={(urgent>0||dear)&&<>{urgent>0&&<b>{tr('home.widget.bills.late',{count:urgent})}</b>}{dear&&<HighBillTag info={highBills.get(dear.id)}/>}</>}
+    mark={(urgent>0||dear)&&<>{urgent>0&&<b>{tr('home.widget.bills.late',{count:urgent})}</b>}{dear&&<><span>{dear.title}</span><HighBillTag info={highBills.get(dear.id)}/></>}</>}
     count={tr('home.widget.bills.count',{count:openBills.length,amount:money(dueAmount)})}
     onAction={()=>onNavigate('bills')} actionLabel={tr('home.openAll')}>
     {urgent>0&&<p className="home3-alert"><Bell size={15}/> {tr('home.widget.bills.alert',{count:urgent})}</p>}
