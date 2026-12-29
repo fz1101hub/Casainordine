@@ -1082,7 +1082,8 @@ export default function MainApp({initialRecovery=false}) {
   const billQueue=useRef([]);
   function quickBill(values,rest=[]){billQueue.current=rest;setForm({...billDefault,...values});setModal('bill');}
   useEffect(()=>{if(!modal&&billQueue.current.length){const [next,...rest]=billQueue.current;quickBill(next,rest);}},[modal]);
-  function quickAdded(target){if(target!==tab||!dirtyForms(document.querySelector('main')).length)setQuickVersion(v=>v+1);}
+  // Le sezioni con quickVersion nella chiave si rileggono, e un modulo aperto con dati scritti non si perde: resta la pagina com'è.
+  function quickAdded(){if(tab==='dashboard'||!dirtyForms(document.querySelector('main')).length)setQuickVersion(v=>v+1);}
   // Avviso modifiche non salvate (lib/unsaved.mjs): prima di cambiare pagina o casa, o di uscire.
   useEffect(()=>installUnsavedTracking(),[]);
   // Finestra della bolletta, dell'utenza o dell'attività chiusa per sbaglio (fuori, ×, Esc) con dati scritti:
@@ -1213,7 +1214,7 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='stock'&&<Stock client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='garden'&&<Garden client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='pets'&&<Pets client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
-        {tab==='school'&&<School client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} onNotify={notify} onNavigate={changePage}/>}
+        {tab==='school'&&<School key={'school'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} onNotify={notify} onNavigate={changePage}/>}
         {tab==='shifts'&&<ShiftsPage client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onNavigate={changePage}/>}
         {tab==='custody'&&<Custody client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onNavigate={changePage}/>}
         {tab==='guide'&&<GuestGuide client={client} demo={demo} user={user} homeId={activeHomeId} homeName={homeMembership?.homes?.name||''} canWrite={canWrite} onNotify={notify}/>}
@@ -1231,11 +1232,11 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='occasions'&&<Occasions client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/>}
         {tab==='waste'&&<Waste client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='staff'&&<Staff client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
-        {tab==='groups'&&<Groups client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
-        {tab==='places'&&<Places client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
+        {tab==='groups'&&<Groups key={'groups'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='places'&&<Places key={'places'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
         {tab==='fridge'&&<Fridge client={client} demo={demo} user={user} homeId={activeHomeId} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onNavigate={changePage}/>}
-        {tab==='meeting'&&<Meeting client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} onNavigate={changePage} onNotify={notify}/>}
-        {tab==='breaks'&&<Breaks client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
+        {tab==='meeting'&&<Meeting key={'meeting'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} onNavigate={changePage} onNotify={notify}/>}
+        {tab==='breaks'&&<Breaks key={'breaks'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
         {tab==='benefits'&&<Benefits client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onProcedure={wanted=>{setProcedureIntent(wanted);changePage('procedures');}}/>}
         {tab==='iddocs'&&<FamilyDocuments client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify} onProcedure={wanted=>{setProcedureIntent(wanted);changePage('procedures');}}/>}
         {tab==='agenda'&&<Agenda client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} demoData={demo?{bills:data.bills,tasks:data.tasks}:null} spaceName={activeHomeId?homeMembership?.homes?.name||tr('general.house'):tr('v32.overview.personalSpace')} onOpen={changePage} onNotify={notify}/>}
