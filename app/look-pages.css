@@ -179,3 +179,8 @@
 [data-look=taccuino] .meeting-add input.hand{border:0;border-bottom:1.5px solid var(--rule);border-radius:0;background:none;padding-left:.2rem}
 [data-look=taccuino] .meeting-next .hand{font-size:calc(18px*var(--hand-size));color:var(--accent)}
 }
+/* Compiti */
+@media screen{
+[data-look=taccuino] .homework-line{border-color:var(--rule)}
+[data-look=taccuino] .homework-rows>li{border-color:transparent;border-radius:3px;background:var(--grain),var(--sheet);box-shadow:var(--shadow)}
+}

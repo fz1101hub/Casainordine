@@ -116,6 +116,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 100. `migrate_v130_foglietti.sql`: foglietti attaccati a un giorno, a una bolletta o alla spesa, e il cuore di chi li legge.
 101. `migrate_v131_vacanze_lezioni.sql`: chi sta con i figli quando la scuola è chiusa (avviso `break`), l'orario delle lezioni per scuola e università, gli appelli con crediti e voto.
 102. `migrate_v132_riunione_foglietti.sql`: la riunione di famiglia (giorno, riunioni fatte, cose di cui parlare; avviso `meeting`) e i foglietti anche su lezioni, faccende, attività e viaggi.
+103. `migrate_v133_compiti_posti_gruppi.sql`: i compiti dei figli, «Dove l'ho messo» (posti e cose), la voce d'origine degli eventi importati da un calendario, le spese di gruppo e i foglietti anche su pasti ed eventi.
 
 Ogni script è in una sola transazione e si può rieseguire subito dopo averlo eseguito, non dopo quelli successivi: rimetterebbe le versioni di allora di elenchi e funzioni (per esempio le sezioni ammesse nel cestino). Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 
