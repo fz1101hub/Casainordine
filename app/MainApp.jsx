@@ -76,6 +76,7 @@ const Trips=lazy(()=>import('./Trips'));
 const Contacts=lazy(()=>import('./Contacts'));
 const Procedures=lazy(()=>import('./Procedures'));
 const Benefits=lazy(()=>import('./Benefits'));
+const SafetyPlan=lazy(()=>import('./SafetyPlan'));
 const QuickAdd=lazy(()=>import('./QuickAdd'));
 const Chores=lazy(()=>import('./Chores'));
 const Staff=lazy(()=>import('./Staff'));
@@ -1224,6 +1225,7 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='professionals'&&<Professionals client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='automations'&&<Automations client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} bills={bills} onNotify={notify}/>}
         {['tags','sos','radar','simulator','passport','vacation','inventory','decisions','briefing'].includes(tab)&&<V21Hub client={client} user={user} homeId={activeHomeId} homeName={homeMembership?.homes?.name||''} canWrite={canWrite} demo={demo} bills={bills} tasks={tasks} tab={tab} onNotify={notify}/>}
+        {tab==='sos'&&<SafetyPlan client={client} demo={demo} user={user} homeId={activeHomeId} homeName={homeMembership?.homes?.name||''} canWrite={canWrite} onNotify={notify}/>}
         {['monitor','fraud','pagopa','history','moving','savings','offline'].includes(tab)&&<V20Hub client={client} user={user} homeId={activeHomeId} canWrite={canWrite} demo={demo} bills={bills} utilities={utilities} tab={tab} onNotify={notify} onRefresh={reload}/>}
         {tab==='savings'&&<NetWorth client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} bills={bills} onNotify={notify} onNavigate={changePage}/>}
         {tab==='savings'&&<Allowance client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/>}

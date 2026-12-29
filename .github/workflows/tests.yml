@@ -73,7 +73,7 @@ jobs:
     # La prova del lavoro «test» gira invece in demo.
     runs-on: ubuntu-latest
     # 24 prove nel browser: con 30 minuti si arrivava vicino al limite.
-    timeout-minutes: 65
+    timeout-minutes: 80
     env:
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
       NEXT_PUBLIC_SUPABASE_ANON_KEY: chiave-pubblica-finta
@@ -482,6 +482,9 @@ jobs:
       - name: Bonus e agevolazioni
         timeout-minutes: 4
         run: node scripts/prove-bonus.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Piano per le emergenze
+        timeout-minutes: 4
+        run: node scripts/prove-piano-emergenze.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Correzioni dell'audit di Natale (Indietro, errori, telefono, sola lettura)
         timeout-minutes: 4
         run: node scripts/prove-audit-natale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)

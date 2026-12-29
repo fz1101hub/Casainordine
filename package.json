@@ -143,6 +143,7 @@
     "test:payslip": "node scripts/prove-busta-paga.mjs",
     "test:custody-dossier": "node scripts/prove-fascicolo-figli.mjs",
     "test:benefits": "node scripts/prove-bonus.mjs",
+    "test:safety": "node scripts/prove-piano-emergenze.mjs",
     "test:audit-natale": "node scripts/prove-audit-natale.mjs",
     "test:pets": "node scripts/prove-animali.mjs",
     "test:access-languages-real": "node scripts/prove-lingue-supabase-reale.mjs",
