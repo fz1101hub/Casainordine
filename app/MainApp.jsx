@@ -5,7 +5,7 @@ import {Brush,
   Plus, Search, CheckCircle2, CalendarDays, LogOut, ArrowUpRight, TrendingDown,
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
-  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, TentTree, MessagesSquare, Refrigerator, MapPin, UsersRound, History as HistoryIcon, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
+  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, TentTree, MessagesSquare, Refrigerator, MapPin, UsersRound, History as HistoryIcon, Brain, HandHeart, Network, Milestone, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
   Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, HousePlus, BriefcaseBusiness, BookOpenText, MessageSquareText, Ticket, Pencil,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
@@ -86,6 +86,10 @@ const Places=lazy(()=>import('./Places'));
 const Groups=lazy(()=>import('./Groups'));
 const Since=lazy(()=>import('./Since'));
 const PlanB=lazy(()=>import('./PlanB'));
+const Minds=lazy(()=>import('./Minds'));
+const Favors=lazy(()=>import('./Favors'));
+const Tree=lazy(()=>import('./Tree'));
+const Timeline=lazy(()=>import('./Timeline'));
 const SavingMove=lazyPart(()=>import('./SavingMove'),{loading:()=>null});
 const SafetyPlan=lazy(()=>import('./SafetyPlan'));
 const QuickAdd=lazy(()=>import('./QuickAdd'));
@@ -148,6 +152,10 @@ const menu = [
   {id:'groups',icon:UsersRound},
   {id:'planb',icon:LifeBuoy},
   {id:'since',icon:HistoryIcon},
+  {id:'minds',icon:Brain},
+  {id:'favors',icon:HandHeart},
+  {id:'tree',icon:Network},
+  {id:'timeline',icon:Milestone},
   {id:'board',icon:MessageSquareText},
   {id:'cards',icon:Ticket},
   {id:'purchases',icon:PackageCheck},
@@ -1238,6 +1246,10 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='waste'&&<Waste client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='staff'&&<Staff client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='since'&&<Since key={'since'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='minds'&&<Minds client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} onNavigate={changePage} onNotify={notify}/>}
+        {tab==='favors'&&<Favors client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='tree'&&<Tree client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='timeline'&&<Timeline client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
         {tab==='planb'&&<PlanB client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} onNavigate={changePage} onNotify={notify}/>}
         {tab==='groups'&&<Groups key={'groups'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='places'&&<Places key={'places'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
