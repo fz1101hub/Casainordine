@@ -239,11 +239,12 @@ function SchoolSection({ client, demo, user, homeId, canWrite, onNavigate = () =
       {is('student', student.id) && studentForm()}
       <p className="muted">{[student.school, student.course, student.class_name].filter(Boolean).join(' · ') || tr('school.noSchool')}</p>
       {student.contact && <p>{student.contact}</p>}{student.notes && <p className="muted">{student.notes}</p>}
-      <h3>{tr('school.timetable')}</h3>{lessons.length ? <ul className="school-list">{lessons.map(slotRow)}</ul> : <p className="muted">{tr('school.noLessons')}</p>}
+      {/* All'università i giorni di scuola non ci sono: l'orario è quello delle lezioni. */}
+      {(student.level !== 'university' || lessons.length > 0) && <><h3>{tr('school.timetable')}</h3>{lessons.length ? <ul className="school-list">{lessons.map(slotRow)}</ul> : <p className="muted">{tr('school.noLessons')}</p>}</>}
       <h3><Dumbbell size={16} aria-hidden="true" /> {tr('school.activities')}</h3>{activities.length ? <ul className="school-list">{activities.map(slotRow)}</ul> : <p className="muted">{tr('school.noActivities')}</p>}
       {adding && slotForm()}
       {writable && !adding && <div className="extra-buttons school-actions">
-        {lessons.length < 7 && <button type="button" className="btn btn-soft" aria-label={`${tr('school.addDay')}, ${student.name}`} onClick={() => newSlot(student, 'school')}><Plus size={15} /> {tr('school.addDay')}</button>}
+        {lessons.length < 7 && student.level !== 'university' && <button type="button" className="btn btn-soft" aria-label={`${tr('school.addDay')}, ${student.name}`} onClick={() => newSlot(student, 'school')}><Plus size={15} /> {tr('school.addDay')}</button>}
         <button type="button" className="btn btn-soft" aria-label={`${tr('school.addActivity')}, ${student.name}`} onClick={() => newSlot(student, 'activity')}><Plus size={15} /> {tr('school.addActivity')}</button></div>}
     </section>;
   };
