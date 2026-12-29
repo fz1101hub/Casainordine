@@ -2,6 +2,7 @@
 // Giorno fisso: domenica 10 gennaio 2027, casa «Casa Rossi»: Anna e Marco scrivono, Carla legge soltanto.
 // - Anna attacca un foglietto a giovedì nell'Agenda, a una bolletta e alla spesa; quello vuoto non parte;
 // - Marco li vede dove sono, nella Home e in bacheca, mette «Ho letto» e il cuore; Anna vede chi;
+// - anche su un'attività, una faccenda, un viaggio e una lezione (giro 23; migrate_v132): ognuno sulla sua, con il nome giusto;
 // - Carla mette il cuore ma non attacca niente; si stacca con «Annulla»; spazio privato senza cuori; axe, chiaro e scuro.
 // Uso: node scripts/prove-foglietti.mjs [http://localhost:3000]
 import { checker, startScenario, openPage, launch } from './accesso-comune.mjs';
@@ -16,6 +17,10 @@ fake.seed('homes', [{ id: HOME, name: 'Casa Rossi', owner_id: A, created_at: '20
 fake.seed('home_members', [[A, anna, 'owner'], [B, marco, 'editor'], [C, carla, 'viewer']].map(([user_id, who, role]) => ({ home_id: HOME, user_id, email: who.email, role, joined_at: '2025-01-01T00:00:00Z' })));
 fake.seed('bills', [{ id: BILL, user_id: A, home_id: HOME, title: 'Bolletta della luce', supplier: 'Enel', category: 'Luce', amount: 84.2, due_date: '2027-01-12', paid_at: null, is_estimate: false, source: 'manual', created_at: at }]);
 fake.seed('home_shopping', [{ id: '30000000-0000-4000-8000-000000000001', user_id: A, home_id: HOME, title: 'Latte', quantity: '2', checked: false, created_at: at }]);
+const base = { user_id: A, home_id: HOME, created_at: at }, TASK = '40000000-0000-4000-8000-000000000001', CHORE = '50000000-0000-4000-8000-000000000001', TRIP = '60000000-0000-4000-8000-000000000001', LUCA = '70000000-0000-4000-8000-000000000001', LESSON = '80000000-0000-4000-8000-000000000001';
+fake.seed('house_tasks', [{ ...base, id: TASK, title: 'Chiamare il tecnico', due_date: '2027-01-15', done_at: null, repeat_months: null, assigned_to: null, notes: null }]); fake.seed('home_chores', [{ ...base, id: CHORE, title: 'Piatti', every_days: 1, next_on: '2027-01-10', people: [{ name: 'Anna' }, { name: 'Marco' }], turn: 0, remind: true, notes: '', reward_cents: null }]);
+fake.seed('home_trips', [{ ...base, id: TRIP, title: 'Neve', place: 'Bormio', starts_on: '2027-02-06', ends_on: '2027-02-13', people: [], remind: true, notes: '' }]); fake.seed('home_students', [{ ...base, id: LUCA, name: 'Luca', school: '', class_name: '', contact: '', term_start: '2026-09-14', term_end: '2027-06-08', level: 'school', course: '', week_a_on: null, notes: '' }]);
+fake.seed('home_lessons', [{ id: LESSON, student_id: LUCA, weekday: 1, starts_at: '08:00', ends_at: '09:00', subject: 'Geometria', room: '', teacher: '', kind: 'lesson', url: '', bring: '', from_on: null, until_on: null, weeks: 'all', created_at: at }]);
 for (const t of ['home_notes', 'home_note_reads', 'home_events', 'home_recycle_bin']) fake.seed(t, []);
 
 const browser = await launch(), notes = () => fake.rows('home_notes'), reads = () => fake.rows('home_note_reads');
@@ -68,6 +73,14 @@ try {
   check(notes().length === 2 && !(await main.locator('.bill-notes .sticky').count()), 'staccato');
   await page.locator('.toast').getByRole('button', { name: tr('undo.actionNamed', { title: 'La pago io domani' }), exact: true }).click(); await pause(1000);
   check((await flat(main.locator('.bill-notes'))).includes('La pago io domani'), '«Annulla»: torna sulla sua bolletta');
+
+  // Attività, faccende, viaggi e lezioni (giro 23).
+  const last = () => notes().at(-1), said = (about, id, label) => last().about === about && last().about_id === id && last().about_label === label && last().home_id === HOME, fill = async (scope, text) => { await scope.locator('.sticky-form textarea').fill(text); await scope.getByRole('button', { name: s('attach'), exact: true }).click(); await pause(900); };
+  await ui.go(tr('nav.tasks')); await main.locator('.tasks-panel .sticky-action').first().click(); await fill(main.locator('.tasks-panel'), 'Chiedi anche del termosifone'); check(said('task', TASK, 'Chiamare il tecnico') && await main.locator('.tasks-panel .sticky').count() === 1, `su un'attività (${JSON.stringify(last())})`); axe = await ui.axe(); check(!axe.length, `Attività, axe: ${axe.join(', ') || 'nessun problema'}`);
+  const chores = main.locator('.chores'); await chores.locator('.sticky-add').first().click(); await fill(chores, 'Il detersivo è finito'); check(said('chore', CHORE, 'Piatti'), 'su una faccenda');
+  await ui.go(tr('nav.trips')); await main.locator('.trip-toggle').first().waitFor(); if (await main.locator('.trip-toggle').first().getAttribute('aria-expanded') !== 'true') await main.locator('.trip-toggle').first().click(); await pause(700); await main.locator('.trip .sticky-add').click(); await fill(main.locator('.trip'), 'Chi prenota gli sci?'); check(said('trip', TRIP, 'Neve'), 'su un viaggio'); await main.locator('.trip-toggle').first().click(); await pause(300); check(await main.locator('.trip .sticky').count() === 1, 'e si vede anche a viaggio chiuso');
+  await ui.go(tr('nav.school')); const next1 = main.locator('.lesson-next'); await next1.waitFor({ timeout: 10000 }); await next1.locator('.sticky-action').first().click(); await fill(next1, 'Porta il compasso'); check(said('lesson', LESSON, 'Geometria, Luca') && await next1.locator('.sticky').count() === 1, 'su una lezione'); axe = await ui.axe(); check(!axe.length, `Scuola, axe: ${axe.join(', ') || 'nessun problema'}`);
+  await his.go(tr('nav.board')); await his.page.waitForTimeout(900); t = await flat(m.locator('.board-list').first()); check(['Chiamare il tecnico', 'Piatti', 'Neve', 'Geometria, Luca'].every(what => t.includes(s('about', { what }))), `Marco, in bacheca: a che cosa sono attaccati (${t.slice(0, 300)})`);
   check(!ui.errors.length, `nessun errore nella pagina${ui.errors.length ? ': ' + ui.errors.join(' | ') : ''}`);
 } catch (error) { check(false, `prova interrotta: ${error.message.slice(0, 300)}`); } finally { await browser.close(); await fake.close?.(); }
 finish();
