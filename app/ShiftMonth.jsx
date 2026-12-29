@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { Baby, CalendarDays, ChevronLeft, ChevronRight, ClipboardPaste, Eraser, Share2 } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
+import RosterSheet from './RosterSheet';
 import DecimalInput from './DecimalInput';
 import { addDaysISO } from '../lib/dates.mjs';
 import { DAY_KINDS, SHIFT_LIMITS as L, normalizeDays, slotParts } from '../lib/shifts.mjs';
@@ -36,6 +37,8 @@ export default function ShiftMonth({ shift, types, nights, found, month, today, 
   const usual = () => saving(async () => { if (await onWrite([{ on_date: day.on_date }])) { setDay(null); onNotify(tr(shift.roster ? 'roster.erased' : 'shifts.usualDone', { name: shift.who, date: long(day.on_date) })); } });
   const read = event => { event.preventDefault(); const { codes, unknown } = parseRoster(paste.text, types); if (!codes.some(Boolean)) { onNotify(tr('roster.pasteNothing'), { error: true }); return; }
     const next = {}; codes.forEach((code, i) => { const iso = addDaysISO(paste.from, i); if (code) next[iso] = code; }); setPainted(p => ({ ...p, ...next })); setPaste(null); onMonth(paste.from.slice(0, 7)); onNotify(unknown.length ? tr('roster.pasteUnknown', { codes: unknown.slice(0, 5).join(', ') }) : tr('roster.pasted', { count: Object.keys(next).length }), unknown.length ? { error: true } : undefined); };
+  // I turni letti da una foto o da un PDF: sopra quelli del calendario, ancora da salvare.
+  const fromSheet = (codes, where) => { setPainted(p => ({ ...p, ...codes })); setPen(''); onMonth(where); onNotify(tr('roster.pasted', { count: Object.keys(codes).length })); };
   const share = async () => { const lines = grid.flat().filter(c => c?.info).map(({ date: iso, info: { on, label } }) => `${date(iso, { weekday: 'short', day: 'numeric' })}: ${[label && byCode(label) ? label : '', on.from ? `${on.from}–${on.to}` : label && byCode(label) ? byCode(label).name : tr('roster.kind.' + on.kind), on.change?.note].filter(Boolean).join(' ')}`), text = [`${shift.who}, ${monthName}`, ...lines].join('\n');
     try { if (navigator.share) { await navigator.share({ text }); return; } await navigator.clipboard.writeText(text); onNotify(tr('roster.copied')); } catch (error) { if (error?.name !== 'AbortError') onNotify(tr('roster.notCopied'), { error: true }); } };
   const go = k => { setDay(null); onMonth(addMonth(month, k)); };
@@ -60,6 +63,6 @@ export default function ShiftMonth({ shift, types, nights, found, month, today, 
     {paste ? <form className="extra-form cards-form" onSubmit={read}><h3>{tr('roster.paste')}</h3><p className="muted">{tr('roster.pasteHelp', { example: types.filter(t => t.kind !== 'sick').slice(0, 5).map(t => t.code).join(' ') })}</p>
         <Field label={tr('roster.pasteFrom')}><input type="date" required value={paste.from} onChange={e => setPaste({ ...paste, from: e.target.value })} /></Field><Field label={tr('roster.pasteText')}><textarea rows={3} required maxLength={3000} value={paste.text} onChange={e => setPaste({ ...paste, text: e.target.value })} /></Field>
         <div className="extra-buttons"><button className="btn btn-primary">{tr('roster.pasteRead')}</button><button type="button" className="btn btn-soft" onClick={() => setPaste(null)}>{tr('shifts.cancel')}</button></div></form>
-      : <div className="extra-buttons cards-actions">{writable && types.length > 0 && <button type="button" className="btn btn-soft" onClick={() => { setDay(null); setPaste({ from: `${month}-01`, text: '' }); }}><ClipboardPaste size={15} /> {tr('roster.paste')}</button>}<button type="button" className="btn btn-soft" onClick={share}><Share2 size={15} /> {tr('roster.shareMonth')}</button></div>}
+      : <div className="extra-buttons cards-actions">{writable && types.length > 0 && <button type="button" className="btn btn-soft" onClick={() => { setDay(null); setPaste({ from: `${month}-01`, text: '' }); }}><ClipboardPaste size={15} /> {tr('roster.paste')}</button>}{writable && types.length > 0 && <RosterSheet key={shift.id} who={shift.who} types={types} month={month} typeText={typeText} onOpen={() => setDay(null)} onUse={fromSheet} onNotify={onNotify} />}<button type="button" className="btn btn-soft" onClick={share}><Share2 size={15} /> {tr('roster.shareMonth')}</button></div>}
   </section>;
 }
