@@ -14,6 +14,7 @@ import { Costs, Support } from './CustodyMoney';
 import { Log, Requests } from './CustodyDeals';
 import CustodyLinks from './CustodyLinks';
 import Covers from './Covers';
+import { DossierForm, DossierPrint } from './CustodyDossier';
 import { useCovers } from './use-covers';
 import { Bag, CalendarForm, Periods, Year } from './CustodyParts';
 import { friendlyError } from '../lib/friendly-error.mjs';
@@ -94,9 +95,13 @@ function CustodyPage({ client, demo, user, homeId, canWrite, onNavigate = () => 
   const removePlan = () => remove(plan, { title: plan.children, question: tr('custody.deleteConfirm', { name: plan.children }), message: tr('custody.deleted', { name: plan.children }), confirmLabel: tr('custody.delete') });
 
   // Quante cose aspettano, da scrivere accanto al nome di ogni parte.
+  // Il fascicolo da stampare: appare solo per la stampa, poi la pagina torna com'era.
+  const [dossier, setDossier] = useState(null);
+  useEffect(() => { if (!dossier) return undefined; const done = () => setDossier(null), timer = setTimeout(() => window.print(), 120); window.addEventListener('afterprint', done); return () => { clearTimeout(timer); window.removeEventListener('afterprint', done); }; }, [dossier]);
   const events = plan ? dealEvents({ custody: [plan], custodyDays: found.days, custodyRequests: found.requests, custodyCosts: found.costs, custodySupports: found.support, custodyPayments: found.payments }, today, today, today) : [], waiting = v => events.filter(e => (v === 'when' ? e.sub === 'request' : v === 'money' && ['pay', 'refund', 'costReply'].includes(e.sub))).length;
   const common = { plan, found, school, today, month, onMonth: setMonth, writable, working, saving, insert, update, erase, drop, share, writeNights, work, covers, onCover: openCover, draft, onDraft: value => { setDraft(value); if (value) setTimeout(() => document.getElementById('custody-requests')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }, onNavigate, onNotify }, names = school.students.map(s => s.name);
   return <div className="extra-main custody">
+    {dossier && plan && <DossierPrint plan={plan} dossier={dossier} today={today} />}
     <div className="page-heading"><div><div className="eyebrow">{tr('custody.eyebrow')}</div><h1>{tr('nav.custody')}</h1><p>{tr('custody.help')}</p></div></div>
     {missing === 'failed' && <LoadProblem text="general.readFailed" onRetry={load} />}
     {missing === true && <div className="informative"><Info size={17} /><p>{tr('custody.migration')}</p></div>}
@@ -110,7 +115,7 @@ function CustodyPage({ client, demo, user, homeId, canWrite, onNavigate = () => 
         {view === 'money' && <><Costs {...common} /><Support {...common} /></>}
         {view === 'log' && <Log {...common} />}
         {view === 'share' && <CustodyLinks client={client} demo={demo} {...common} />}
-        {view === 'more' && <div className="extra-layout"><Year {...common} />
+        {view === 'more' && <div className="extra-layout"><Year {...common} /><DossierForm plan={plan} found={found} today={today} onPrint={setDossier} onNotify={onNotify} />
           <section className="panel extra-panel" aria-labelledby="custody-setup"><h2 id="custody-setup"><Pencil size={18} aria-hidden="true" /> {tr('custody.setup')}</h2>
             <p>{tr('custody.setupShown', { a: plan.home_a, b: plan.home_b, pattern: tr('custody.pattern.' + plan.pattern) })}</p>
             {form === plan.id ? <CalendarForm plan={plan} today={today} working={working} onSave={savePlan} onCancel={() => setForm('')} onNotify={onNotify} />
