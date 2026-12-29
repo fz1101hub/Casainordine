@@ -66,6 +66,43 @@ jobs:
         timeout-minutes: 3
         run: node scripts/prove-email.mjs
 
+  lingue-accesso:
+    # Tutte le pagine dell'app con accesso in sei lingue (Supabase finto): dal giro 23 è un lavoro a parte, perché ogni sezione
+    # nuova aggiunge pagine e dentro «accesso» era arrivato a 12 minuti.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: chiave-pubblica-finta
+      SUPABASE_SECRET_KEY: chiave-di-servizio-finta
+      # Open-Meteo finto (tests/helpers/fake-supabase.mjs) per le prove del meteo del giardino.
+      OPEN_METEO_URL: http://127.0.0.1:54321/open-meteo
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Node.js 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Installa dipendenze (versioni bloccate da package-lock.json)
+        run: npm ci --no-audit --no-fund
+      - name: Build Next.js per il Supabase finto
+        run: npm run build
+      - name: Browser per la prova (Chromium, versione di package-lock.json)
+        timeout-minutes: 12
+        run: |
+          npx playwright install chromium
+          node -e "require('playwright').chromium.launch().then(b=>b.close())" || npx playwright install-deps chromium
+      - name: Avvia l'app
+        run: |
+          npm start -- -p 3000 > next.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 1; done
+          # Se l'app non è partita lo si dice qui, con il suo registro (prima il passo riusciva sempre).
+          curl -sf -o /dev/null http://localhost:3000/ || (tail -50 next.log; exit 1)
+      - name: Lingue con accesso (sei lingue)
+        timeout-minutes: 25
+        run: node scripts/prove-lingue-accesso.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+
   accesso:
     # L'app con accesso: compilata per un Supabase finto (tests/helpers/fake-supabase.mjs) e provata
     # nel browser con il client Supabase vero: accesso, dati, backup JSON e .zip, ripristino,
@@ -108,10 +145,6 @@ jobs:
       - name: Ruoli nelle case condivise (proprietario, modifica, sola lettura)
         timeout-minutes: 5
         run: node scripts/prove-ruoli.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
-      - name: Lingue con accesso (italiano e inglese)
-        # Su main durava già 7 minuti su 8; ogni sezione nuova aggiunge pagine in sei lingue.
-        timeout-minutes: 12
-        run: node scripts/prove-lingue-accesso.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Bozze offline con accesso
         timeout-minutes: 4
         run: node scripts/prove-offline-accesso.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
