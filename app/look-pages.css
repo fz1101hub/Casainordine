@@ -256,3 +256,10 @@
 [data-look=taccuino] .draw-ticket small{color:var(--ink)}
 [data-look=taccuino] :is(.party-guests li,.party-items li,.draw-log li){border-color:var(--rule)}
 }
+/* Diario del bambino, una casa fuori, anni di contributi */
+@media screen{
+[data-look=taccuino] .baby-now{border-color:transparent;border-radius:2px;background:var(--grain),var(--note-blue);color:var(--ink);box-shadow:var(--shadow)}
+[data-look=taccuino] .baby-now :is(b,p,small){color:var(--ink)}
+[data-look=taccuino] :is(.baby-day li,.away-list li,.pension-dates li,.pension-periods li,.checks-list li,.checks-area){border-color:var(--rule)}
+[data-look=taccuino] .away-costs{border-color:var(--rule);border-radius:3px}
+}

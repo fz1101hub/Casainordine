@@ -161,6 +161,7 @@
     "test:skills": "node scripts/prove-imparare.mjs",
     "test:days": "node scripts/prove-giornate.mjs",
     "test:together": "node scripts/prove-insieme.mjs",
+    "test:changes": "node scripts/prove-cambiamenti.mjs",
     "test:meeting": "node scripts/prove-riunione.mjs",
     "test:lessons": "node scripts/prove-lezioni.mjs",
     "test:voice": "node scripts/prove-voce.mjs",
