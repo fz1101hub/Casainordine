@@ -60,7 +60,7 @@ export async function openPage(browser, { locale = 'it-IT', language = 'it', vie
       const burger = page.locator('.burger');
       if (await burger.isVisible().catch(() => false) && !(await page.locator('.sidebar.sidebar-show').count())) await burger.click();
       const closed = page.locator('nav .nav-group-head[aria-expanded="false"]');
-      for (let n = 0; n < 8 && await closed.count(); n++) await closed.first().click();
+      for (let n = 0; n < 12 && await closed.count(); n++) await closed.first().click();
     },
     async go(name) {
       await api.openMenu();

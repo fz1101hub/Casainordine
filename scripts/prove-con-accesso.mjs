@@ -47,7 +47,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|status of 40[0-9]/.test(m.text())) errors.push(m.text()); });
   const toast = async () => (await page.locator('.toast').last().innerText().catch(() => '')).replace(/\s+/g, ' ');
-  const openMenu = async () => { const closed = page.locator('nav .nav-group-head[aria-expanded="false"]'); for (let n = 0; n < 8 && await closed.count(); n++) await closed.first().click(); };
+  const openMenu = async () => { const closed = page.locator('nav .nav-group-head[aria-expanded="false"]'); for (let n = 0; n < 12 && await closed.count(); n++) await closed.first().click(); };
   const go = async name => { await openMenu(); await page.getByRole('button', { name, exact: true }).first().click(); await page.waitForTimeout(1200); };
 
   // 1. Accesso: password sbagliata, poi giusta.

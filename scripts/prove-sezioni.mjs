@@ -28,7 +28,7 @@ async function confirm() {
 }
 async function open(section) {
   const closed = page.locator('nav .nav-group-head[aria-expanded="false"]');
-  for (let n = 0; n < 8 && await closed.count(); n++) await closed.first().click();
+  for (let n = 0; n < 12 && await closed.count(); n++) await closed.first().click();
   await page.getByRole('button', { name: section, exact: true }).first().click();
   await settle(800);
 }

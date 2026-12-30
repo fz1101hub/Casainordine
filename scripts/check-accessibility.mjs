@@ -49,7 +49,7 @@ async function scan(page, label) {
 
 async function openAllGroups(page) {
   const closed = page.locator('nav .nav-group-head[aria-expanded="false"]');
-  for (let n = 0; n < 8 && await closed.count(); n++) await closed.first().click();
+  for (let n = 0; n < 12 && await closed.count(); n++) await closed.first().click();
 }
 
 async function run(browser, device, theme) {
