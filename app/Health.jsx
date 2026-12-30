@@ -28,6 +28,7 @@ import {
   dosesOnDate, doseState, stockEstimates, upcomingAppointments, addMonths, addDays, hhmm, romeInstant, vaccinePlan, VACCINE_PLANS, checkupPlan, BLOOD_TYPES, screeningPlan, screeningKey, screeningOf, SEXES,
 } from '../lib/health.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
+import { numberFormat, dateFormat } from '../lib/formats.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -58,8 +59,8 @@ function HealthSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   const day = iso => (iso ? date(iso, { weekday: 'short', day: 'numeric', month: 'short' }) : '—');
   // Screening: anni di distanza, con l'anno.
   const dayYear = iso => (iso ? date(iso, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
-  const number = value => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Number(value) || 0);
-  const weekdayName = useCallback(n => new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 10, 22 + n))), [locale]);
+  const number = value => numberFormat(locale, { maximumFractionDigits: 2 }).format(Number(value) || 0);
+  const weekdayName = useCallback(n => dateFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 10, 22 + n))), [locale]);
   const scope = useCallback(query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user?.id).is('home_id', null)), [homeId, user?.id]);
   // L'ora passa: «Da prendere» diventa vera all'orario senza ricaricare.
   useEffect(() => { const timer = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(timer); }, []);

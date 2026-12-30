@@ -14,6 +14,7 @@ import { addDaysISO, todayRome } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
 import { telLink } from '../lib/contacts.mjs';
 import { FUEL_UNIT, HEATING_FUELS, HEATING_LIMITS as L, HEATING_UNITS, heatingSummary, moveOrder, normalizeMove, normalizeStock } from '../lib/heating.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const BLANK = { id: null, name: '', fuel: 'pellet', unit: 'bag', low_level: '', supplier: '', phone: '', remind: true, notes: '' }, SHOWN = 8;
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
@@ -34,7 +35,7 @@ function HeatingSection({ client, demo, user, homeId, canWrite, onNotify = () =>
   useEffect(() => { loadMoves(); }, [loadMoves]);
   const list = useMemo(() => [...rows].sort((a, b) => a.name.localeCompare(b.name) || String(a.id).localeCompare(String(b.id))).map(stock => { const mine = moves.filter(m => m.stock_id === stock.id).sort((a, b) => moveOrder(b, a)); return { stock, mine, now: heatingSummary(stock, mine, today) }; }), [rows, moves, today]);
 
-  const euro = cents => money(cents / 100), n = value => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value), day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
+  const euro = cents => money(cents / 100), n = value => numberFormat(locale, { maximumFractionDigits: 1 }).format(value), day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
   const amount = (value, unit) => `${n(value)} ${tr(`heating.${Number(value) === 1 ? 'unitOne' : 'unit'}.${unit}`)}`, set = patch => setForm(f => ({ ...f, ...patch })), setM = patch => setMove(m => ({ ...m, ...patch }));
   const fuelName = fuel => tr('heating.fuel.' + fuel);
   // Il tipo porta la sua unità e, se non se n'è scritto un altro, il suo nome.

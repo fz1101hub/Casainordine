@@ -16,6 +16,7 @@ import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
 import { OCCASION_KINDS, OCCASION_REMIND, OCCASION_LIMITS, upcomingOccasions, normalizeOccasion, normalizeGift, normalizeBudget, giftBoard, birthdaySuggestions, nameDays } from '../lib/occasions.mjs';
 import { sizesFor } from '../lib/sizes.mjs';
+import { numberFormat, dateFormat } from '../lib/formats.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const ICONS = { birthday: Cake, name_day: Sparkles, anniversary: Heart, other: PartyPopper };
@@ -34,10 +35,10 @@ function OccasionsSection({ client, demo, user, homeId, canWrite, members = [], 
   const [form, setForm] = useState(blank()), [open, setOpen] = useState(null), [gift, setGift] = useState(blankGift()), [budget, setBudget] = useState('');
   const today = todayRome();
   const writable = demo || canWrite;
-  const money = value => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format((Number(value) || 0) / 100);
+  const money = value => numberFormat(locale, { style: 'currency', currency: 'EUR' }).format((Number(value) || 0) / 100);
   const fullDay = iso => date(iso, { weekday: 'long', day: 'numeric', month: 'long', year: iso.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' });
   const dayMonth = (month, day) => date(`2028-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`, { day: 'numeric', month: 'long' });
-  const monthName = m => new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2028, m - 1, 1, 12)));
+  const monthName = m => dateFormat(locale, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2028, m - 1, 1, 12)));
   const memberLabel = id => (id === user?.id ? tr('occasions.me') : shortName(members.find(m => m.user_id === id)?.email) || tr('occasions.someone'));
 
   const load = useCallback(async () => {

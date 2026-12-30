@@ -17,9 +17,10 @@ import { selectIn } from '../lib/select-all.mjs';
 import { WEEKDAYS } from '../lib/school.mjs';
 import { notesOf } from '../lib/board.mjs';
 import { LESSON_LIMITS as L, LESSON_WEEKS, bringList, examsOf, finalBase, fromSlots, hm, lessonWeek, lessonsOn, nextLessons, normalizeLesson, overlaps, parseDay, subjectsOf, toneOf } from '../lib/lessons.mjs';
+import { numberFormat, dateFormat } from '../lib/formats.mjs';
 
 const MISSING = new Set(['42P01', 'PGRST205', 'PGRST202']), LENGTHS = Object.freeze([45, 50, 55, 60, 90, 120]), HTTPS = 'https://';
-const dayDate = weekday => addDaysISO('2026-12-21', weekday - 1), nowTime = () => new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Rome' }).format(new Date());
+const dayDate = weekday => addDaysISO('2026-12-21', weekday - 1), nowTime = () => dateFormat('it-IT', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Rome' }).format(new Date());
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
 function LessonsPart({ client, demo, user, homeId, members, former, students, slots, events, week, today, writable, onStudent, onExam, onGrade, onNotify }) {
@@ -37,7 +38,7 @@ function LessonsPart({ client, demo, user, homeId, members, former, students, sl
   // «Adesso» si aggiorna da solo.
   useEffect(() => { const timer = setInterval(() => setClock(nowTime()), 60000); return () => clearInterval(timer); }, []);
 
-  const weekdayName = n => date(dayDate(n), { weekday: 'long' }), day = iso => date(iso, { weekday: 'long', day: 'numeric', month: 'long' }), number = (value, digits = 2) => new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value), set = patch => setForm(f => ({ ...f, ...patch }));
+  const weekdayName = n => date(dayDate(n), { weekday: 'long' }), day = iso => date(iso, { weekday: 'long', day: 'numeric', month: 'long' }), number = (value, digits = 2) => numberFormat(locale, { maximumFractionDigits: digits }).format(value), set = patch => setForm(f => ({ ...f, ...patch }));
   const failed = error => { if (error) onNotify(friendlyError(error, tr), { error: true }); return Boolean(error); }, refuse = key => { onNotify(tr(key), { error: true }); }, saving = async work => { if (!writable || working) return; setWorking(true); try { await work(); } finally { setWorking(false); } };
   const own = student => lessons.filter(l => l.student_id === student.id), times = l => `${hm(l.starts_at)}–${hm(l.ends_at)}`;
   async function add(rows) {

@@ -23,6 +23,7 @@ import {
   SPECIES, PET_TASK_KINDS, PET_LOG_KINDS, PET_LIMITS, PET_EVERY_CHOICES, PET_PRESET_KEYS, PET_PRESETS, normalizePet, normalizePetTask, normalizePetLog,
   petPresetTasks, missingPetPresetTasks, petAgenda, petTaskState, markPetDone, postponePet, petAge, weightSeries, weightChange, foodEstimates, vetCosts,
 } from '../lib/pets.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -84,8 +85,8 @@ function PetsSection({ client, demo, user, homeId, canWrite, onNotify = () => {}
   const [olderFrom, setOlderFrom] = useState(null);
   const writable = demo || canWrite;
   const day = iso => (iso ? date(iso, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
-  const number = value => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Number(value) || 0);
-  const money = cents => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format((Number(cents) || 0) / 100);
+  const number = value => numberFormat(locale, { maximumFractionDigits: 2 }).format(Number(value) || 0);
+  const money = cents => numberFormat(locale, { style: 'currency', currency: 'EUR' }).format((Number(cents) || 0) / 100);
 
   const load = useCallback(async () => {
     const fresh = beginLoad();

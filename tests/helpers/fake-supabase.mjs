@@ -18,6 +18,8 @@ import { todayRome } from '../../lib/dates.mjs';
 
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 // Token in forma di JWT (la firma non si controlla: il server finto riconosce i token che ha dato).
+// Le stesse della funzione v135_filled (tests/apertura.test.mjs controlla che restino uguali).
+export const FILLED_TABLES = ['bills', 'family_documents', 'health_people', 'home_allowances', 'home_away', 'home_baby_log', 'home_benefits', 'home_break_plans', 'home_cards', 'home_care_people', 'home_chores', 'home_condo_decisions', 'home_condo_meetings', 'home_condos', 'home_contracts', 'home_covers', 'home_custody', 'home_declutter', 'home_draws', 'home_events', 'home_fines', 'home_garden_plants', 'home_loans', 'home_materials', 'home_meals', 'home_meeting_settings', 'home_notes', 'home_occasions', 'home_pacts', 'home_parties', 'home_pensions', 'home_pets', 'home_plan_b', 'home_policies', 'home_procedures', 'home_purchases', 'home_repair_checks', 'home_safety_items', 'home_safety_plans', 'home_saving_moves', 'home_shifts', 'home_stock_items', 'home_students', 'home_subscriptions', 'home_trips', 'home_vehicle_bookings', 'home_waste_days', 'home_waste_rules', 'home_workers', 'house_tasks', 'maintenance_assets', 'meter_reminders', 'payment_plans', 'tax_calendar_settings'];
 export const fakeJwt = (user, ttl = 3600) => {
   const now = Math.floor(Date.now() / 1000);
   return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, email: user.email, role: 'authenticated', aud: 'authenticated', exp: now + ttl, iat: now, session_id: `s-${user.id}` })}.firma`;
@@ -204,6 +206,8 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
   const custodyLink = hashed => { const link = table('home_custody_links').find(l => l.token_hash === hashed && !l.revoked_at && Date.parse(l.expires_at) > Date.now()), c = link && table('home_custody').find(x => x.id === link.custody_id); return c && (c.home_id ? table('home_members').some(m => m.home_id === c.home_id && m.user_id === link.created_by && ['owner', 'editor'].includes(m.role)) : c.user_id === link.created_by) ? link : null; };
   // Funzioni delle case, con gli stessi controlli essenziali di quelle vere.
   const homeRpc = {
+    // Le sezioni con qualcosa nello spazio (v135): conosce solo le tabelle che la prova ha preparato, le altre si leggono come prima.
+    v135_filled: ({ p_home = null }, _s, user) => { const known = FILLED_TABLES.filter(t => state.tables[t]); return { known, filled: known.filter(t => state.tables[t].some(r => (p_home ? r.home_id === p_home : r.user_id === user.id && !r.home_id) && visible(t, r, user))) }; },
     // Turni delle faccende (migrate_v80): «Fatto» per proprietario ed editor; registro, turno al prossimo
     // e nuova data (dalla data prevista o da oggi se è passata).
     v80_chore_done: ({ target, day }, _s, user) => {

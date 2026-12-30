@@ -15,6 +15,7 @@ import { selectIn } from '../lib/select-all.mjs';
 import { loadSpending } from '../lib/spending-sources.mjs';
 import { spendingEntries } from '../lib/year-report.mjs';
 import { ACCOUNT_KINDS, WORTH_LIMITS as L, isStale, monthlyOuts, monthsCovered, netWorth, normalizeAccount, normalizeValue, worthChange, worthHistory } from '../lib/networth.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const BLANK = { id: null, name: '', kind: 'bank', who: '', notes: '', amount: '', red: false };
 const NONE = Object.freeze({ mortgages: [], mortgageExtras: [], outs: [] });
@@ -49,7 +50,7 @@ function NetWorthSection({ client, demo, user, homeId, canWrite, bills = [], onN
 
   const data = useMemo(() => ({ accounts: rows, values, mortgages: found.mortgages, mortgageExtras: found.mortgageExtras }), [rows, values, found]);
   const now = useMemo(() => netWorth(data, today), [data, today]), history = useMemo(() => worthHistory(data, today), [data, today]), month = useMemo(() => worthChange(data, today, 1), [data, today]), covered = monthsCovered(now.liquid, found.outs);
-  const euro = cents => money(Number(cents) / 100), more = cents => `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${euro(Math.abs(cents))}`, day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' }), monthName = m => date(`${m}-01`, { month: 'long', year: 'numeric' }), number = n => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(n);
+  const euro = cents => money(Number(cents) / 100), more = cents => `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${euro(Math.abs(cents))}`, day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' }), monthName = m => date(`${m}-01`, { month: 'long', year: 'numeric' }), number = n => numberFormat(locale, { maximumFractionDigits: 1 }).format(n);
   const top = Math.max(1, ...history.map(m => Math.abs(m.net))), closed = rows.filter(a => a.closed_on), stale = now.rows.filter(r => isStale(r, today));
 
   // Un valore per giorno: se oggi c'è già si corregge quello.

@@ -15,6 +15,7 @@ import { knownPeople, normalizeEvent } from '../lib/school.mjs';
 import { withPeriods } from '../lib/custody.mjs';
 import { leaveUse } from '../lib/roster.mjs';
 import { BREAK_LIMITS as L, PLAN_KINDS, breakGrid, breaksOf, groupDays, hm, leaveDays, leavesIn, livesHere, normalizePlan, planBreak, pupils, worthShowing } from '../lib/breaks.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const NOTHING = Object.freeze({ students: [], studentSlots: [], studentEvents: [], shifts: [], shiftDays: [], leaves: [], types: [], custody: [], custodyDays: [], covers: [], workers: [] });
 // Nella prova senza account un figlio c'è già: chiusure e persone si aggiungono e restano nella pagina.
@@ -139,7 +140,7 @@ function BreaksSection({ client, demo, user, homeId, canWrite, onNavigate = () =
     {now.plans.length > 0 && <><h3><UserRound size={16} aria-hidden="true" /> {tr('breaks.plans')}</h3><ul className="breaks-plans">{now.plans.map(planRow)}</ul></>}
     <h3>{tr('breaks.byDay')}</h3><ul className="breaks-days">{groups.map(g => <li key={g.from} className={g.past ? 'breaks-past' : ''}><b>{span(g.from, g.until)}</b><span className="hand">{groupText(g)}</span></li>)}</ul>
     {(now.cents > 0 || now.homes.length > 0 || workers.some(s => leavesIn(s, found.shiftDays, now) > 0)) && <ul className="breaks-sums">{now.cents > 0 && <li>{tr('breaks.total', { amount: euro(now.cents) })}</li>}{now.homes.map(h => <li key={h.name}>{tr('breaks.atHome', { home: h.name, count: h.days })}</li>)}
-      {workers.map(s => { const n = leavesIn(s, found.shiftDays, now), left = n > 0 && leaveNote(s); return n > 0 && <li key={s.id}>{tr('breaks.leaveUsed', { who: s.who, count: n })}{left && ` ${tr(left.unit === 'hours' ? 'breaks.leaveLeftHours' : 'breaks.leaveLeft', { left: new Intl.NumberFormat(locale).format(left.left), year: now.from.slice(0, 4) })}`}</li>; })}</ul>}
+      {workers.map(s => { const n = leavesIn(s, found.shiftDays, now), left = n > 0 && leaveNote(s); return n > 0 && <li key={s.id}>{tr('breaks.leaveUsed', { who: s.who, count: n })}{left && ` ${tr(left.unit === 'hours' ? 'breaks.leaveLeftHours' : 'breaks.leaveLeft', { left: numberFormat(locale).format(left.left), year: now.from.slice(0, 4) })}`}</li>; })}</ul>}
     <button type="button" className="btn btn-soft" onClick={share}><Share2 size={15} aria-hidden="true" /> {tr('breaks.share')}</button></section>;
 
   return <div className="extra-main breaks">

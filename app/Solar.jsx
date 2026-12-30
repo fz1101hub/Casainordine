@@ -15,6 +15,7 @@ import { todayRome } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
 import { billPrice, householdKwh } from '../lib/appliances.mjs';
 import { SOLAR_LIMITS as L, monthToAdd, normalizeReading, normalizeSystem, solarSummary } from '../lib/solar.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const BLANK = { id: null, name: '', power_kwp: '', installed_on: '', cost: '', support: '', battery: false, notes: '' }, SHOWN = 12;
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
@@ -37,8 +38,8 @@ function SolarSection({ client, demo, user, homeId, canWrite, bills = [], onNoti
   // Con più impianti il prelievo dalle bollette non si può dividere: la parte coperta si dice solo con uno.
   const list = useMemo(() => [...rows].sort((a, b) => a.installed_on.localeCompare(b.installed_on) || a.name.localeCompare(b.name)).map(system => { const mine = readings.filter(r => r.system_id === system.id); return { system, mine, now: solarSummary(system, mine, { price, today, gridKwh: rows.length === 1 ? grid?.kwh : null }) }; }), [rows, readings, price, today, grid]);
 
-  const euro = cents => money(cents / 100), whole = cents => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(cents / 100), n = (value, digits = 0) => new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value), percent = value => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(value), monthName = iso => date(`${iso.slice(0, 7)}-01`, { month: 'long', year: 'numeric' });
-  const perKwh = value => `${new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value)}/kWh`;
+  const euro = cents => money(cents / 100), whole = cents => numberFormat(locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(cents / 100), n = (value, digits = 0) => numberFormat(locale, { maximumFractionDigits: digits }).format(value), percent = value => numberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(value), monthName = iso => date(`${iso.slice(0, 7)}-01`, { month: 'long', year: 'numeric' });
+  const perKwh = value => `${numberFormat(locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value)}/kWh`;
   const set = patch => setForm(f => ({ ...f, ...patch })), setR = patch => setReading(r => ({ ...r, ...patch }));
   const submit = event => { event.preventDefault(); saving(async () => {
     const result = normalizeSystem(form, { today });

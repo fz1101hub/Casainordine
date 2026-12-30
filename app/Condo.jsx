@@ -14,6 +14,7 @@ import { todayRome } from '../lib/dates.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
 import { MEETING_KINDS, ATTENDANCE, DECISION_KINDS, VOTES, DECISION_STATUS, MEETING_REMIND, CONDO_LIMITS, normalizeCondo, normalizeMeeting, normalizeDecision, shareOf, meetingDay, contestDeadline, splitRates } from '../lib/condo.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -33,8 +34,8 @@ function CondoSection({ client, demo, user, homeId, canWrite, onOpen = () => {},
   const [calc, setCalc] = useState({ amount: '', table: '' });
   const today = todayRome();
   const writable = demo || canWrite;
-  const money = value => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format((Number(value) || 0) / 100);
-  const number = value => new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(Number(value) || 0);
+  const money = value => numberFormat(locale, { style: 'currency', currency: 'EUR' }).format((Number(value) || 0) / 100);
+  const number = value => numberFormat(locale, { maximumFractionDigits: 3 }).format(Number(value) || 0);
   const day = iso => date(iso, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
   const load = useCallback(async () => {

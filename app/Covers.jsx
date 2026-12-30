@@ -6,13 +6,14 @@ import { useEffect, useState } from 'react';
 import { Baby, Check, Clock, Pencil, Plus, Send, Trash2, X } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 import { COVER_LIMITS as L, coverHours, hm, hoursToLog, nextCovers, normalizeCover } from '../lib/covers.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const SOMEONE = '';
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 const blank = (today, workers, kids) => ({ id: null, on_date: today, starts_at: '20:00', ends_at: '23:00', worker_id: workers[0]?.id || SOMEONE, who: '', children: kids, state: 'asked', notes: '' });
 
 export default function Covers({ client, demo, user, covers, today, kids = '', draft = null, onDraft = () => {}, onNotify }) {
-  const { t: tr, date, locale } = useLanguage(), number = value => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value), { rows, workers, writable, working, saving, save, remove, failed } = covers, [form, setForm] = useState(null), set = patch => setForm(f => ({ ...f, ...patch }));
+  const { t: tr, date, locale } = useLanguage(), number = value => numberFormat(locale, { maximumFractionDigits: 2 }).format(value), { rows, workers, writable, working, saving, save, remove, failed } = covers, [form, setForm] = useState(null), set = patch => setForm(f => ({ ...f, ...patch }));
   useEffect(() => { if (draft) setForm({ ...blank(today, workers, kids), ...draft }); }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
   const long = iso => date(iso, { weekday: 'long', day: 'numeric', month: 'long' }), times = c => tr('covers.times', { from: hm(c.starts_at), to: hm(c.ends_at) }), named = c => `${c.who}, ${long(c.on_date)}`, next = nextCovers(rows, today), log = hoursToLog(rows, today), close = () => { setForm(null); onDraft(null); };
   const ask = async c => { const text = tr(c.children ? 'covers.message' : 'covers.messagePlain', { who: c.who, children: c.children, day: long(c.on_date), from: hm(c.starts_at), to: hm(c.ends_at) }); try { if (navigator.share) { await navigator.share({ text }); return; } await navigator.clipboard.writeText(text); onNotify(tr('covers.copied')); } catch (error) { if (error?.name !== 'AbortError') onNotify(tr('covers.notCopied'), { error: true }); } };

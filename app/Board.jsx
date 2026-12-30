@@ -18,6 +18,7 @@ import { memberName } from '../lib/member-names.mjs';
 import { Stickies, StickyAction, hasStickies, useStickies } from './Stickies';
 import { NOTE_LIMITS, normalizeNote, noteShown, noteStart, readersOf, sortNotes } from '../lib/board.mjs';
 import { EVENT_LIMITS, EVENT_REMIND, EVENT_REPEATS, clock, eventLists, normalizeEvent } from '../lib/family-events.mjs';
+import { dateFormat } from '../lib/formats.mjs';
 
 // Film, libri, ristoranti e gite da provare: app/Wishes.jsx (migrate_v121).
 const Wishes = lazyPart(() => import('./Wishes'));
@@ -37,7 +38,7 @@ function BoardSection({ client, demo, user, homeId, canWrite, owner, members = [
   const [draft, setDraft] = useState(blankNote), [editing, setEditing] = useState(null), [form, setForm] = useState(null);
   const today = todayRome(), writable = demo || canWrite, me = user?.id || 'demo';
   const day = iso => date(iso, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-  const when = stamp => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(stamp));
+  const when = stamp => dateFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' }).format(new Date(stamp));
 
   // quiet: si rilegge senza svuotare la pagina (un foglietto attaccato a un evento).
   const load = useCallback(async options => {

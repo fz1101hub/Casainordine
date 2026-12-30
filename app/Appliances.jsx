@@ -11,6 +11,7 @@ import DecimalInput from './DecimalInput';
 import { readPrice, writePrice } from './kwh-price';
 import { todayRome } from '../lib/dates.mjs';
 import { APPLIANCE_KINDS, APPLIANCE_LIMITS as L, APPLIANCE_MODES, applianceReport, billPrice, householdKwh, normalizeAppliance, normalizePrice, presetOf, onceCost } from '../lib/appliances.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7], MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
@@ -21,8 +22,8 @@ function AppliancesSection({ client, demo, user, homeId, canWrite, bills = [], o
   const [form, setForm] = useState(null), [typed, setTyped] = useState(readPrice), [priceForm, setPriceForm] = useState(null);
   const today = todayRome(), fromBills = useMemo(() => billPrice(bills, today), [bills, today]), price = typed || fromBills;
   const report = useMemo(() => applianceReport(rows, { price }), [rows, price]), household = useMemo(() => householdKwh(bills, today), [bills, today]);
-  const n = (value, digits = 0) => new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value), percent = value => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(value);
-  const perKwh = value => `${new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value)}/kWh`;
+  const n = (value, digits = 0) => numberFormat(locale, { maximumFractionDigits: digits }).format(value), percent = value => numberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(value);
+  const perKwh = value => `${numberFormat(locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value)}/kWh`;
   const set = patch => setForm(f => ({ ...f, ...patch })), kindName = kind => tr('appliances.kind.' + (APPLIANCE_KINDS.includes(kind) ? kind : 'other'));
   // Un tipo nuovo porta i suoi valori di partenza; il nome cambia solo se è ancora quello proposto.
   const pickKind = kind => setForm(f => ({ ...f, kind, ...(f.id ? {} : presetOf(kind)), name: !f.name || f.name === kindName(f.kind) ? (kind === 'other' ? '' : kindName(kind)) : f.name }));

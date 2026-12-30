@@ -7,6 +7,7 @@ import { FileText, Printer } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 import { homeName } from '../lib/custody.mjs';
 import { DOSSIER_PARTS, custodyDossier, normalizeRange, usualRange } from '../lib/custody-dossier.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
@@ -21,7 +22,7 @@ export function DossierForm({ plan, found, today, onPrint, onNotify }) {
 }
 
 export function DossierPrint({ plan: c, dossier: d, today }) {
-  const { t: tr, date, money, locale } = useLanguage(), day = iso => (iso ? date(iso, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'), short = iso => date(iso, { day: 'numeric', month: 'short' }), monthName = m => date(`${m}-01`, { month: 'long', year: 'numeric' }), euro = cents => money((Number(cents) || 0) / 100), number = n => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(n), home = place => homeName(c, place), range = (from, to) => (from === to ? short(from) : `${short(from)} – ${short(to)}`);
+  const { t: tr, date, money, locale } = useLanguage(), day = iso => (iso ? date(iso, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'), short = iso => date(iso, { day: 'numeric', month: 'short' }), monthName = m => date(`${m}-01`, { month: 'long', year: 'numeric' }), euro = cents => money((Number(cents) || 0) / 100), number = n => numberFormat(locale, { maximumFractionDigits: 1 }).format(n), home = place => homeName(c, place), range = (from, to) => (from === to ? short(from) : `${short(from)} – ${short(to)}`);
   const parent = place => { const name = place === 'a' ? c.parent_a : c.parent_b; return name ? `${home(place)} (${name})` : home(place); }, n = d.nights, total = n ? n.a + n.b : 0;
   const costRows = rows => rows.map(x => <tr key={x.id}><td>{day(x.on_date)}{x.late && <small> · {tr('custody.dossier.writtenOn', { date: day(x.late) })}</small>}</td><td>{x.title}<small> · {tr(`custody.kind.${x.kind}`)}</small></td><td>{home(x.paid_by)}</td><td>{tr(`custody.dossier.stage.${x.stage.stage}`)}{x.asked_on ? <small> · {tr('custody.dossier.askedOn', { date: day(x.asked_on) })}</small> : null}{x.sent_on ? <small> · {tr('custody.dossier.sentOn', { date: day(x.sent_on) })}</small> : null}{x.settled_on ? <small> · {day(x.settled_on)}</small> : null}{x.answer ? <small> · {x.answer}</small> : null}</td><td className="num">{euro(x.part.a)}</td><td className="num">{euro(x.part.b)}</td><td className="num">{euro(x.amount_cents)}</td></tr>), costHead = <thead><tr><th scope="col">{tr('custody.dossier.col.date')}</th><th scope="col">{tr('custody.dossier.col.what')}</th><th scope="col">{tr('custody.dossier.col.paidBy')}</th><th scope="col">{tr('custody.dossier.col.state')}</th><th scope="col" className="num">{tr('custody.dossier.col.part', { home: c.home_a })}</th><th scope="col" className="num">{tr('custody.dossier.col.part', { home: c.home_b })}</th><th scope="col" className="num">{tr('custody.dossier.col.total')}</th></tr></thead>;
   return <div className="extra-print-only caf-dossier custody-dossier"><h1>{tr('custody.dossier.heading', { name: c.children })}</h1>

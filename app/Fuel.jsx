@@ -9,6 +9,7 @@ import { useSpaceRows } from './use-space-rows';
 import DecimalInput from './DecimalInput';
 import { todayRome } from '../lib/dates.mjs';
 import { FUEL_LIMITS, FUEL_UNITS, fuelAverage, fuelLegs, fuelOrder, fuelYear, normalizeFuel, vehicleCosts } from '../lib/fuel.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const SHOWN = 8;
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
@@ -22,7 +23,7 @@ function FuelSection({ client, user, homeId, canWrite, vehicles = [], deadlines 
   const units = useMemo(() => FUEL_UNITS.filter(u => logs.some(l => l.unit === u)), [logs]), legs = useMemo(() => new Map(units.flatMap(u => fuelLegs(logs, u)).map(l => [l.to.id, l])), [logs, units]);
   const year = useMemo(() => fuelYear(logs, today), [logs, today]), other = useMemo(() => vehicleCosts(vehicleId, deadlines, bills, today), [vehicleId, deadlines, bills, today]);
   if (!vehicles.length) return null;
-  const n = (value, digits = 1) => new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value), day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
+  const n = (value, digits = 1) => numberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value), day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
   const unitOf = u => tr('fuel.unit.' + u), set = patch => setForm(f => ({ ...f, ...patch }));
   const pick = id => { setChosen(id); setForm(null); setAll(false); };
   const submit = event => { event.preventDefault(); saving(async () => {

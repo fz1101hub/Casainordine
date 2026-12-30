@@ -7,6 +7,7 @@ import { Gauge, ArrowRight, Info } from 'lucide-react';
 import { useLanguage, withSection } from './LanguageProvider';
 import { todayRome } from '../lib/dates.mjs';
 import { controlIndicators } from '../lib/control.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const storageKey = userId => `cio-control:${userId || 'demo'}`;
 function readEnabled(userId) { try { return localStorage.getItem(storageKey(userId)) === '1'; } catch { return false; } }
@@ -36,8 +37,8 @@ function ControlSection({ client, demo, user, homeId, bills = [], tasks = [], on
   }, [enabled, demo, client, homeId, user?.id]);
 
   const indicators = useMemo(() => controlIndicators({ bills, tasks, assets, contracts, today, assetsKnown: known.assets, contractsKnown: known.contracts }), [bills, tasks, assets, contracts, today, known]);
-  const percent = value => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(value / 100);
-  const change = value => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(value / 100);
+  const percent = value => numberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(value / 100);
+  const change = value => numberFormat(locale, { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(value / 100);
 
   function shown(item) {
     if (item.status === 'unavailable') return { value: '—', caption: tr('control.unavailable') };

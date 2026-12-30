@@ -18,6 +18,8 @@ import { FOOD_PLACES, FOOD_LIMITS, REMIND_CHOICES, normalizeExpiries, lotRows, l
 import { todayRome } from '../lib/dates.mjs';
 import DecimalInput from './DecimalInput';
 import { useLatestRequest, useStableCallback } from './use-stable';
+import ShowMore from './ShowMore';
+import { numberFormat } from '../lib/formats.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const blank = () => ({ id: null, name: '', unit: 'pcs', quantity: '1', threshold: '1', usual_buy: '1', location: '', place: '', remind: String(FOOD_LIMITS.defaultRemind), lots: [{ on: '', qty: '' }] });
@@ -36,7 +38,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   // Prima della v84 le colonne delle scadenze non ci sono: il modulo resta quello di prima.
   const [hasExpiry, setHasExpiry] = useState(true);
   const writable = demo || canWrite;
-  const number = value => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Number(value) || 0);
+  const number = value => numberFormat(locale, { maximumFractionDigits: 2 }).format(Number(value) || 0);
   // «1 confezione», «2 confezioni»: il singolare solo per esattamente uno.
   const amount = (value, unit) => `${number(value)} ${tr((Number(value) === 1 ? 'stock.unitOne.' : 'stock.unit.') + unit)}`;
 
@@ -62,7 +64,8 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   }, [client, demo, homeId, user?.id, beginLoad, notifyNow, trNow]);
   useEffect(() => { setMissing(null); setItems([]); setShopping([]); setPrices([]); setForm(blank()); load(); }, [load]);
 
-  const sorted = useMemo(() => sortStock(items), [items]);
+  const sorted = useMemo(() => sortStock(items), [items]), [stockRows, setStockRows] = useState(60);
+  useEffect(() => { setStockRows(60); }, [homeId]);
   const proposal = useMemo(() => shoppingProposal(items, shopping), [items, shopping]);
   // «Meno caro da…» accanto a quello che sta finendo, solo con almeno due negozi da confrontare (lib/grocery-prices.mjs).
   const groups = useMemo(() => priceGroups(prices, today), [prices, today]), cheapest = name => { const g = groupFor(name, groups); return g && g.shops.length > 1 ? tr('stock.cheapest', { shop: g.best.shop, price: `${money(g.best.price)}/${tr('stock.per.' + g.unit)}` }) : ''; };
@@ -217,7 +220,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
         <h2>{tr('stock.list')}</h2>
         {writable && items.length > 0 && <button type="button" className="btn btn-soft" onClick={() => { setForm(blank()); showForm('stock-form'); }}><Plus size={15} /> {tr('stock.new')}</button>}
         {loading ? <p className="muted">{tr('general.loading')}</p> : !items.length ? <p className="muted">{tr('stock.empty')}</p> :
-        <div className="extra-list">{sorted.map(item => {
+        <div className="extra-list">{sorted.slice(0, stockRows).map(item => {
           const status = stockStatus(item);
           return <div key={item.id} className={`extra-item stock-item stock-${status}`}>
             <div><b>{item.name} {status !== 'ok' && <span className={`extra-pill stock-${status}`}>{statusLabel(status)}</span>}</b>
@@ -232,6 +235,7 @@ function StockSection({ client, demo, user, homeId, canWrite, onNotify = () => {
             </div>}
           </div>;
         })}</div>}
+        <ShowMore shown={Math.min(stockRows, sorted.length)} total={sorted.length} step={60} onMore={setStockRows} />
       </section>
       <section className="panel extra-panel">
         <h2><Package size={19} /> {tr(form.id ? 'stock.edit' : 'stock.new')}</h2>

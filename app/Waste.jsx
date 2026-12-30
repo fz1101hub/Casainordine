@@ -18,6 +18,7 @@ import {
   WASTE_KINDS, WASTE_DAY_TYPES, WASTE_LIMITS, WASTE_HOURS, WEEKDAYS, collectionsBetween, nextCollection, ruleName,
   normalizeRule, normalizeDay, wasteHour,
 } from '../lib/waste.mjs';
+import { dateFormat } from '../lib/formats.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const DAYS_SHOWN = 14;
@@ -38,7 +39,7 @@ function WasteSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   const day = iso => (iso ? date(iso, { weekday: 'short', day: 'numeric', month: 'short' }) : '—');
   // Nomi dei giorni della settimana nella lingua scelta (1 = lunedì: il 5 gennaio 2026 è un lunedì).
   const weekdayName = useMemo(() => {
-    const long = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }), short = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
+    const long = dateFormat(locale, { weekday: 'long', timeZone: 'UTC' }), short = dateFormat(locale, { weekday: 'short', timeZone: 'UTC' });
     const at = n => new Date(Date.UTC(2026, 0, 4 + n, 12));
     return { long: n => long.format(at(n)), short: n => short.format(at(n)) };
   }, [locale]);

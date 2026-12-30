@@ -7,12 +7,13 @@ import { Check, Pencil, Plus, ReceiptText, Send, Trash2, TriangleAlert } from 'l
 import { useLanguage } from './LanguageProvider';
 import DecimalInput from './DecimalInput';
 import { PAYSLIP_LIMITS as L, PAY_UNITS, compare, daysOf, fromShifts, leaveAt, normalizePayslip, stateOf, toCheck } from '../lib/payslip.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 const euro = cents => (cents === null || cents === undefined ? '' : cents / 100), BLANK = { id: null, worked_hours: '', night_qty: '', night_unit: 'hours', night_euro: '', holiday_qty: '', holiday_unit: 'hours', holiday_euro: '', overtime_hours: '', overtime_euro: '', leave_left: '', note: '' };
 
 export default function Payslip({ shift, found, month, today, writable, working, saving, onNotify, onSave, onDrop, onMonth }) {
-  const { t: tr, date, money, locale } = useLanguage(), [form, setForm] = useState(null), set = patch => setForm(f => ({ ...f, ...patch })), number = n => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n), monthName = m => date(`${m}-01`, { month: 'long', year: 'numeric' });
+  const { t: tr, date, money, locale } = useLanguage(), [form, setForm] = useState(null), set = patch => setForm(f => ({ ...f, ...patch })), number = n => numberFormat(locale, { maximumFractionDigits: 2 }).format(n), monthName = m => date(`${m}-01`, { month: 'long', year: 'numeric' });
   const mine = fromShifts(shift, found.types, found.days, month), slip = found.payslips.find(s => s.shift_id === shift.id && String(s.month).slice(0, 7) === month) || null, rows = slip ? compare(shift, mine, slip, { leave: leaveAt(shift, found.types, found.days, found.leaves, month) }) : [], state = slip && stateOf(rows, slip), open = found.payslips.some(s => s.shift_id === shift.id) ? toCheck(shift, found.types, found.days, found.payslips, today).filter(m => m !== month) : [];
   const amount = (n, unit) => tr(`payslip.unit.${unit}`, { count: n, number: number(n) }), lacking = rows.filter(r => r.state === 'less' || (r.rate && r.rate.paid < r.rate.own));
   const submit = event => { event.preventDefault(); saving(async () => { const result = normalizePayslip(form); if (result.error) { onNotify(tr(result.error), { error: true }); return; } if (await onSave(form.id, { ...result.value, ...(form.id ? {} : { month: `${month}-01` }) })) { setForm(null); onNotify(tr('payslip.saved', { month: monthName(month) })); } }); };

@@ -27,6 +27,7 @@ import {
   rotationCheck, bedsOverview, addDays, withoutV58,
 } from '../lib/garden.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
+import { numberFormat, dateFormat } from '../lib/formats.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -42,8 +43,8 @@ function Field({ label, children }) { return <label className="extra-field">{lab
 // Dodici mesi da accendere o spegnere. Il nome accessibile è quello scritto (WCAG 2.5.3: chi usa
 // la voce dice quello che vede); il nome intero è nel suggerimento.
 function MonthPicker({ value, onChange, legend, locale }) {
-  const names = useMemo(() => ALL_MONTHS.map(m => new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, m - 1, 15)))), [locale]);
-  const full = useMemo(() => ALL_MONTHS.map(m => new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, m - 1, 15)))), [locale]);
+  const names = useMemo(() => ALL_MONTHS.map(m => dateFormat(locale, { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, m - 1, 15)))), [locale]);
+  const full = useMemo(() => ALL_MONTHS.map(m => dateFormat(locale, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, m - 1, 15)))), [locale]);
   const set = new Set(value || []);
   return <fieldset className="garden-months"><legend>{legend}</legend><div>
     {ALL_MONTHS.map((m, i) => <button type="button" key={m} aria-pressed={set.has(m)} title={full[i]}
@@ -200,12 +201,12 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
   const frost = useMemo(() => (forecast ? frostAhead(forecast, today) : null), [forecast, today]);
   const rain = useMemo(() => (forecast ? rainToday(forecast, today) : null), [forecast, today]);
   const sortedPlants = useMemo(() => [...activePlants].sort((a, b) => a.name.localeCompare(b.name, locale)), [activePlants, locale]);
-  const number = value => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Number(value) || 0);
+  const number = value => numberFormat(locale, { maximumFractionDigits: 2 }).format(Number(value) || 0);
   const amount = item => `${number(item.quantity)} ${tr('garden.unit.' + item.unit)}`;
   const familyLabel = family => tr('garden.family.' + family).split(' (')[0];
   const presetChoices = useMemo(() => PRESET_KEYS.map(key => ({ key, label: tr('garden.preset.' + key) })).sort((a, b) => a.label.localeCompare(b.label, locale)), [tr, locale]);
 
-  const monthName = useCallback(m => new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, m - 1, 15))), [locale]);
+  const monthName = useCallback(m => dateFormat(locale, { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, m - 1, 15))), [locale]);
   const monthsText = months => {
     const windows = monthWindows(months);
     if (windows.length === 1 && windows[0].length === 12) return tr('garden.monthsAll');
@@ -814,7 +815,7 @@ function GardenSection({ client, demo, user, homeId, canWrite, onNotify = () => 
       <p className="muted">{tr('garden.calendarHelp')}</p>
       <div className="garden-months-grid">{calendar.map((month, index) => <details key={month.key} open={monthOpen[index] ?? index < 2}
         onToggle={e => { const isOpen = e.currentTarget.open; setMonthOpen(m => ((m[index] ?? index < 2) === isOpen ? m : { ...m, [index]: isOpen })); }}>
-        <summary><b>{new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(month.year, month.month - 1, 15)))}</b>
+        <summary><b>{dateFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(month.year, month.month - 1, 15)))}</b>
           <small>{month.entries.length ? tr('garden.calendarCount', { count: month.entries.length }) : tr('garden.calendarEmpty')}</small></summary>
         {(monthOpen[index] ?? index < 2) && month.entries.length > 0 && <><ul>{month.entries.slice(0, monthShown[index] || 30).map(({ task, dates }) => <li key={task.id}>
           <span className="garden-days">{dates.map(d => Number(d.slice(8))).join(', ')}</span>

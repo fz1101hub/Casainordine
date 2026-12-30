@@ -19,6 +19,7 @@ import { useStableCallback } from './use-stable';
 import { binEntryTitle, binRow, BIN_COLUMNS, restoreFromBin, findBinEntry, UNDOABLE_TABLES } from '../lib/undo.mjs';
 import { EMPTY_HISTORY_FILTER, isFiltered, filterAuditQuery, binMatches } from '../lib/history-filter.mjs';
 import HistoryFilters, { historyTableLabel } from './HistoryFilters';
+import { numberFormat } from '../lib/formats.mjs';
 const today=todayRome;
 function Field({label,children}){return <label className="extra-field">{label}{children}</label>}
 function Item({children,action}){return <div className="extra-item"><div>{children}</div>{action}</div>}
@@ -37,7 +38,7 @@ function V20Hub({client,user,homeId,canWrite,demo,bills=[],utilities=[],tab,wast
  const notifyNow=useStableCallback(onNotify);
  // Ora italiana, più quella del dispositivo quando è diversa (per esempio all'estero).
  const stamp=(value,fallback)=>formatTimestampForDevice(value,locale,{fallback,italyLabel:t('time.italy'),deviceLabel:t('time.device')});
- const formatCount=value=>new Intl.NumberFormat(locale,{maximumFractionDigits:0}).format(value);
+ const formatCount=value=>numberFormat(locale,{maximumFractionDigits:0}).format(value);
  const ui=useMemo(()=>textGroup(t,'v20.ui.'),[t]);
  // Il nome di una voce del cestino; un ritiro senza nome mostra il tipo di rifiuto.
  const binTitle=entry=>binEntryTitle(entry,wasteReady?t:null,formatDate);

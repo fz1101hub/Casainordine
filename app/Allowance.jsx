@@ -15,6 +15,7 @@ import { selectIn } from '../lib/select-all.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
 import { ALLOWANCE_LIMITS, allowanceSummary, nextAllowanceDay, normalizeAllowance, normalizeEntry, normalizeGoal } from '../lib/allowance.mjs';
+import { dateFormat } from '../lib/formats.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -33,7 +34,7 @@ function AllowanceSection({ client, demo, user, homeId, canWrite, members = [], 
   const today = todayRome(), writable = demo || canWrite;
   const euro = cents => money(Number(cents) / 100);
   const day = iso => (iso ? date(iso, { weekday: 'short', day: 'numeric', month: 'short' }) : '—');
-  const weekday = useCallback(n => new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 11, 20 + n))), [locale]);
+  const weekday = useCallback(n => dateFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 11, 20 + n))), [locale]);
 
   const load = useCallback(async () => {
     const fresh = beginLoad();

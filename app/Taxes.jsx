@@ -24,6 +24,7 @@ import CafDossier from './CafDossier';
 import { cafDossier, cafWorkbook } from '../lib/caf-dossier.mjs';
 import { TAX_CATEGORIES, PAYMENT_METHODS, TAX_LIMITS, PAYMENT_NEEDED, taxRuleKey, normalizeTaxItem, itemWarnings, yearSummary, taxYears, taxCandidates, taxCsv, validTaxCode } from '../lib/taxes.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
+import { numberFormat } from '../lib/formats.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -43,7 +44,7 @@ function TaxesSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   // Elenchi lunghi a pagine (prova con tanti dati): si riparte da capo cambiando anno.
   const [itemsShown, setItemsShown] = useState(100), [candidatesShown, setCandidatesShown] = useState(50);
   const writable = demo || canWrite;
-  const money = cents => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format((Number(cents) || 0) / 100);
+  const money = cents => numberFormat(locale, { style: 'currency', currency: 'EUR' }).format((Number(cents) || 0) / 100);
   const day = iso => (iso ? date(iso, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
   const scope = useCallback(query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user?.id).is('home_id', null)), [homeId, user?.id]);
 
