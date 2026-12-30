@@ -587,6 +587,9 @@ jobs:
       - name: Apertura veloce ed elenchi lunghi
         timeout-minutes: 5
         run: node scripts/prove-apertura.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Telefono stretto e parole lunghe, tutte le sezioni in tedesco
+        timeout-minutes: 8
+        run: node scripts/prove-schermo-stretto.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Correzioni dell'audit di Natale (Indietro, errori, telefono, sola lettura)
         timeout-minutes: 4
         run: node scripts/prove-audit-natale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)

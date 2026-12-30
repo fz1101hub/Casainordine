@@ -8,10 +8,10 @@ import { useLanguage, LoadProblem, withSection } from './LanguageProvider';
 import { useSpaceRows } from './use-space-rows';
 import DecimalInput from './DecimalInput';
 import { addDaysISO, todayRome } from '../lib/dates.mjs';
-import { BENEFITS, BENEFITS_CHECKED, BENEFIT_EVERY, BENEFIT_LIMITS as L, ISEE_STEPS, QUESTIONS, STATUSES, answered, asIncome, benefitGroups, nextYear, normalizeBenefit, suggest, yearly } from '../lib/benefits.mjs';
+import { BENEFITS_CHECKED, BENEFIT_EVERY, BENEFIT_LIMITS as L, ISEE_STEPS, QUESTIONS, STATUSES, aboutOf, answered, asIncome, benefitGroups, nextYear, normalizeBenefit, suggest, yearly } from '../lib/benefits.mjs';
 
 const BLANK = { id: null, kind: 'other', title: '', who: '', status: 'todo', amount: '', every_months: 1, asked_on: '', next_on: '', ends_on: '', reference: '', url: '', notes: '', remind: true };
-const HTTPS = 'https://', BY_KEY = new Map(BENEFITS.map(b => [b.key, b]));
+const HTTPS = 'https://';
 const storeKey = space => `cio-benefits-${space}`;
 const read = key => { try { const value = JSON.parse(localStorage.getItem(key) || '{}'); return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; } catch { return {}; } };
 const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* senza memoria le risposte valgono finché la pagina è aperta */ } };
@@ -25,7 +25,7 @@ function BenefitsSection({ client, demo, user, homeId, canWrite, onNotify = () =
   // Le domande sono aperte finché non si è risposto; dopo la prima risposta non si chiudono da sole.
   useEffect(() => { const said = read(storeKey(space)); setAnswers(said); setFamily(!answered(said)); setForm(null); }, [space]);
   const answer = patch => setAnswers(old => { const next = { ...old, ...patch }; keep(storeKey(space), next); return next; });
-  const groups = useMemo(() => benefitGroups(rows), [rows]), known = useMemo(() => new Set(rows.map(r => r.kind)), [rows]);
+  const groups = useMemo(() => benefitGroups(rows), [rows]), known = useMemo(() => new Set(rows.map(r => aboutOf(r)?.key).filter(Boolean)), [rows]);
   const ideas = useMemo(() => suggest(answers, today).filter(b => !known.has(b.key)), [answers, today, known]), needsIsee = ideas.some(b => b.needsIsee);
   const euro = cents => money(Number(cents) / 100), day = iso => date(iso, { day: 'numeric', month: 'long', year: 'numeric' }), name = b => tr('benefits.name.' + b.key);
   const isee = value => (value === 999999 ? tr('benefits.iseeOver', { amount: money(50000) }) : tr('benefits.iseeUpTo', { amount: money(value) }));
@@ -62,13 +62,13 @@ function BenefitsSection({ client, demo, user, homeId, canWrite, onNotify = () =
     <label className="extra-toggle"><input type="checkbox" checked={form.remind} onChange={e => set({ remind: e.target.checked })} /> {tr('benefits.remind', { limit: L.remindDays })}</label>
     <div className="extra-buttons"><button className="btn btn-primary" disabled={working}>{tr('benefits.save')}</button><button type="button" className="btn btn-soft" onClick={() => setForm(null)}>{tr('benefits.cancel')}</button></div></form>;
   const link = (url, title) => safeUrl(url) && <a className="btn btn-soft" href={safeUrl(url)} target="_blank" rel="noreferrer" aria-label={tr('benefits.sourceNamed', { name: title })}><ExternalLink size={15} aria-hidden="true" /> {tr('benefits.source')}</a>;
-  const row = r => { const soon = r.next_on && (r.status === 'todo' || r.status === 'active') && r.next_on <= addDaysISO(today, L.remindDays), about = BY_KEY.get(r.kind);
+  const row = r => { const soon = r.next_on && (r.status === 'todo' || r.status === 'active') && r.next_on <= addDaysISO(today, L.remindDays), about = aboutOf(r);
     return <li key={r.id} className="cards-row"><div className="cards-head"><div><h3>{r.title}</h3><small>{[tr('benefits.status.' + r.status), r.who, r.asked_on && r.status !== 'todo' && tr('benefits.askedLine', { date: day(r.asked_on) }), r.reference && tr('benefits.referenceLine', { code: r.reference })].filter(Boolean).join(' · ')}</small>{r.notes && <small>{r.notes}</small>}</div>
       {writable && <div className="extra-buttons"><button type="button" className="icon-button" aria-label={tr('benefits.editNamed', { name: r.title })} title={tr('benefits.edit')} onClick={() => open(r)}><Pencil size={16} /></button><button type="button" className="icon-button danger" aria-label={tr('benefits.deleteNamed', { name: r.title })} title={tr('benefits.delete')} onClick={() => drop(r)}><Trash2 size={16} /></button></div>}</div>
       {form?.id === r.id && editForm()}
       {r.amount_cents > 0 && r.status !== 'no' && <p><b>{euro(r.amount_cents)}</b> {tr('benefits.every.' + r.every_months).toLocaleLowerCase()}{r.ends_on && <small> {tr('benefits.endsLine', { date: day(r.ends_on) })}</small>}</p>}
       {r.next_on && (r.status === 'todo' || r.status === 'active') && <p className={soon ? 'garden-warning' : ''}><CalendarClock size={15} aria-hidden="true" /> <span>{tr(r.next_on < today ? 'benefits.wasDue' : r.status === 'todo' ? 'benefits.askBy' : 'benefits.renewBy', { date: day(r.next_on) })}</span></p>}
-      {r.status === 'todo' && about && <p className="muted">{tr('benefits.papers.' + r.kind)}</p>}
+      {r.status === 'todo' && about && <p className="muted">{tr('benefits.papers.' + about.key)}</p>}
       <div className="extra-buttons cards-actions">{writable && r.status === 'todo' && <button type="button" className="btn btn-primary" disabled={working} aria-label={tr('benefits.askedNamed', { name: r.title })} onClick={() => change(r, { status: 'asked', asked_on: today }, tr('benefits.askedDone', { name: r.title }))}><Send size={15} aria-hidden="true" /> {tr('benefits.asked')}</button>}
         {writable && (r.status === 'asked' || (r.status === 'todo' && about?.auto)) && <button type="button" className={`btn ${r.status === 'asked' ? 'btn-primary' : 'btn-soft'}`} aria-label={tr('benefits.arrivesNamed', { name: r.title })} onClick={() => open(r, { status: 'active' })}><Check size={15} aria-hidden="true" /> {tr('benefits.arrives')}</button>}
         {writable && r.status === 'active' && r.next_on && <button type="button" className="btn btn-soft" disabled={working} aria-label={tr('benefits.renewedNamed', { name: r.title })} onClick={() => change(r, { next_on: nextYear(r.next_on) }, tr('benefits.renewedDone', { name: r.title, date: day(nextYear(r.next_on)) }))}><RefreshCw size={15} aria-hidden="true" /> {tr('benefits.renewed')}</button>}

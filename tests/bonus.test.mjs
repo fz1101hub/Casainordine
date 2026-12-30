@@ -1,7 +1,8 @@
 // Bonus e agevolazioni (scelta dell'utente del 28 dicembre 2026): lib/benefits.mjs e lib/benefit-alerts.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BENEFITS, ISEE_STEPS, QUESTIONS, answered, asIncome, benefitEvents, benefitGroups, dueOf, nextYear, normalizeBenefit, pendingBenefits, suggest, yearly } from '../lib/benefits.mjs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { BENEFITS, BENEFIT_KINDS, ISEE_STEPS, QUESTIONS, aboutOf, answered, asIncome, benefitEvents, benefitGroups, dueOf, nextYear, normalizeBenefit, pendingBenefits, suggest, yearly } from '../lib/benefits.mjs';
 import { benefitAlertCopy, processBenefitAlerts } from '../lib/benefit-alerts.mjs';
 import { normalizeIncome } from '../lib/income.mjs';
 import { LANGUAGES, translate } from '../lib/i18n.mjs';
@@ -11,7 +12,7 @@ import { agendaTitle } from '../lib/agenda-text.mjs';
 const TODAY = '2027-01-10', keys = (answers, today = TODAY) => suggest(answers, today).map(b => b.key), row = more => ({ id: 'b1', user_id: 'u', home_id: 'h', kind: 'child', title: 'Assegno unico', who: '', status: 'todo', amount_cents: null, every_months: 1, next_on: null, ends_on: null, remind: true, in_income: false, ...more });
 
 test('ogni bonus ha i suoi testi in tutte le lingue, e un indirizzo sicuro', () => {
-  for (const b of BENEFITS) { for (const lang of LANGUAGES) for (const part of ['name', 'about', 'papers']) { const text = translate(lang, `benefits.${part}.${b.key}`); assert.ok(text && !text.startsWith('benefits.'), `${lang} ${part} ${b.key}`); } assert.ok(!b.url || /^https:\/\/(www\.)?(inps|arera|agenziaentrate|cultura)\.(it|gov\.it)\//.test(b.url), b.url); assert.ok(!b.who || b.who.every(w => w === 'born' || QUESTIONS.includes(w)), b.key); }
+  for (const b of BENEFITS) { for (const lang of LANGUAGES) for (const part of ['name', 'about', 'papers']) { const text = translate(lang, `benefits.${part}.${b.key}`); assert.ok(text && !text.startsWith('benefits.'), `${lang} ${part} ${b.key}`); } assert.ok(!b.url || /^https:\/\/(www\.)?(inps|arera|agenziaentrate|cultura|mim)\.(it|gov\.it)\//.test(b.url), b.url); assert.ok(!b.who || b.who.every(w => w === 'born' || QUESTIONS.includes(w)), b.key); }
 });
 test('che cosa controllare: dipende dalla famiglia', () => {
   assert.ok(!answered({}) && !answered({ isee: 12345 }) && answered({ noTv: true }) && answered({ born: '2027-01-02' }));
@@ -52,4 +53,9 @@ test('l\'avviso: due settimane prima e il giorno prima, in tutte le lingue', asy
   for (const lang of LANGUAGES) for (const what of ['ask', 'renew']) for (const days of [0, 1, 5]) { const c = benefitAlertCopy({ title: 'X', what, date: '2027-02-28', days }, lang); assert.ok(!/server\.|\{/.test(c.title + c.body), lang); }
   assert.throws(() => benefitAlertCopy({ title: '', what: 'ask', days: 1 }), TypeError);
   const counts = { errors: [] }, gone = { from: () => { const q = new Proxy({}, { get: (_, k) => (k === 'then' ? done => done({ data: null, error: { code: '42P01' } }) : () => q) }); return q; } }; await processBenefitAlerts(gone, TODAY, counts); assert.deepEqual(counts.errors, [], 'prima della migrazione, silenzio');
+});
+test('le novità della legge di bilancio 2027: un tipo che il database non conosce si salva come «altro» e si ritrova', () => {
+  const sql = readFileSync(readdirSync('supabase').filter(f => f.startsWith('migrate_v128')).map(f => `supabase/${f}`)[0], 'utf8'), allowed = /kind in \(([^)]*)\)/.exec(sql)[1].split(',').map(x => x.trim().replace(/'/g, '')); assert.deepEqual([...BENEFIT_KINDS].sort(), allowed.sort());
+  for (const b of BENEFITS.filter(x => x.extra)) { const { value } = normalizeBenefit({ kind: b.key, title: 'X', url: b.url }); assert.equal(value.kind, 'other'); assert.equal(aboutOf(value)?.key, b.key); } assert.equal(new Set(BENEFITS.filter(b => b.url && b.extra).map(b => b.url)).size, BENEFITS.filter(b => b.extra).length); assert.equal(aboutOf(row({ kind: 'other', url: '' })), null); assert.equal(aboutOf(row({}))?.key, 'child');
+  assert.ok(keys({ over75: true }).includes('health75') && !keys({ over75: true }, '2027-06-01').includes('health75'), 'fino al 31 maggio 2027'); assert.ok(!keys({ born: '2026-12-20' }).includes('babyfund') && keys({ born: '2027-01-05' }).includes('babyfund'), 'solo per chi nasce dal 2027'); assert.deepEqual(keys({ car: true, isee: 999999 }), ['cartax']); assert.ok(keys({ under21: true, isee: 30000 }).includes('private') && !keys({ under21: true, isee: 40000 }).includes('private')); assert.ok(keys({ selfemp: true }).includes('sitter'));
 });

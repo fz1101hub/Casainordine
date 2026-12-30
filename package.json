@@ -164,6 +164,7 @@
     "test:changes": "node scripts/prove-cambiamenti.mjs",
     "test:links31": "node scripts/prove-collega-giro31.mjs",
     "test:opening": "node scripts/prove-apertura.mjs",
+    "test:narrow": "node scripts/prove-schermo-stretto.mjs",
     "test:meeting": "node scripts/prove-riunione.mjs",
     "test:lessons": "node scripts/prove-lezioni.mjs",
     "test:voice": "node scripts/prove-voce.mjs",
