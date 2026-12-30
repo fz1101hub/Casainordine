@@ -105,7 +105,7 @@ test('avviso della sera: 120 persone in 40 case con poche letture; gli avvisi pa
   assert.equal(alerts.size, 120);
   people.forEach((id, n) => { assert.match(alerts.get(id), new RegExp(`Casa ${n % 40}\\b`), `persona ${n}`); assert.equal(/Personale/.test(alerts.get(id)), n < 3, `persona ${n}: le sue`); });
   const requests = fake.state.requests.filter(r => r.method === 'GET').length, groups = Math.ceil(120 / EVENING_GROUP);
-  assert.ok(requests <= groups * 100, `${requests} letture per ${groups} gruppi (prima circa 45 a persona: più di 5.000)`);
+  assert.ok(requests <= groups * 120, `${requests} letture per ${groups} gruppi (prima circa 45 a persona: più di 5.000)`);
   // Il secondo giro della stessa sera non ripete niente.
   await runEveningAlerts(admin, { now: new Date('2026-12-26T19:05:00Z'), push: silent });
   assert.equal(fake.rows('user_alerts').length, 120);

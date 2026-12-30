@@ -581,6 +581,9 @@ jobs:
       - name: Diario del bambino, una casa fuori, come sta, anni di contributi
         timeout-minutes: 5
         run: node scripts/prove-cambiamenti.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Le ultime novità in Home, agenda, frigo e riunione
+        timeout-minutes: 5
+        run: node scripts/prove-collega-giro31.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Correzioni dell'audit di Natale (Indietro, errori, telefono, sola lettura)
         timeout-minutes: 4
         run: node scripts/prove-audit-natale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
