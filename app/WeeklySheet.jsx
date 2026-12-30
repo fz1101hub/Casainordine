@@ -3,10 +3,11 @@
 // con le terapie e i loro orari giorno per giorno, le voci dell'agenda di ogni giorno e le caselle da
 // spuntare a penna. Si mostra solo durante la stampa (come il fascicolo per il CAF).
 import { useLanguage } from './LanguageProvider';
+import { dateFormat } from '../lib/formats.mjs';
 
 export default function WeeklySheet({ sheet, spaceName = '', titleOf, detailOf }) {
   const { t: tr, date, locale } = useLanguage();
-  const weekday = iso => { const w = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`)); return w.charAt(0).toUpperCase() + w.slice(1); };
+  const weekday = iso => { const w = dateFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`)); return w.charAt(0).toUpperCase() + w.slice(1); };
   const short = iso => date(iso, { day: 'numeric', month: 'short' });
   return <div className="extra-print-only weekly-sheet">
     <h1>{tr('agenda.sheet.title')}</h1>

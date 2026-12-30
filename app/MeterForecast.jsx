@@ -8,6 +8,7 @@ import { useLanguage } from './LanguageProvider';
 import { meterForecasts } from '../lib/meter-forecast.mjs';
 import { unitPriceSummary } from '../lib/unit-price.mjs';
 import { todayRome } from '../lib/dates.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 export default function MeterForecast({ readings = [], bills = [], utilities = [] }) {
   const { t: tr, money, date, locale } = useLanguage();
@@ -16,8 +17,8 @@ export default function MeterForecast({ readings = [], bills = [], utilities = [
     const prices = Object.fromEntries(unitPriceSummary(bills, { today }).map(s => [s.unit, (s.recent || s.latest).price]));
     return meterForecasts(readings, bills, { today, prices, utilities });
   }, [readings, bills, utilities]);
-  const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }), [locale]);
-  const perUnit = useMemo(() => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: 3, maximumFractionDigits: 3 }), [locale]);
+  const number = useMemo(() => numberFormat(locale, { maximumFractionDigits: 1 }), [locale]);
+  const perUnit = useMemo(() => numberFormat(locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: 3, maximumFractionDigits: 3 }), [locale]);
   const day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
   if (!readings.length) return null;
   return <section className="panel extra-panel meter-forecast" aria-labelledby="meter-forecast-title">

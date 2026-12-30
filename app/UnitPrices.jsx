@@ -6,15 +6,16 @@ import { Gauge } from 'lucide-react';
 import { useLanguage } from './LanguageProvider';
 import { unitPriceSummary } from '../lib/unit-price.mjs';
 import { todayRome } from '../lib/dates.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const UNIT_ID = { kWh: 'kwh', Smc: 'smc', 'm³': 'm3' };
 
 export default function UnitPrices({ bills = [], contracts = [] }) {
   const { t: tr, money, date, locale } = useLanguage();
   const summary = useMemo(() => unitPriceSummary(bills, { today: todayRome(), contracts }), [bills, contracts]);
-  const perUnit = useMemo(() => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: 3, maximumFractionDigits: 3 }), [locale]);
-  const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }), [locale]);
-  const percent = useMemo(() => new Intl.NumberFormat(locale, { style: 'percent', signDisplay: 'exceptZero' }), [locale]);
+  const perUnit = useMemo(() => numberFormat(locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: 3, maximumFractionDigits: 3 }), [locale]);
+  const number = useMemo(() => numberFormat(locale, { maximumFractionDigits: 1 }), [locale]);
+  const percent = useMemo(() => numberFormat(locale, { style: 'percent', signDisplay: 'exceptZero' }), [locale]);
   const price = (value, unit) => `${perUnit.format(value)}/${unit}`;
   const day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
   const short = iso => date(iso, { month: 'short', year: '2-digit' }), narrow = iso => date(iso, { month: 'narrow' });

@@ -11,6 +11,7 @@ import DecimalInput from './DecimalInput';
 import { todayRome } from '../lib/dates.mjs';
 import { fold } from '../lib/search-text.mjs';
 import { PACK_UNITS, PRICE_LIMITS as L, knownNames, listEstimate, normalizePricePoint, packOf, priceGroups, unitPrice } from '../lib/grocery-prices.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const SHOWN = 12, SEARCH_FROM = 8, HISTORY = 12;
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
@@ -21,8 +22,8 @@ function GroceryPricesSection({ client, demo, user, homeId, canWrite, shopping =
   const [form, setForm] = useState(null), [query, setQuery] = useState(''), [all, setAll] = useState(false), productField = useRef(null);
   const today = todayRome(), groups = useMemo(() => priceGroups(rows, today), [rows, today]), estimate = useMemo(() => listEstimate(shopping, groups), [shopping, groups]);
   const shops = useMemo(() => knownNames(rows, 'shop'), [rows]), products = useMemo(() => [...new Set([...shopping.filter(s => !s.checked).map(s => s.title), ...knownNames(rows, 'product')])].slice(0, 300), [rows, shopping]);
-  const euro = value => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: value < 0.1 ? 3 : 2 }).format(value), per = (value, unit) => `${euro(value)}/${tr('prices.unit.' + unit)}`, day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
-  const percent = value => new Intl.NumberFormat(locale, { style: 'percent', signDisplay: 'exceptZero' }).format(value / 100), pack = p => { const x = packOf(p); return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(x.amount)} ${tr('prices.unit.' + x.unit)}`; };
+  const euro = value => numberFormat(locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: value < 0.1 ? 3 : 2 }).format(value), per = (value, unit) => `${euro(value)}/${tr('prices.unit.' + unit)}`, day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
+  const percent = value => numberFormat(locale, { style: 'percent', signDisplay: 'exceptZero' }).format(value / 100), pack = p => { const x = packOf(p); return `${numberFormat(locale, { maximumFractionDigits: 3 }).format(x.amount)} ${tr('prices.unit.' + x.unit)}`; };
   // Il suggerimento accanto a ogni voce da comprare, solo quando ci sono almeno due negozi da confrontare.
   const hints = useMemo(() => Object.fromEntries(estimate.items.filter(i => i.group?.shops.length > 1).map(i => [i.id, tr('prices.hint', { shop: i.group.best.shop, price: per(i.group.best.price, i.group.unit) })])), [estimate, locale]); // eslint-disable-line react-hooks/exhaustive-deps
   const share = useStableCallback(onHints); useEffect(() => { share(hints); }, [hints, share]); useEffect(() => () => share({}), [share]);

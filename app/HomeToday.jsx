@@ -9,6 +9,7 @@ import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
 import { selectAll, selectIn } from '../lib/select-all.mjs';
 import { loadHousehold } from '../lib/household-sources.mjs';
+import { filledTables } from '../lib/filled.mjs';
 import { homeToday, homeTogether, HOME_TODAY_DAYS, HOME_TODAY_GROUPS } from '../lib/home-today.mjs';
 import { markChoreDone, undoChoreDone } from '../lib/chore-actions.mjs';
 import { nextStep, toggleStep } from '../lib/skills.mjs';
@@ -30,8 +31,10 @@ export default function HomeToday({ client, demo, user, homeId, canWrite, refres
     const scope = q => (homeId ? q.eq('home_id', homeId) : q.eq('user_id', user.id).is('home_id', null));
     // È un riquadro in più: se una lettura non riesce, quella parte manca e la Home resta com'era.
     const safe = async promise => { try { const r = await promise; return r?.error ? [] : r?.data || []; } catch { return []; } };
+    // Le sezioni vuote non si leggono (lib/filled.mjs).
+    const wanted = await filledTables(client, homeId); if (!fresh()) return;
     const readers = {
-      all: (table, columns, refine) => safe(selectAll(count => refine(scope(client.from(table).select(columns, count ? { count: 'exact' } : undefined))).order('id'))),
+      all: async (table, columns, refine) => (!wanted(table) ? [] : safe(selectAll(count => refine(scope(client.from(table).select(columns, count ? { count: 'exact' } : undefined))).order('id')))),
       children: (table, columns, column, ids, refine) => (ids.length ? safe(selectIn((part, count) => refine(client.from(table).select(columns, count ? { count: 'exact' } : undefined).in(column, part)).order('id'), ids)) : []),
     };
     const next = await loadHousehold(readers, { from: today, to: addDaysISO(today, HOME_TODAY_DAYS), today, notes: true });

@@ -16,6 +16,7 @@ import { selectIn } from '../lib/select-all.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
 import { notifyDeleted } from './use-undo-delete';
 import { STAFF_ROLES, PAY_TYPES, STAFF_LIMITS, quarterOf, quarterKey, quarterSummary, yearSummary, nextInps, normalizeWorker, normalizeEntry } from '../lib/staff.mjs';
+import { numberFormat, dateFormat } from '../lib/formats.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -33,9 +34,9 @@ function StaffSection({ client, demo, user, homeId, canWrite, onNotify = () => {
   const [form, setForm] = useState(blankWorker()), [entry, setEntry] = useState(null), [year, setYear] = useState(thisYear);
   const writable = demo || canWrite;
   const day = iso => (iso ? date(iso, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
-  const money = cents => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format((Number(cents) || 0) / 100);
-  const number = value => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Number(value) || 0);
-  const monthName = (y, m) => new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 15)));
+  const money = cents => numberFormat(locale, { style: 'currency', currency: 'EUR' }).format((Number(cents) || 0) / 100);
+  const number = value => numberFormat(locale, { maximumFractionDigits: 2 }).format(Number(value) || 0);
+  const monthName = (y, m) => dateFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 15)));
   const periodLabel = period => (/^\d{4}-13$/.test(period) ? tr('staff.thirteenth', { year: period.slice(0, 4) })
     : /^\d{4}-Q\d$/.test(period) ? tr('staff.quarterLabel', { quarter: period.slice(-1), year: period.slice(0, 4) })
     : /^\d{4}-\d{2}$/.test(period || '') ? monthName(Number(period.slice(0, 4)), Number(period.slice(5))) : '');

@@ -13,6 +13,7 @@ import { agendaTitle, agendaExtra } from '../lib/agenda-text.mjs';
 import WeeklySheet from './WeeklySheet';
 import { lazyPart } from './lazy-part';
 import { Stickies, useStickies } from './Stickies';
+import { numberFormat, dateFormat } from '../lib/formats.mjs';
 // Importare un calendario .ics (29 dicembre 2026, giro 24).
 const CalendarImport = lazyPart(() => import('./CalendarImport')), LightWeek = lazyPart(() => import('./LightWeek'), { loading: () => null });
 
@@ -63,14 +64,14 @@ function Agenda({ client, demo, user, homeId, canWrite = false, members = [], fo
   const items = useMemo(() => agendaItems(sources, { from: range.from, to: range.to, today }), [sources, range.from, range.to, today]);
   const { days, late } = useMemo(() => agendaByDay(items, range, shown), [items, range, shown]);
   const total = useMemo(() => agendaTotal(items, range, shown), [items, range, shown]);
-  const money = cents => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(cents / 100);
+  const money = cents => numberFormat(locale, { style: 'currency', currency: 'EUR' }).format(cents / 100);
   const weeks = useMemo(() => agendaDays(range), [range]);
   const heading = view === 'month'
-    ? new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${range.first}T12:00:00Z`))
+    ? dateFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${range.first}T12:00:00Z`))
     : `${date(range.from, { day: 'numeric', month: 'short' })} – ${date(range.to, { day: 'numeric', month: 'short', year: 'numeric' })}`;
   // Maiuscola solo all'inizio («Lun 30 nov», «Dicembre 2026»), come si scrive in italiano.
   const cap = text => text.charAt(0).toUpperCase() + text.slice(1);
-  const weekday = iso => cap(new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`)));
+  const weekday = iso => cap(dateFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`)));
 
   const titleOf = item => agendaTitle(item, tr, { tax: taxTexts, doc: docTexts, waste: wasteTexts });
   const detailOf = item => [item.time, agendaExtra(item, tr), item.place, ['document', 'food'].includes(item.kind) ? tr('agenda.expires') : '', item.estimate ? tr('agenda.estimate') : '',

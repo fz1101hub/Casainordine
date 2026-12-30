@@ -15,6 +15,7 @@ import { FORECAST_PARTS } from '../lib/spending-forecast.mjs';
 import { yearIncome } from '../lib/income.mjs';
 import { firstError, loadSpending } from '../lib/spending-sources.mjs';
 import { useLatestRequest, useStableCallback } from './use-stable';
+import { numberFormat } from '../lib/formats.mjs';
 
 const EMPTY = Object.freeze({ expenses: [], installments: [], plans: [], healthExpenses: [], petLog: [], projectExpenses: [], taxItems: [], upcoming: [] });
 
@@ -55,7 +56,7 @@ function YearReport({ client, demo, user, homeId, bills = [], utilities = [], sp
     [report.partial, bills, utilities, sources, today]);
   const maxForecast = Math.max(1, ...(forecast?.months || []).map(m => m.cents));
   const euros = cents => money(cents / 100);
-  const kwh = value => `${new Intl.NumberFormat(locale).format(value)} kWh`;
+  const kwh = value => `${numberFormat(locale).format(value)} kWh`;
   const pct = value => (value === null ? tr('year.new') : `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value)}%`);
   const monthName = month => date(`${month}-01`, { month: 'long' });
   const shortMonth = month => date(`${month}-01`, { month: 'short' });

@@ -13,6 +13,7 @@ import DecimalInput from './DecimalInput';
 import ShowMore from './ShowMore';
 import OlderHistory from './OlderHistory';
 import { EXPENSE_KINDS, EXPENSE_PAYMENTS, CASH_OK_KINDS, HEALTH_LIMITS, normalizeExpense, expenseTaxItem, expenseNeedsTraceable, expenseYear } from '../lib/health.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
@@ -24,7 +25,7 @@ export default function HealthExpenses({ client, demo, user, homeId, person, app
   const thisYear = Number(today.slice(0, 4));
   const [year, setYear] = useState(thisYear);
   const [listed, setListed] = useState(50); // spese mostrate dell'anno scelto
-  const money = cents => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format((Number(cents) || 0) / 100);
+  const money = cents => numberFormat(locale, { style: 'currency', currency: 'EUR' }).format((Number(cents) || 0) / 100);
   const day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' });
   const mine = useMemo(() => expenses.filter(e => e.person_id === person.id).sort((a, b) => b.spent_on.localeCompare(a.spent_on) || String(b.id).localeCompare(String(a.id))), [expenses, person.id]);
   const years = useMemo(() => [...new Set([thisYear, thisYear - 1, ...mine.map(e => Number(e.spent_on.slice(0, 4)))])].sort((a, b) => b - a).slice(0, 6), [mine, thisYear]);

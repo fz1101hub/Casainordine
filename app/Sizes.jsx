@@ -9,6 +9,7 @@ import DecimalInput from './DecimalInput';
 import { lazyPart } from './lazy-part';
 import { todayRome } from '../lib/dates.mjs';
 import { SIZE_KINDS, SIZE_LIMITS as L, SPACE_KINDS, normalizeSize, normalizeSpace, peopleSizes, placeSpaces, roomNumbers, whereItFits } from '../lib/sizes.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 // Piastrelle, lampadine, filtri: app/Materials.jsx (migrate_v120).
 const Materials = lazyPart(() => import('./Materials'));
@@ -23,7 +24,7 @@ function SizesPage({ client, demo, user, homeId, canWrite, onNotify = () => {} }
   const today = todayRome(), writable = sizes.writable;
   useEffect(() => { setForm(null); setRoom(null); }, [homeId, user?.id]);
   const people = useMemo(() => peopleSizes(sizes.rows, today), [sizes.rows, today]), places = useMemo(() => placeSpaces(spaces.rows), [spaces.rows]), fits = useMemo(() => whereItFits(spaces.rows, item), [spaces.rows, item]);
-  const number = value => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value), set = patch => setForm(f => ({ ...f, ...patch })), setR = patch => setRoom(f => ({ ...f, ...patch }));
+  const number = value => numberFormat(locale, { maximumFractionDigits: 1 }).format(value), set = patch => setForm(f => ({ ...f, ...patch })), setR = patch => setRoom(f => ({ ...f, ...patch }));
   const dims = s => [[s.width_cm, 'sizes.w'], [s.depth_cm, 'sizes.d'], [s.height_cm, 'sizes.h']].filter(([v]) => v !== null && v !== undefined).map(([v, key]) => tr(key, { cm: number(v) })).join(' × ');
   const spaceName = s => [s.name || (s.kind === 'paint' ? '' : tr('sizes.space.' + s.kind)), s.place].filter(Boolean).join(', ');
 

@@ -8,12 +8,13 @@ import { useChildRows } from './use-child-rows';
 import DecimalInput from './DecimalInput';
 import { todayRome } from '../lib/dates.mjs';
 import { CHECK_AREAS, CHECK_LIMITS as L, CHECK_MARKS, changes, checksOf, isTime, normalizeCheck, trend } from '../lib/care-checks.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 function CareChecks({ client, demo, user, writable, person, onNotify = () => {} }) {
   const { t: tr, date, locale } = useLanguage(), log = useChildRows({ client, demo, user, onNotify, tr, table: 'home_care_checks', parentKey: 'care_id', ids: [person.id] }), today = todayRome(), [form, setForm] = useState(null), [busy, setBusy] = useState(false), [open, setOpen] = useState(false);
   if (!log.ready || log.problem) return null;
-  const list = checksOf(log.rows, person.id), [last, before] = list, diff = last ? changes(last, before) : null, lines = trend(list), day = iso => date(iso, { day: 'numeric', month: 'long' }), kg = g => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(g / 1000), names = areas => areas.map(a => tr(`checks.area.${a}`).toLowerCase()).join(', '), refuse = key => { onNotify(tr(key), { error: true }); };
+  const list = checksOf(log.rows, person.id), [last, before] = list, diff = last ? changes(last, before) : null, lines = trend(list), day = iso => date(iso, { day: 'numeric', month: 'long' }), kg = g => numberFormat(locale, { maximumFractionDigits: 1 }).format(g / 1000), names = areas => areas.map(a => tr(`checks.area.${a}`).toLowerCase()).join(', '), refuse = key => { onNotify(tr(key), { error: true }); };
   const start = () => setForm({ id: null, on_date: today, marks: {}, falls: '', weight: '', notes: '' });
   const save = async event => { event.preventDefault(); if (busy) return; const result = normalizeCheck(form, today); if (result.error) { refuse(result.error); return; } if (!form.id && list.length >= L.rows) { refuse('checks.error.limit'); return; } const same = list.find(c => c.on_date === result.value.on_date && c.id !== form.id); if (same) { refuse('checks.error.same'); return; } setBusy(true); const row = await log.save(form.id, form.id ? result.value : { ...result.value, care_id: person.id }); setBusy(false); if (row) { setForm(null); onNotify(tr('checks.saved')); } };
   const words = c => [...CHECK_AREAS.filter(a => a in (c.marks || {})).map(a => `${tr(`checks.area.${a}`)}: ${tr(`checks.mark.${c.marks[a]}`).toLowerCase()}`), c.falls ? tr('checks.fallsCount', { count: c.falls }) : '', c.weight_g ? `${kg(c.weight_g)} kg` : '', c.notes].filter(Boolean);

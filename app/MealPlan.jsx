@@ -18,6 +18,7 @@ import { useFamilyDay } from './use-family-day';
 import { Stickies, StickyAction, hasStickies, useStickies } from './Stickies';
 import { hasFamilyDay, tableOn } from '../lib/family-day.mjs';
 import { MEAL_SLOTS, MEAL_LIMITS, weekStart, weekDays, mealsOfDay, shoppingNeeds, quantityText, copyWeek, recentDishes, normalizeMeal } from '../lib/meals.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -70,7 +71,7 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, members = [], f
   // sono nel dizionario delle Scorte, scaricato solo se servono.
   const soon = useMemo(() => foodForWeek(stock, meals, monday, today), [stock, meals, monday, today]);
   const stockTexts = useSection(soon.length ? 'stock' : null);
-  const soonAmount = entry => (stockTexts ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(entry.qty)} ${tr((entry.qty === 1 ? 'stock.unitOne.' : 'stock.unit.') + entry.item.unit)}` : '');
+  const soonAmount = entry => (stockTexts ? `${numberFormat(locale, { maximumFractionDigits: 2 }).format(entry.qty)} ${tr((entry.qty === 1 ? 'stock.unitOne.' : 'stock.unit.') + entry.item.unit)}` : '');
   const openForm = value => setForm({ ...value, at: value.on_date });
   function cookWith(entry) {
     openForm({ ...blank(entry.day, mealsOfDay(weekMeals, entry.day).some(m => m.slot === 'dinner') ? 'lunch' : 'dinner'),

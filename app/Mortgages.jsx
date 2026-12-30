@@ -13,6 +13,7 @@ import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
 import { selectIn } from '../lib/select-all.mjs';
 import { CHANGE_KINDS, EXTRA_EFFECTS, LOAN_KINDS, LOAN_LIMITS as L, loanSummary, normalizeChange, normalizeLoan, simulateExtra } from '../lib/mortgage.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const BLANK = { id: null, name: '', kind: 'mortgage', bank: '', principal: '', annual_rate: '', rate_type: 'fixed', months: '', first_on: '', notes: '' };
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
@@ -33,7 +34,7 @@ function MortgagesSection({ client, demo, user, homeId, canWrite, onNotify = () 
   useEffect(() => { loadChanges(); }, [loadChanges]);
   const list = useMemo(() => rows.map(loan => { const mine = changes.filter(c => c.mortgage_id === loan.id).sort((a, b) => b.on_date.localeCompare(a.on_date) || String(b.created_at || '').localeCompare(String(a.created_at || ''))); return { loan, mine, now: loanSummary(loan, mine, today) }; }).sort((a, b) => Number(a.now.done) - Number(b.now.done) || b.now.balance - a.now.balance || a.loan.name.localeCompare(b.loan.name)), [rows, changes, today]);
 
-  const euro = cents => money(cents / 100), day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' }), month = iso => date(iso, { month: 'long', year: 'numeric' }), percent = value => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(value), rateText = value => `${new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(value)}%`;
+  const euro = cents => money(cents / 100), day = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' }), month = iso => date(iso, { month: 'long', year: 'numeric' }), percent = value => numberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(value), rateText = value => `${numberFormat(locale, { maximumFractionDigits: 3 }).format(value)}%`;
   const set = patch => setForm(f => ({ ...f, ...patch })), setC = patch => setChange(c => ({ ...c, ...patch }));
   const submit = event => { event.preventDefault(); saving(async () => {
     const result = normalizeLoan(form);

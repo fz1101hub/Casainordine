@@ -19,6 +19,7 @@ import { useLatestRequest, useStableCallback } from './use-stable';
 import ShowMore from './ShowMore';
 import { PLAN_KINDS, PLAN_TAX, TAX_CHOICES, TEMPLATES, KIND_TEMPLATES, REMIND_CHOICES, INST_LIMITS, LOCAL_RATES, normalizePlan, normalizeInstallment,
   generateInstallments, installmentState, installmentAgenda, monthTotal, planSummary } from '../lib/installments.mjs';
+import { numberFormat, dateFormat } from '../lib/formats.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const DEMO_KEY = 'casainordine-installments-demo';
@@ -37,8 +38,8 @@ function InstallmentsSection({ client, demo, user, homeId, canWrite, onNotify = 
   const today = todayRome();
   const writable = demo || canWrite;
   const day = iso => date(iso, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-  const money = cents => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format((Number(cents) || 0) / 100);
-  const monthName = useCallback(m => new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, m - 1, 15))), [locale]);
+  const money = cents => numberFormat(locale, { style: 'currency', currency: 'EUR' }).format((Number(cents) || 0) / 100);
+  const monthName = useCallback(m => dateFormat(locale, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, m - 1, 15))), [locale]);
   const scope = useCallback(query => (homeId ? query.eq('home_id', homeId) : query.eq('user_id', user?.id).is('home_id', null)), [homeId, user?.id]);
 
   const load = useCallback(async () => {

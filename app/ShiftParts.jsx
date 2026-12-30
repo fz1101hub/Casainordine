@@ -9,6 +9,7 @@ import { addDaysISO } from '../lib/dates.mjs';
 import { mondayOf } from '../lib/school.mjs';
 import { DAY_KINDS, MARGINS, SHIFT_LIMITS as L, isWeekly, normalizeShift, slotParts } from '../lib/shifts.mjs';
 import { CYCLES, FIRST_TYPES, LEAVE_KINDS, LEAVE_UNITS, ROSTER_LIMITS as R, cycleIsWeekly, leaveUse, monthEnd, normalizeLeave, normalizePay, normalizeSwap, normalizeType, ownTimes, restWarnings, rosterSummary, swapBalance } from '../lib/roster.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const FREE = { from: '', to: '' }, WEEKS = [1, 2, 3, 4], SHOWN = 6;
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
@@ -58,7 +59,7 @@ export function Types({ types, writable, working, saving, onNotify, onSave, onDr
 }
 
 export function Hours({ shift, found, month }) {
-  const { t: tr, date, money, locale } = useLanguage(), number = n => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(n), from = `${month}-01`, to = monthEnd(month), sum = rosterSummary(shift, found.types, found.days, from, to), warnings = restWarnings(shift, found.days, from, to), hours = mins => (mins === 60 ? tr('roster.oneHour') : tr('roster.numHours', { number: number(Math.round(mins / 6) / 10) })), long = iso => date(iso, { weekday: 'long', day: 'numeric', month: 'short' }), euro = cents => money(cents / 100);
+  const { t: tr, date, money, locale } = useLanguage(), number = n => numberFormat(locale, { maximumFractionDigits: 1 }).format(n), from = `${month}-01`, to = monthEnd(month), sum = rosterSummary(shift, found.types, found.days, from, to), warnings = restWarnings(shift, found.days, from, to), hours = mins => (mins === 60 ? tr('roster.oneHour') : tr('roster.numHours', { number: number(Math.round(mins / 6) / 10) })), long = iso => date(iso, { weekday: 'long', day: 'numeric', month: 'short' }), euro = cents => money(cents / 100);
   const lines = [['roster.sum.shifts', sum.shifts], ['roster.sum.hours', hours(sum.minutes)], sum.nights > 0 && ['roster.sum.nights', `${sum.nights} · ${hours(sum.night)}`], sum.festives > 0 && ['roster.sum.festives', `${sum.festives} · ${hours(sum.festive)}`], sum.over > 0 && ['roster.sum.over', hours(sum.over)], sum.under > 0 && ['roster.sum.under', hours(sum.under)], sum.leave > 0 && ['roster.sum.leave', sum.leave], sum.sick > 0 && ['roster.sum.sick', sum.sick], sum.oncall > 0 && ['roster.sum.oncall', sum.oncall]].filter(Boolean);
   return <section className="panel extra-panel shifts" aria-labelledby="roster-hours"><h2 id="roster-hours"><Clock size={19} aria-hidden="true" /> {tr('roster.sumTitle', { month: date(from, { month: 'long', year: 'numeric' }) })}</h2>
     {sum.known > 0 ? <dl className="roster-sum">{lines.map(([key, value]) => <div key={key}><dt>{tr(key)}</dt><dd>{value}</dd></div>)}</dl> : <p className="muted">{tr('roster.sumEmpty')}</p>}
@@ -69,7 +70,7 @@ export function Hours({ shift, found, month }) {
 }
 
 export function Leaves({ shift, types, found, month, today, writable, working, saving, onNotify, onSave, onDrop }) {
-  const { t: tr, locale } = useLanguage(), number = n => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n), year = Number(month.slice(0, 4)), mine = found.leaves.filter(l => l.shift_id === shift.id), rows = mine.filter(l => Number(l.year) === year).sort((a, b) => a.kind.localeCompare(b.kind)), [form, setForm] = useState(null), set = patch => setForm(f => ({ ...f, ...patch }));
+  const { t: tr, locale } = useLanguage(), number = n => numberFormat(locale, { maximumFractionDigits: 2 }).format(n), year = Number(month.slice(0, 4)), mine = found.leaves.filter(l => l.shift_id === shift.id), rows = mine.filter(l => Number(l.year) === year).sort((a, b) => a.kind.localeCompare(b.kind)), [form, setForm] = useState(null), set = patch => setForm(f => ({ ...f, ...patch }));
   const amount = (value, unit) => (value === 1 ? tr(unit === 'hours' ? 'roster.oneHour' : 'roster.oneDay') : tr(unit === 'hours' ? 'roster.numHours' : 'roster.numDays', { number: number(value) })), name = l => tr('roster.leave.' + l.kind);
   const submit = event => { event.preventDefault(); saving(async () => { const result = normalizeLeave(form, mine); if (result.error) { onNotify(tr(result.error), { error: true }); return; } if (await onSave(form.id, result.value)) { setForm(null); onNotify(tr('roster.leaveSaved', { name: name(result.value), year: result.value.year })); } }); };
   const leaveForm = () => <form className="extra-form cards-form" onSubmit={submit}><div className="extra-row"><Field label={tr('roster.leaveKind')}><select value={form.kind} onChange={e => set({ kind: e.target.value })}>{LEAVE_KINDS.map(k => <option key={k} value={k}>{tr('roster.leave.' + k)}</option>)}</select></Field><Field label={tr('roster.leaveYear')}><input type="number" min="2000" max="2100" required value={form.year} onChange={e => set({ year: e.target.value })} /></Field></div>

@@ -13,6 +13,7 @@ import { selectIn } from '../lib/select-all.mjs';
 import { memberName } from '../lib/member-names.mjs';
 import { normalizeEvent } from '../lib/family-events.mjs';
 import { WISH_KINDS, WISH_LIMITS as L, normalizeDone, normalizeWish, pickOne, wishLists } from '../lib/wishes.mjs';
+import { numberFormat } from '../lib/formats.mjs';
 
 const BLANK = { id: null, title: '', kind: 'film', place: '', link: '', notes: '' }, SHOWN = 10;
 const ICONS = { film: Clapperboard, series: Tv, book: BookOpen, restaurant: UtensilsCrossed, trip: MapPin, show: Music, game: Puzzle, other: Sparkles };
@@ -33,7 +34,7 @@ function WishesSection({ client, demo, user, homeId, canWrite, members = [], for
   useEffect(() => { loadVotes(); }, [loadVotes]);
 
   const lists = useMemo(() => wishLists(rows, votes, me, kind), [rows, votes, me, kind]), kinds = WISH_KINDS.filter(k => rows.some(w => w.kind === k)), names = list => list.map(v => (v.user_id === me ? tr('wishes.me') : memberName(v.user_id, { members, former, formerLabel: tr('family.formerMember') }))).join(', ');
-  const full = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' }), number = n => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(n), set = patch => setForm(f => ({ ...f, ...patch }));
+  const full = iso => date(iso, { day: 'numeric', month: 'short', year: 'numeric' }), number = n => numberFormat(locale, { maximumFractionDigits: 1 }).format(n), set = patch => setForm(f => ({ ...f, ...patch }));
   // Il proprio voto: uno solo per persona, si aggiunge o si corregge. Vota anche chi può solo leggere.
   async function writeVote(wish, patch) {
     const mine = votes.find(v => v.wish_id === wish.id && v.user_id === me); let row = { ...(mine || { id: newId(), wish_id: wish.id, user_id: me, wants: null, stars: null, comment: '' }), ...patch };
