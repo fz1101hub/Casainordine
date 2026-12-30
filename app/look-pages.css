@@ -196,3 +196,26 @@
 [data-look=taccuino] :is(.group-body,.group-moves li,.group-costs>li,.group-each li){border-color:var(--rule)}
 [data-look=taccuino] :is(.group-people,.group-who){border-color:var(--rule);border-radius:3px}
 }
+/* Mappa della casa, chi pensa a tutto, albero di famiglia, linea del tempo */
+@media screen{
+[data-look=taccuino] .house-map{border-color:var(--rule);border-radius:3px;background-color:var(--sheet);box-shadow:var(--shadow)}
+[data-look=taccuino] .house-room{border-color:var(--ink);border-radius:2px;background:var(--grain),var(--note-yellow);color:var(--ink)}
+[data-look=taccuino] .house-room:nth-child(3n+2){background:var(--grain),var(--note-green)}
+[data-look=taccuino] .house-room:nth-child(3n){background:var(--grain),var(--note-blue)}
+[data-look=taccuino] .house-room.picked{background:var(--grain),var(--note-rose);outline:3px solid var(--accent);outline-offset:-3px}
+[data-look=taccuino] .house-room small{color:var(--ink)}
+[data-look=taccuino] .house-room .hand{font-size:calc(clamp(13px,3.6vw,18px)*var(--hand-size))}
+[data-look=taccuino] .minds-handover{position:relative;border-color:transparent;border-radius:2px;background:var(--grain),var(--note-yellow);color:var(--ink);box-shadow:var(--shadow)}
+[data-look=taccuino] :is(.minds-handover,.timeline-near) :is(p,h3,small,.hand){color:var(--ink)}
+[data-look=taccuino] .minds-handover li,[data-look=taccuino] .minds-list li{border-color:var(--rule)}
+[data-look=taccuino] .tree-person{position:relative;border-color:transparent;border-radius:2px;background:var(--grain),var(--sheet);box-shadow:var(--shadow)}
+[data-look=taccuino] .tree-row>div:nth-child(3n+1) .tree-person{background:var(--grain),var(--note-yellow);color:var(--ink)}
+[data-look=taccuino] .tree-row>div:nth-child(3n+2) .tree-person{background:var(--grain),var(--note-green);color:var(--ink)}
+[data-look=taccuino] .tree-row>div:nth-child(3n) .tree-person{background:var(--grain),var(--note-blue);color:var(--ink)}
+[data-look=taccuino] .tree-person small,[data-look=taccuino] .tree-more p{color:var(--ink)}
+[data-look=taccuino] .tree-me{outline:2px solid var(--accent)}
+[data-look=taccuino] .tree-couple{border-color:var(--rule);border-radius:3px}
+[data-look=taccuino] .timeline-near{border-color:transparent;border-radius:2px;background:var(--grain),var(--note-rose);box-shadow:var(--shadow);transform:rotate(-.4deg)}
+[data-look=taccuino] .timeline-year>h3{font-family:var(--font-hand);font-size:calc(1.9rem*var(--hand-size));color:var(--accent)}
+[data-look=taccuino] .timeline-year ol{border-left-style:dashed;border-left-color:var(--rule)}
+}

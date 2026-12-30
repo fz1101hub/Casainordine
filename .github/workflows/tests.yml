@@ -560,6 +560,12 @@ jobs:
       - name: Chiedi alla casa, settimana leggera, una mossa
         timeout-minutes: 4
         run: node scripts/prove-chiedi.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: La mappa della casa
+        timeout-minutes: 4
+        run: node scripts/prove-mappa.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Chi pensa a tutto, favori, albero di famiglia, linea del tempo
+        timeout-minutes: 5
+        run: node scripts/prove-famiglia.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Correzioni dell'audit di Natale (Indietro, errori, telefono, sola lettura)
         timeout-minutes: 4
         run: node scripts/prove-audit-natale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)

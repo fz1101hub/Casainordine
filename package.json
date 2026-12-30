@@ -155,6 +155,8 @@
     "test:groups": "node scripts/prove-spese-gruppo.mjs",
     "test:planb": "node scripts/prove-piano-b.mjs",
     "test:ask": "node scripts/prove-chiedi.mjs",
+    "test:map": "node scripts/prove-mappa.mjs",
+    "test:relatives": "node scripts/prove-famiglia.mjs",
     "test:meeting": "node scripts/prove-riunione.mjs",
     "test:lessons": "node scripts/prove-lezioni.mjs",
     "test:voice": "node scripts/prove-voce.mjs",
