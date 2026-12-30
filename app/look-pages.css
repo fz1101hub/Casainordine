@@ -244,3 +244,15 @@
 [data-look=taccuino] .declutter-today>.text-link{color:var(--ink)}
 [data-look=taccuino] :is(.laundry-days li,.declutter-list>li,.repair-list>li){border-color:var(--rule)}
 }
+/* Patti di casa, decide la sorte, feste */
+@media screen{
+[data-look=taccuino] :is(.pact,.draw){border-color:transparent;border-radius:2px;background:var(--grain),var(--sheet);box-shadow:var(--shadow)}
+[data-look=taccuino] .pact-due{background:var(--grain),var(--note-yellow);color:var(--ink)}
+[data-look=taccuino] .pact-due :is(small,b,p,summary,svg){color:var(--ink)}
+[data-look=taccuino] .pact-due .btn-primary svg{color:inherit}
+[data-look=taccuino] .draw-ticket{border-radius:2px;background:var(--grain),var(--note-rose);color:var(--ink);box-shadow:var(--shadow);transform:rotate(-.6deg)}
+[data-look=taccuino] .draw:nth-child(3n+2) .draw-ticket{background:var(--grain),var(--note-blue);transform:rotate(.5deg)}
+[data-look=taccuino] .draw:nth-child(3n) .draw-ticket{background:var(--grain),var(--note-green)}
+[data-look=taccuino] .draw-ticket small{color:var(--ink)}
+[data-look=taccuino] :is(.party-guests li,.party-items li,.draw-log li){border-color:var(--rule)}
+}

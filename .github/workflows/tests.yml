@@ -575,6 +575,9 @@ jobs:
       - name: Quando stendere, via una cosa al giorno, riparare o ricomprare
         timeout-minutes: 5
         run: node scripts/prove-giornate.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Patti di casa, decide la sorte, organizzare una festa
+        timeout-minutes: 5
+        run: node scripts/prove-insieme.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Correzioni dell'audit di Natale (Indietro, errori, telefono, sola lettura)
         timeout-minutes: 4
         run: node scripts/prove-audit-natale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
