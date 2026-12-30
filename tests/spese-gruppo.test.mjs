@@ -36,5 +36,5 @@ test('i nomi, e prima di salvare', () => {
 test('l\'ordine, il testo da mandare, il menu', () => {
   assert.deepEqual(newestFirst([{ id: 'a', on_date: '2027-01-01', created_at: '1' }, { id: 'b', on_date: '2027-01-02' }, { id: 'c', on_date: '2027-01-01', created_at: '2' }]).map(c => c.id), ['b', 'c', 'a']); assert.deepEqual(groupOrder([{ id: 'a', closed_on: '2027-01-01' }, { id: 'b', created_at: '1' }, { id: 'c', created_at: '2' }]).map(g => g.id), ['c', 'b', 'a']);
   const text = groupText(GROUP, [cost(40000, 'p1', ALL, { title: 'Traghetto' })], { tr: (k, p) => `${k}${p ? ' ' + Object.values(p).join(' ') : ''}`, money: v => `${v}€`, day: d => d.slice(8), us: 'Noi' }); assert.ok(text.includes('• 01: Traghetto, 400€ (Francesca)') && text.includes('groups.move Marco Noi 100€') && !text.includes('undefined')); assert.ok(groupText(GROUP, [], { tr: k => k, money: String, day: String, us: '' }).includes('groups.even'));
-  assert.equal(menuGroupOf('groups'), 'money'); assert.ok(MENU_GROUPS.every(g => g.items.length <= 12));
+  assert.equal(menuGroupOf('groups'), 'together'); assert.ok(MENU_GROUPS.every(g => g.items.length <= 12));
 });

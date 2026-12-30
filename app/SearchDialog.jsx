@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {Plus,Search,X} from 'lucide-react';
+import {Mic,Plus,Search,Square,X} from 'lucide-react';
 import {useLanguage,useSection} from './LanguageProvider';
 import {searchEverything,searchLocal,searchFuzzy,searchWords} from '../lib/search.mjs';
 import {findSections} from '../lib/menu-preferences.mjs';
@@ -9,11 +9,17 @@ import {DOC_KINDS} from '../lib/family-documents.mjs';
 import {WASTE_KINDS} from '../lib/waste.mjs';
 import {inertOutside} from './inert-outside';
 import {useBackLayer} from './use-back';
+import {lazyPart} from './lazy-part';
+import {useSpeech} from './use-speech';
 
+// «Chiedi alla casa» (giro 25): le domande e le loro risposte.
+const Ask=lazyPart(()=>import('./Ask'));
+
+const NONE=[];
 // Finestra della ricerca universale (Fase 2). Cerca solo nello spazio attivo; scegliere un
 // risultato apre la sezione che lo contiene.
-export default function SearchDialog({client,userId,homeId,spaceName,demoData,localData,onOpen,onQuickAdd,onClose}){
- const {t,date}=useLanguage();
+export default function SearchDialog({onNotify=()=>{},client,userId,homeId,spaceName,demoData,localData,onOpen,onQuickAdd,onClose}){
+ const {t,date,locale}=useLanguage();
  // Nomi dei rifiuti: il dizionario della loro sezione, scaricato con la finestra.
  const wasteTexts=useSection('waste');
  // Categorie scritte nella lingua dell'app («Electricity», «Strom») → codice salvato («Luce»).
@@ -24,8 +30,10 @@ export default function SearchDialog({client,userId,homeId,spaceName,demoData,lo
   waste:wasteTexts?Object.fromEntries(WASTE_KINDS.map(code=>[t('waste.kind.'+code),code])):{}}),[t,wasteTexts]);
  // Bollette, attività e utenze già caricate: per i suggerimenti con un errore di battitura.
  const localRef=useRef(localData);localRef.current=localData;
- const [text,setText]=useState(''),[state,setState]=useState({results:[],failed:0,busy:false});
+ const [text,setText]=useState(''),[asking,setAsking]=useState(false),[state,setState]=useState({results:[],failed:0,busy:false});
  const input=useRef(null),sequence=useRef(0);
+ // Una domanda detta: quello che si sente prende il posto di quello che c'è, e si ferma lì.
+ const speech=useSpeech({locale,onHeard:heard=>{setText(heard.slice(0,120));speech.stop();},onProblem:key=>onNotify(t(key.replace('quick.voice.','search.voice.')),{error:true})});
  // I dati della prova cambiano oggetto a ogni disegno della pagina: si leggono dal ref.
  const demoRef=useRef(demoData);demoRef.current=demoData;
  const isDemo=Boolean(demoData);
@@ -61,17 +69,18 @@ export default function SearchDialog({client,userId,homeId,spaceName,demoData,lo
  const hasWords=searchWords(text).length>0;
  return <div ref={overlay} className="modal-overlay search-overlay" onMouseDown={e=>{if(e.target===e.currentTarget)close();}}>
    <div className="search-dialog" role="dialog" aria-modal="true" aria-label={t('search.title')} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();close();}}}>
-    <div className="search-field"><Search size={18}/><input ref={input} type="search" value={text} maxLength={80} onChange={e=>setText(e.target.value)} placeholder={t('search.placeholder')} aria-label={t('search.placeholder')}/><button type="button" className="icon-button" onClick={close} aria-label={t('ui.close')}><X size={18}/></button></div>
+    <div className="search-field"><Search size={18}/><input ref={input} type="search" value={text} maxLength={120} onChange={e=>setText(e.target.value)} placeholder={t('search.placeholder')} aria-label={t('search.placeholder')}/>{!isDemo&&speech.supported&&<button type="button" className={'icon-button search-mic'+(speech.listening?' listening':'')} aria-pressed={speech.listening} onClick={speech.listening?speech.stop:speech.start} aria-label={t(speech.listening?'search.voice.stop':'search.voice.start')} title={t(speech.listening?'search.voice.stop':'search.voice.start')}>{speech.listening?<Square size={16} fill="currentColor"/>:<Mic size={18}/>}</button>}<button type="button" className="icon-button" onClick={close} aria-label={t('ui.close')}><X size={18}/></button></div>
     <p className="search-scope">{t('search.scope',{space:spaceName})}{isDemo?' · '+t('search.demoNote'):''}</p>
     <div className="search-results" aria-live="polite">
      {!hasWords&&<p className="muted">{t('search.hint')}</p>}
+     {!isDemo&&<Ask client={client} userId={userId} homeId={homeId} bills={localData?.bills||NONE} text={text} onText={value=>{setText(value);input.current?.focus();}} onOpen={tab=>choose({tab})} onQuestion={setAsking}/>}
      {hasWords&&state.busy&&<p className="muted">{t('search.loading')}</p>}
-     {hasWords&&!state.busy&&!state.results.length&&!sections.length&&<p className="muted">{t('search.empty')}</p>}
+     {hasWords&&!state.busy&&!state.results.length&&!sections.length&&!asking&&<p className="muted">{t('search.empty')}</p>}
      {sections.length>0&&<section><h3>{t('search.sections')}</h3>{sections.map(item=><button type="button" key={item.id} className="search-result search-section" onClick={()=>choose({tab:item.id})}><b>{item.name}</b></button>)}</section>}
      {hasWords&&!state.busy&&state.fuzzy&&state.results.length>0&&<p className="muted">{t('search.fuzzy')}</p>}
      {groups.map(([tab,items])=><section key={tab}><h3>{t('nav.'+tab)}</h3>{items.map(item=><button type="button" key={item.type+item.id} className="search-result" onClick={()=>choose(item)}>
       <b>{item.title||(item.titleKey&&(wasteTexts||!item.titleKey.startsWith('waste.'))?t(item.titleKey):'—')}</b><small>{[item.detail,item.date&&date(item.date)].filter(Boolean).join(' · ')}</small></button>)}</section>)}
-     {hasWords&&onQuickAdd&&<button type="button" className="search-add" onClick={()=>{onClose();setTimeout(()=>onQuickAdd(text.trim()),0);}}><b><Plus size={15} aria-hidden="true"/> {t('search.quickAdd',{text:text.trim()})}</b></button>}
+     {hasWords&&!asking&&onQuickAdd&&<button type="button" className="search-add" onClick={()=>{onClose();setTimeout(()=>onQuickAdd(text.trim()),0);}}><b><Plus size={15} aria-hidden="true"/> {t('search.quickAdd',{text:text.trim()})}</b></button>}
      {state.failed>0&&!state.busy&&<p className="muted">{t('search.partial')}</p>}
     </div>
    </div>

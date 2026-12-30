@@ -4,6 +4,7 @@
 // richiesta arrivino, che la lingua cambi e che la pagina condivisa segua la lingua del browser.
 import { chromium } from 'playwright';
 import { textPdf } from './text-pdf.mjs';
+import { MENU_GROUPS } from '../lib/menu-groups.mjs';
 
 const BASE = (process.argv[2] || 'http://localhost:3000').replace(/\/$/, '');
 const failures = [];
@@ -20,7 +21,7 @@ try {
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
   check(await page.locator('h1').count() > 0, 'la Home si apre');
   // Menu in gruppi: si aprono tutti prima di provare le voci.
-  check(await page.locator('nav .nav-group-head').count() === 6, 'il menu ha 6 gruppi');
+  check(await page.locator('nav .nav-group-head').count() === MENU_GROUPS.length, `il menu ha ${MENU_GROUPS.length} gruppi`);
   const closed = page.locator('nav .nav-group-head[aria-expanded="false"]');
   for (let n = 0; n < 8 && await closed.count(); n++) await closed.first().click();
   check(await closed.count() === 0, 'i gruppi del menu si aprono');
