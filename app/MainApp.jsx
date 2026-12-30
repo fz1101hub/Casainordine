@@ -5,7 +5,7 @@ import {Brush,
   Plus, Search, CheckCircle2, CalendarDays, LogOut, ArrowUpRight, TrendingDown,
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
-  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, TentTree, MessagesSquare, Refrigerator, MapPin, UsersRound, History as HistoryIcon, Brain, HandHeart, Network, Milestone, Trophy, Shirt, DoorOpen, Handshake, Dices, PartyPopper, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
+  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, TentTree, MessagesSquare, Refrigerator, MapPin, UsersRound, History as HistoryIcon, Brain, HandHeart, Network, Milestone, Trophy, Shirt, DoorOpen, Handshake, Dices, PartyPopper, Baby as BabyIcon, DoorClosed, Hourglass, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
   Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, HousePlus, BriefcaseBusiness, BookOpenText, MessageSquareText, Ticket, Pencil,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
@@ -92,6 +92,9 @@ const Favors=lazy(()=>import('./Favors'));
 const Tree=lazy(()=>import('./Tree'));
 const Timeline=lazy(()=>import('./Timeline'));
 const Skills=lazy(()=>import('./Skills'));
+const Baby=lazy(()=>import('./Baby'));
+const Away=lazy(()=>import('./Away'));
+const Pension=lazy(()=>import('./Pension'));
 const Pacts=lazy(()=>import('./Pacts'));
 const Draws=lazy(()=>import('./Draws'));
 const Party=lazy(()=>import('./Party'));
@@ -167,6 +170,9 @@ const menu = [
   {id:'tree',icon:Network},
   {id:'timeline',icon:Milestone},
   {id:'skills',icon:Sparkles},
+  {id:'baby',icon:BabyIcon},
+  {id:'away',icon:DoorClosed},
+  {id:'pension',icon:Hourglass},
   {id:'pacts',icon:Handshake},
   {id:'draws',icon:Dices},
   {id:'party',icon:PartyPopper},
@@ -1265,6 +1271,9 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='waste'&&<Waste client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='staff'&&<Staff client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='since'&&<Since key={'since'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='baby'&&<Baby client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
+        {tab==='away'&&<Away client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
+        {tab==='pension'&&<Pension client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='pacts'&&<Pacts client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNavigate={changePage} onNotify={notify}/>}
         {tab==='draws'&&<Draws client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/>}
         {tab==='party'&&<Party client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
