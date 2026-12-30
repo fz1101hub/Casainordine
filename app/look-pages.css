@@ -219,3 +219,19 @@
 [data-look=taccuino] .timeline-year>h3{font-family:var(--font-hand);font-size:calc(1.9rem*var(--hand-size));color:var(--accent)}
 [data-look=taccuino] .timeline-year ol{border-left-style:dashed;border-left-color:var(--rule)}
 }
+/* Imparare, caccia al tesoro, buoni, sfide */
+@media screen{
+[data-look=taccuino] :is(.skill,.challenge){border-color:transparent;border-radius:3px;background:var(--grain),var(--sheet);box-shadow:var(--shadow)}
+[data-look=taccuino] :is(.skill-steps li,.skills-done li,.challenge-log li,.coupon-past li){border-color:var(--rule)}
+[data-look=taccuino] .skills-child>h3{font-family:var(--font-hand);font-size:calc(1.6rem*var(--hand-size));color:var(--accent)}
+[data-look=taccuino] .hunt-clue{border-radius:2px;background:var(--grain),var(--note-yellow);color:var(--ink);box-shadow:var(--shadow);transform:rotate(-.5deg)}
+[data-look=taccuino] .hunt-prize :is(b,.hand){color:var(--text)}
+[data-look=taccuino] .hunt-stops fieldset{border-color:var(--rule);border-radius:3px}
+[data-look=taccuino] .coupon{position:relative;border-color:var(--ink);border-radius:2px;background:var(--grain),var(--note-yellow);color:var(--ink);box-shadow:var(--shadow);transform:rotate(-.6deg)}
+[data-look=taccuino] .coupon small{color:var(--ink)}
+[data-look=taccuino] .coupon-list>li:nth-child(3n+2) .coupon{background:var(--grain),var(--note-rose);transform:rotate(.5deg)}
+[data-look=taccuino] .coupon-list>li:nth-child(3n) .coupon{background:var(--grain),var(--note-blue)}
+[data-look=taccuino][data-tape=many] .coupon-list .coupon::before{content:'';position:absolute;top:-10px;left:50%;margin-left:-28px;width:56px;height:20px;background:url(/look/nastro-carta.webp) center/100% 100% no-repeat}
+[data-look=taccuino] .challenge-won{background:var(--grain),var(--note-green)}
+[data-look=taccuino] .challenge-won :is(b,span,p,small){color:var(--ink)}
+}

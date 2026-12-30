@@ -5,7 +5,7 @@ import {Brush,
   Plus, Search, CheckCircle2, CalendarDays, LogOut, ArrowUpRight, TrendingDown,
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
-  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, TentTree, MessagesSquare, Refrigerator, MapPin, UsersRound, History as HistoryIcon, Brain, HandHeart, Network, Milestone, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
+  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, TentTree, MessagesSquare, Refrigerator, MapPin, UsersRound, History as HistoryIcon, Brain, HandHeart, Network, Milestone, Trophy, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
   Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, HousePlus, BriefcaseBusiness, BookOpenText, MessageSquareText, Ticket, Pencil,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
@@ -29,6 +29,7 @@ import UniversalSearch from './UniversalSearch';
 import {localizeMainDemo} from '../lib/v32-demo-fixture-labels.mjs';
 import { friendlyError, apiErrorText, apiText, shownError } from '../lib/friendly-error.mjs';
 import { memberName } from '../lib/member-names.mjs';
+import { qrLink } from '../lib/qr-links.mjs';
 import { askConfirm } from './ConfirmDialog';
 import { UNDOABLE_TABLES, findBinEntry, restoreFromBin } from '../lib/undo.mjs';
 import { installUnsavedTracking, dirtyForms, clearDirty, focusFirstDirty, submitDone, submitFailed } from '../lib/unsaved.mjs';
@@ -90,6 +91,10 @@ const Minds=lazy(()=>import('./Minds'));
 const Favors=lazy(()=>import('./Favors'));
 const Tree=lazy(()=>import('./Tree'));
 const Timeline=lazy(()=>import('./Timeline'));
+const Skills=lazy(()=>import('./Skills'));
+const Hunt=lazy(()=>import('./Hunt'));
+const Coupons=lazy(()=>import('./Coupons'));
+const Challenges=lazy(()=>import('./Challenges'));
 const SavingMove=lazyPart(()=>import('./SavingMove'),{loading:()=>null});
 const SafetyPlan=lazy(()=>import('./SafetyPlan'));
 const QuickAdd=lazy(()=>import('./QuickAdd'));
@@ -156,6 +161,10 @@ const menu = [
   {id:'favors',icon:HandHeart},
   {id:'tree',icon:Network},
   {id:'timeline',icon:Milestone},
+  {id:'skills',icon:Sparkles},
+  {id:'hunt',icon:MapPin},
+  {id:'coupons',icon:Ticket},
+  {id:'challenges',icon:Trophy},
   {id:'board',icon:MessageSquareText},
   {id:'cards',icon:Ticket},
   {id:'purchases',icon:PackageCheck},
@@ -299,7 +308,7 @@ export default function MainApp({initialRecovery=false}) {
   const [user,setUser] = useState(null), [initializing,setInitializing] = useState(!demo);
   const [data,setData] = useState({bills:[],utilities:[],tasks:[],suppliers:[],summaries:[],profile:null,reminders:[]});
   const [tab,setTab] = useState('dashboard'), [mobile,setMobile] = useState(false);
-  useEffect(()=>{const q=new URLSearchParams(window.location.search);if(q.has('asset'))setTab('tags');else if(q.has('posto'))setTab('places')},[]);
+  useEffect(()=>{const link=qrLink(window.location.search);if(link)setTab(link.tab)},[]);
   const [homes,setHomes] = useState([]),[activeHomeId,setActiveHomeId]=useState(null),[homeMembers,setHomeMembers]=useState([]),[formerMembers,setFormerMembers]=useState([]);
   const homeMembership=homes.find(h=>h.home_id===activeHomeId);
   const canWrite=!activeHomeId||['owner','editor'].includes(homeMembership?.role);
@@ -354,8 +363,8 @@ export default function MainApp({initialRecovery=false}) {
     setHomes(allowed);
     // Si riapre lo spazio usato l'ultima volta su questo dispositivo, se la casa c'è ancora: prima si tornava sempre
     // in «Privato», e quello che si aggiungeva non lo vedeva nessuno (audit del 25 dicembre 2026).
-    // Il QR di un oggetto (?asset=) o l'etichetta di una scatola (?posto=) decide lui lo spazio.
-    const link=new URLSearchParams(window.location.search),last=homesRead.current||link.has('asset')||link.has('posto')?null:readLastSpace(uid);homesRead.current=true;
+    // Un QR stampato dall'app (lib/qr-links.mjs) decide lui lo spazio.
+    const last=homesRead.current||qrLink(window.location.search)?null:readLastSpace(uid);homesRead.current=true;
     const opening=last&&allowed.some(h=>h.home_id===last)?last:null;
     // I dati di «Privato» ancora in arrivo si scartano (dataSeq): non sono quelli della casa che si apre.
     if(opening){dataSeq.current++;setDataLoaded(false);setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));}
@@ -1179,10 +1188,10 @@ export default function MainApp({initialRecovery=false}) {
   useEffect(()=>{
     if(!client||!user?.id||assetHandled.current)return;
     // L'etichetta di una scatola o di un armadio («Dove l'ho messo», lib/places.mjs) funziona allo stesso modo.
-    const query=new URLSearchParams(window.location.search),place=query.get('posto'),ref=place||query.get('asset');
-    if(!ref||!/^[0-9a-f-]{36}$/i.test(ref))return;
+    // E il foglietto di una caccia al tesoro (app/Hunt.jsx).
+    const link=qrLink(window.location.search);if(!link?.id)return;
     let current=true;
-    client.from(place?'home_places':'maintenance_assets').select('home_id').eq('id',ref).maybeSingle().then(({data:asset,error})=>{
+    client.from(link.table).select('home_id').eq('id',link.id).maybeSingle().then(({data:asset,error})=>{
       if(!current||error||!asset)return;
       if(asset.home_id&& !homes.some(h=>h.home_id===asset.home_id))return;
       // Una volta sola: prima ogni ricarica delle case riportava l'utente sulla scheda QR.
@@ -1191,7 +1200,7 @@ export default function MainApp({initialRecovery=false}) {
         setActiveHomeId(asset.home_id||null);
         setData(old=>({...old,bills:[],utilities:[],tasks:[],reminders:[]}));
       }
-      setTab(place?'places':'tags');
+      setTab(link.tab);
     });
     return()=>{current=false};
   },[client,user?.id,homes,activeHomeId]);
@@ -1246,6 +1255,10 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='waste'&&<Waste client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='staff'&&<Staff client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='since'&&<Since key={'since'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='skills'&&<Skills client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
+        {tab==='hunt'&&<Hunt client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='coupons'&&<Coupons client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/>}
+        {tab==='challenges'&&<Challenges client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/>}
         {tab==='minds'&&<Minds client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} onNavigate={changePage} onNotify={notify}/>}
         {tab==='favors'&&<Favors client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='tree'&&<Tree client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}

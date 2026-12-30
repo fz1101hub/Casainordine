@@ -566,6 +566,12 @@ jobs:
       - name: Chi pensa a tutto, favori, albero di famiglia, linea del tempo
         timeout-minutes: 5
         run: node scripts/prove-famiglia.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Caccia al tesoro e buoni da regalare
+        timeout-minutes: 5
+        run: node scripts/prove-caccia.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Imparare a fare da soli e sfide di famiglia
+        timeout-minutes: 4
+        run: node scripts/prove-imparare.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Correzioni dell'audit di Natale (Indietro, errori, telefono, sola lettura)
         timeout-minutes: 4
         run: node scripts/prove-audit-natale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)

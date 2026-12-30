@@ -10,11 +10,11 @@ import { newId } from './use-space-rows';
 // si aggiungono, si correggono e si tolgono con «Annulla». parentKey è la colonna della voce, ids le voci già lette da useSpaceRows.
 export function useChildRows({ client, demo, user, onNotify, tr, table, parentKey, ids }) {
   const notify = useStableCallback(onNotify), t = useStableCallback(tr), begin = useLatestRequest(), key = [...ids].sort().join();
-  const [rows, setRows] = useState([]), [ready, setReady] = useState(Boolean(demo)), [problem, setProblem] = useState(false);
+  const [rows, setRows] = useState([]), [loaded, setLoaded] = useState(null), [ready, setReady] = useState(Boolean(demo)), [problem, setProblem] = useState(false);
   const load = useCallback(async () => {
-    if (demo || !client) return; const fresh = begin(); if (!key) { setRows([]); setReady(true); setProblem(false); return; }
+    if (demo || !client) return; const fresh = begin(); if (!key) { setRows([]); setLoaded(''); setReady(true); setProblem(false); return; }
     const { data, error } = await selectAll(count => client.from(table).select('*', count ? { count: 'exact' } : undefined).in(parentKey, key.split(',')).order('id'));
-    if (!fresh()) return; setReady(true); setProblem(Boolean(error)); if (error) notify(friendlyError(error, t), { error: true }); else setRows(data || []);
+    if (!fresh()) return; setReady(true); setProblem(Boolean(error)); if (error) notify(friendlyError(error, t), { error: true }); else { setRows(data || []); setLoaded(key); }
   }, [client, demo, key, table, parentKey, begin, notify, t]);
   useEffect(() => { load(); }, [load]);
   const failed = error => { if (error) onNotify(friendlyError(error, tr), { error: true }); return Boolean(error); };
@@ -28,5 +28,6 @@ export function useChildRows({ client, demo, user, onNotify, tr, table, parentKe
     const before = rows; setRows(all => all.filter(r => r.id !== row.id));
     await notifyDeleted({ client, demo, table, id: row.id, title, message, tr, onNotify, reload: load, restore: () => setRows(before) }); return true;
   }
-  return { rows, setRows, ready, problem, load, save, remove };
+  // complete: le righe lette sono proprio quelle delle voci di adesso (ready resta vero anche mentre se ne rileggono altre).
+  return { rows, setRows, ready, complete: Boolean(demo) || loaded === key, problem, load, save, remove };
 }
