@@ -53,7 +53,7 @@ try {
   for (const [name, bill] of Object.entries(BILLS)) for (const kind of KINDS) {
     const label = `${name}, foto ${kind}`;
     const closed = page.locator('nav .nav-group-head[aria-expanded="false"]');
-    for (let n = 0; n < 8 && await closed.count(); n++) await closed.first().click();
+    for (let n = 0; n < 12 && await closed.count(); n++) await closed.first().click();
     await page.getByRole('button', { name: 'Importa e collega', exact: true }).first().click();
     const buffer = Buffer.from(await photo(bill.lines, kind), 'base64');
     const t0 = Date.now();
@@ -75,7 +75,7 @@ try {
   // Foto dell'iPhone e file grandi (scelta dell'utente, 25 novembre 2026).
   const readPicked = async (label, file, expect) => {
     const closed = page.locator('nav .nav-group-head[aria-expanded="false"]');
-    for (let n = 0; n < 8 && await closed.count(); n++) await closed.first().click();
+    for (let n = 0; n < 12 && await closed.count(); n++) await closed.first().click();
     await page.getByRole('button', { name: 'Importa e collega', exact: true }).first().click();
     const t0 = Date.now();
     await page.locator('input[type=file][accept*="image/jpeg"]').first().setInputFiles(file);

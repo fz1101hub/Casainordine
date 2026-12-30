@@ -109,7 +109,7 @@ test('CSV per il commercialista: Excel in italiano, niente formule, solo l\'anno
 });
 
 test('la schermata: sezione nel gruppo Soldi, testi caricati all\'apertura, avviso che non è consulenza fiscale', () => {
-  assert.match(read('lib/menu-groups.mjs'), /'fraud', 'taxes'\]/);
+  assert.match(read('lib/menu-groups.mjs'), /'fraud', 'taxes',/);
   assert.match(read('app/MainApp.jsx'), /tab==='taxes'&&<Taxes /);
   const source = read('app/Taxes.jsx');
   assert.match(source, /withSection\('taxes', /);

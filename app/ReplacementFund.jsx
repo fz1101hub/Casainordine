@@ -10,6 +10,7 @@ import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome } from '../lib/dates.mjs';
 import { REPLACEMENT_TYPES, REPLACEMENT_TYPE_KEYS, REPLACEMENT_LIMITS, normalizePlan, replacementEstimate, fundSummary } from '../lib/replacement.mjs';
 import DecimalInput from './DecimalInput';
+import RepairChoice from './RepairChoice';
 import { useLatestRequest, useStableCallback } from './use-stable';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205']);
@@ -21,7 +22,7 @@ const DEMO_ASSETS = Object.freeze([
 ]);
 const DEMO_PLANS = Object.freeze({ 'demo-boiler': { item_type: 'boiler', cost: 2500, saved: 500 }, 'demo-washer': { item_type: 'washing_machine', cost: 600, saved: 0 } });
 
-function ReplacementSection({ client, demo, user, homeId, canWrite, onNotify = () => {} }) {
+function ReplacementSection({ client, demo, user, homeId, canWrite, onNavigate = () => {}, onNotify = () => {} }) {
   const { t: tr, money, date } = useLanguage();
   // Messaggi sempre con la pagina e la lingua di adesso; conta solo l'ultima lettura (app/use-stable.js).
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
@@ -93,6 +94,7 @@ function ReplacementSection({ client, demo, user, homeId, canWrite, onNotify = (
       <div className={summary.dueCount ? 'over' : ''}><small>{tr('replacement.dueTitle')}</small><b>{summary.dueCount}</b>{summary.dueNow > 0 && <small>{tr('replacement.dueNow', { amount: money(summary.dueNow) })}</small>}</div>
       <div><small>{tr('replacement.incomplete')}</small><b>{summary.incomplete}</b></div>
     </div>
+    <RepairChoice client={client} demo={demo} user={user} homeId={homeId} canWrite={canWrite} onNavigate={onNavigate} onNotify={onNotify} />
     <section className="panel extra-panel">
       <h2><PiggyBank size={19} /> {tr('replacement.items')}</h2>
       {loading ? <p className="muted">{tr('general.loading')}</p> : !assets.length ? <p className="muted">{tr('replacement.empty')}</p> :

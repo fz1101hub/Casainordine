@@ -39,7 +39,7 @@ try {
 
   // 2. Impostazioni → Chiaro: subito chiaro, e resta dopo aver ricaricato.
   const closed = page.locator('nav .nav-group-head[aria-expanded="false"]');
-  for (let n = 0; n < 8 && await closed.count(); n++) await closed.first().click();
+  for (let n = 0; n < 12 && await closed.count(); n++) await closed.first().click();
   await page.getByRole('button', { name: tr('nav.settings'), exact: true }).first().click();
   const radio = name => page.getByRole('radio', { name: tr('settings.theme.' + name) });
   await radio('auto').waitFor({ timeout: 10000 });
@@ -52,7 +52,7 @@ try {
   check(await theme(page) === 'light', 'dopo aver ricaricato resta chiaro');
 
   // 3. Scuro, poi la stampa: resta chiara.
-  for (let n = 0; n < 8 && await closed.count(); n++) await closed.first().click();
+  for (let n = 0; n < 12 && await closed.count(); n++) await closed.first().click();
   await page.getByRole('button', { name: tr('nav.settings'), exact: true }).first().click();
   await radio('dark').check();
   check(await theme(page) === 'dark' && await lightness(page) < 0.15, 'scelto Scuro: pagina scura');

@@ -493,6 +493,7 @@ export async function startFakeSupabase({ port = 0, lenientRpc = false, rls = fa
     // Open-Meteo finto (OPEN_METEO_URL): previsioni e ricerca dei luoghi, dalle prove (state.weather).
     if (path === '/open-meteo/v1/forecast') {
       state.weatherCalls.push(String(req.url));
+      if (/[?&]hourly=/.test(String(req.url)) && !state.weather.down) return send(200, state.weather.hours || { hourly: { time: [] } });
       return state.weather.down ? send(503, { error: true }) : send(200, state.weather.forecast || { daily: { time: [], temperature_2m_min: [], temperature_2m_max: [] } });
     }
     if (path === '/open-meteo/v1/search') {

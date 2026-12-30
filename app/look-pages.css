@@ -235,3 +235,12 @@
 [data-look=taccuino] .challenge-won{background:var(--grain),var(--note-green)}
 [data-look=taccuino] .challenge-won :is(b,span,p,small){color:var(--ink)}
 }
+/* Quando stendere, via una cosa al giorno, riparare o ricomprare */
+@media screen{
+[data-look=taccuino] .laundry-first{border-color:transparent!important;border-radius:2px;background:var(--grain),var(--note-blue);color:var(--ink);box-shadow:var(--shadow)}
+[data-look=taccuino] .laundry-first :is(b,span,small,svg){color:var(--ink)!important}
+[data-look=taccuino] .declutter-today{border-color:transparent;border-radius:2px;background:var(--grain),var(--note-yellow);color:var(--ink);box-shadow:var(--shadow)}
+[data-look=taccuino] .declutter-today :is(small,b,p){color:var(--ink)}
+[data-look=taccuino] .declutter-today>.text-link{color:var(--ink)}
+[data-look=taccuino] :is(.laundry-days li,.declutter-list>li,.repair-list>li){border-color:var(--rule)}
+}

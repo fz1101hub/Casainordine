@@ -15,13 +15,13 @@ test('ogni voce del menu sta in un solo posto', () => {
   assert.ok(menuIds.length >= 40);
 });
 
-test('sette gruppi, nessuno troppo lungo', () => {
-  assert.deepEqual(MENU_GROUPS.map(g => g.id), ['money', 'daily', 'together', 'kids', 'family', 'home', 'tools']);
+test('otto gruppi, nessuno troppo lungo', () => {
+  assert.deepEqual(MENU_GROUPS.map(g => g.id), ['money', 'daily', 'together', 'kids', 'life', 'family', 'home', 'tools']);
   for (const g of MENU_GROUPS) assert.ok(g.items.length >= 4 && g.items.length <= 12, g.id);
   assert.equal(menuGroupOf('bills'), 'money');
   assert.equal(menuGroupOf('rental'), 'home');
   assert.equal(menuGroupOf('sos'), 'family');
-  assert.deepEqual(['shifts', 'custody', 'school', 'care'].map(menuGroupOf), ['kids', 'kids', 'kids', 'kids']);
+  assert.deepEqual(['shifts', 'custody', 'school', 'care', 'moving'].map(menuGroupOf), ['kids', 'kids', 'kids', 'life', 'life']);
   assert.equal(menuGroupOf('automations'), 'tools');
   assert.equal(menuGroupOf('dashboard'), null);
 });

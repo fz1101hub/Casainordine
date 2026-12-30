@@ -5,7 +5,7 @@ import {Brush,
   Plus, Search, CheckCircle2, CalendarDays, LogOut, ArrowUpRight, TrendingDown,
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
-  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, TentTree, MessagesSquare, Refrigerator, MapPin, UsersRound, History as HistoryIcon, Brain, HandHeart, Network, Milestone, Trophy, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
+  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, TentTree, MessagesSquare, Refrigerator, MapPin, UsersRound, History as HistoryIcon, Brain, HandHeart, Network, Milestone, Trophy, Shirt, DoorOpen, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
   Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, HousePlus, BriefcaseBusiness, BookOpenText, MessageSquareText, Ticket, Pencil,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
@@ -92,6 +92,8 @@ const Favors=lazy(()=>import('./Favors'));
 const Tree=lazy(()=>import('./Tree'));
 const Timeline=lazy(()=>import('./Timeline'));
 const Skills=lazy(()=>import('./Skills'));
+const Laundry=lazy(()=>import('./Laundry'));
+const Declutter=lazy(()=>import('./Declutter'));
 const Hunt=lazy(()=>import('./Hunt'));
 const Coupons=lazy(()=>import('./Coupons'));
 const Challenges=lazy(()=>import('./Challenges'));
@@ -162,6 +164,8 @@ const menu = [
   {id:'tree',icon:Network},
   {id:'timeline',icon:Milestone},
   {id:'skills',icon:Sparkles},
+  {id:'laundry',icon:Shirt},
+  {id:'declutter',icon:DoorOpen},
   {id:'hunt',icon:MapPin},
   {id:'coupons',icon:Ticket},
   {id:'challenges',icon:Trophy},
@@ -1231,7 +1235,7 @@ export default function MainApp({initialRecovery=false}) {
         {['insights','archive','properties','maintenance','contracts','payments','alerts'].includes(tab)&&<HomeExtra client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} bills={bills} utilities={utilities} tab={tab} onNotify={notify} onRefresh={reload} intent={captureIntent} onIntentUsed={()=>setCaptureIntent(null)}/>}
         {tab==='control'&&<Control client={client} demo={demo} user={user} homeId={activeHomeId} bills={bills} tasks={tasks} onOpen={changePage}/>}
         {tab==='rental'&&<Rental client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
-        {tab==='replacement'&&<ReplacementFund client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='replacement'&&<ReplacementFund client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
         {tab==='projects'&&<Projects client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='stock'&&<Stock client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='garden'&&<Garden client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
@@ -1255,6 +1259,8 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='waste'&&<Waste client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='staff'&&<Staff client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='since'&&<Since key={'since'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='laundry'&&<Laundry client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
+        {tab==='declutter'&&<Declutter client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
         {tab==='skills'&&<Skills client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNavigate={changePage} onNotify={notify}/>}
         {tab==='hunt'&&<Hunt client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='coupons'&&<Coupons client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} onNotify={notify}/>}

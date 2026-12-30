@@ -97,12 +97,11 @@ try {
     await page.keyboard.press('Tab');
     reached = await page.evaluate(() => document.activeElement?.type === 'file');
   }
-  // Dallo «Salta al contenuto»: con tutti i gruppi del menu aperti (ui.go li apre) il campo arriva dopo
-  // le voci del menu; dal 24 dicembre 2026 le voci sono di più (raccolta differenziata, colf), quindi fino a 100 Tab.
+  // Con «Salta al contenuto» (Invio) si va oltre il menu, che ha ormai più di ottanta voci: da lì il campo è a pochi Tab.
   let tabs = 0;
   if (!reached) {
-    await page.locator('.skip-link').focus();
-    for (; tabs < 100 && !reached; tabs++) { await page.keyboard.press('Tab'); reached = await page.evaluate(() => document.activeElement?.type === 'file'); }
+    await page.locator('.skip-link').focus(); await page.keyboard.press('Enter');
+    for (; tabs < 40 && !reached; tabs++) { await page.keyboard.press('Tab'); reached = await page.evaluate(() => document.activeElement?.type === 'file'); }
   }
   check(reached, `il caricamento di un documento si raggiunge con Tab${tabs ? ` (${tabs} Tab dallo «Salta al contenuto»)` : ''}`);
 

@@ -23,7 +23,7 @@ try {
   // Menu in gruppi: si aprono tutti prima di provare le voci.
   check(await page.locator('nav .nav-group-head').count() === MENU_GROUPS.length, `il menu ha ${MENU_GROUPS.length} gruppi`);
   const closed = page.locator('nav .nav-group-head[aria-expanded="false"]');
-  for (let n = 0; n < 8 && await closed.count(); n++) await closed.first().click();
+  for (let n = 0; n < 12 && await closed.count(); n++) await closed.first().click();
   check(await closed.count() === 0, 'i gruppi del menu si aprono');
   for (const name of ['Bollette', 'Consumi e previsioni', 'SOS Casa', 'Importa e collega', 'Impostazioni']) {
     const button = page.getByRole('button', { name, exact: true }).first();

@@ -572,6 +572,9 @@ jobs:
       - name: Imparare a fare da soli e sfide di famiglia
         timeout-minutes: 4
         run: node scripts/prove-imparare.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Quando stendere, via una cosa al giorno, riparare o ricomprare
+        timeout-minutes: 5
+        run: node scripts/prove-giornate.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Correzioni dell'audit di Natale (Indietro, errori, telefono, sola lettura)
         timeout-minutes: 4
         run: node scripts/prove-audit-natale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
