@@ -5,7 +5,7 @@ import {Brush,
   Plus, Search, CheckCircle2, CalendarDays, LogOut, ArrowUpRight, TrendingDown,
   Wallet, LockKeyhole, Trash2, Mail, ShieldCheck, RefreshCcw, Link2,
   Menu, X, UserRound, Download, Cloud, Info, Clock, AlertCircle, Check,
-  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, TentTree, MessagesSquare, Refrigerator, MapPin, UsersRound, History as HistoryIcon, Brain, HandHeart, Network, Milestone, Trophy, Shirt, DoorOpen, Handshake, Dices, PartyPopper, Baby as BabyIcon, ListChecks, ChefHat, Tablet, DoorClosed, Hourglass, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
+  Filter, ChevronRight, Zap, FileImage, FileText, Users, ShoppingBasket, Car, Archive, BarChart3, Wrench, Building2, ClipboardList, ScanSearch, HardHat, SunSnow, Sprout, PawPrint, Recycle, TentTree, MessagesSquare, Refrigerator, MapPin, UsersRound, History as HistoryIcon, Brain, HandHeart, Network, Milestone, Trophy, Shirt, DoorOpen, Handshake, Dices, PartyPopper, Baby as BabyIcon, Scale, Tag as SaleTag, ListChecks, ChefHat, Tablet, DoorClosed, Hourglass, BadgeEuro, HandCoins, PackageCheck, HeartHandshake, LifeBuoy, Ruler, Luggage, Contact, FileCheck2, Accessibility, Sun, Cake, Building, Landmark, ScrollText, HeartPulse, IdCard, CalendarRange, Package, Hammer, PiggyBank, KeyRound, Gauge,
   Sparkles, Moon, Files, Clock3, SlidersHorizontal, Star, GraduationCap, HousePlus, BriefcaseBusiness, BookOpenText, MessageSquareText, Ticket, Pencil,
 } from 'lucide-react';
 import { resetNews } from '../lib/whats-new.mjs';
@@ -95,6 +95,9 @@ const Favors=lazy(()=>import('./Favors'));
 const Tree=lazy(()=>import('./Tree'));
 const Timeline=lazy(()=>import('./Timeline'));
 const Skills=lazy(()=>import('./Skills'));
+const Letters=lazy(()=>import('./Letters'));
+const FreeTime=lazy(()=>import('./FreeTime'));
+const Sell=lazy(()=>import('./Sell'));
 const Routines=lazy(()=>import('./Routines'));
 const Countdown=lazy(()=>import('./Countdown'));
 const WallCalendar=lazy(()=>import('./WallCalendar'));
@@ -178,6 +181,9 @@ const menu = [
   {id:'tree',icon:Network},
   {id:'timeline',icon:Milestone},
   {id:'skills',icon:Sparkles},
+  {id:'letters',icon:Mail},
+  {id:'freetime',icon:Scale},
+  {id:'sell',icon:SaleTag},
   {id:'routines',icon:ListChecks},
   {id:'countdown',icon:Hourglass},
   {id:'calendar',icon:CalendarDays},
@@ -1296,6 +1302,9 @@ export default function MainApp({initialRecovery=false}) {
         {tab==='waste'&&<Waste client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='staff'&&<Staff client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='since'&&<Since key={'since'+quickVersion} client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='letters'&&<Letters client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
+        {tab==='freetime'&&<FreeTime client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} members={homeMembers} former={formerMembers} onNotify={notify}/>}
+        {tab==='sell'&&<Sell client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='routines'&&<Routines client={client} demo={demo} user={user} homeId={activeHomeId} canWrite={canWrite} onNotify={notify}/>}
         {tab==='countdown'&&<Countdown client={client} demo={demo} user={user} homeId={activeHomeId} spaceName={homeMembership?.homes?.name||''} canWrite={canWrite} onNotify={notify}/>}
         {tab==='calendar'&&<WallCalendar client={client} demo={demo} user={user} homeId={activeHomeId} spaceName={homeMembership?.homes?.name||''}/>}
