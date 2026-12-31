@@ -119,6 +119,7 @@ Ordine completo di installazione su un database nuovo, in quest'ordine:
 103. `migrate_v133_compiti_posti_gruppi.sql`: i compiti dei figli, «Dove l'ho messo» (posti e cose), la voce d'origine degli eventi importati da un calendario, le spese di gruppo e i foglietti anche su pasti ed eventi.
 104. `migrate_v134_giorni_famiglia_figli.sql`: il piano B, «Da quanto tempo…», la mossa della settimana, la piantina, chi pensa a tutto, i favori, l'albero di famiglia, i momenti, che cosa s'impara da soli, la caccia al tesoro, i buoni e le sfide.
 105. `migrate_v135_giornate_insieme_cambiamenti.sql`: via una cosa al giorno, riparare o ricomprare, i patti di casa, i sorteggi, le feste, il diario del bambino piccolo, una casa fuori, «Come sta» per chi si assiste, gli anni di contributi e l'apertura veloce.
+106. `migrate_v136_lettere_routine_ricette.sql`: le lettere pronte, le routine dei bambini, il ricettario (anche dal menu della settimana), il tempo libero alla pari, il conto alla rovescia, l'annuncio e chi compra per l'usato da vendere, i primi passi; `v135_filled` conosce anche le tabelle nuove.
 
 Ogni script è in una sola transazione e si può rieseguire subito dopo averlo eseguito, non dopo quelli successivi: rimetterebbe le versioni di allora di elenchi e funzioni (per esempio le sezioni ammesse nel cestino). Dopo la v51 le migrazioni precedenti non vanno più rieseguite: cercherebbero le funzioni di controllo nello schema `public` e si fermerebbero senza cambiare niente.
 

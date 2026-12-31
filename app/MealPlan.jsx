@@ -19,6 +19,7 @@ import { Stickies, StickyAction, hasStickies, useStickies } from './Stickies';
 import { hasFamilyDay, tableOn } from '../lib/family-day.mjs';
 import { MEAL_SLOTS, MEAL_LIMITS, weekStart, weekDays, mealsOfDay, shoppingNeeds, quantityText, copyWeek, recentDishes, normalizeMeal } from '../lib/meals.mjs';
 import { numberFormat } from '../lib/formats.mjs';
+import { recipeLink } from '../lib/recipes.mjs';
 
 const MISSING_TABLE = new Set(['42P01', 'PGRST205', 'PGRST202']);
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -26,14 +27,14 @@ const blank = (day, slot = 'dinner') => ({ id: null, on_date: day, slot, title: 
 
 function Field({ label, children }) { return <label className="extra-field">{label}{children}</label>; }
 
-function MealPlanSection({ client, demo, user, homeId, canWrite, members = [], former = [], shopping = [], onShoppingChanged = () => {}, onNotify = () => {} }) {
+function MealPlanSection({ client, demo, user, homeId, canWrite, members = [], former = [], shopping = [], onShoppingChanged = () => {}, onNavigate = null, onNotify = () => {} }) {
   const { t: tr, date, locale } = useLanguage();
   const notifyNow = useStableCallback(onNotify), trNow = useStableCallback(tr), beginLoad = useLatestRequest();
   // Foglietti attaccati a un pasto (app/Stickies.jsx): «tira fuori il ragù dal freezer».
   const stickies = useStickies({ client, demo, user, homeId, canWrite, members, former, about: 'meal', onNotify });
   const today = todayRome();
   const [monday, setMonday] = useState(() => weekStart(todayRome()));
-  const [meals, setMeals] = useState([]), [stock, setStock] = useState([]);
+  const [meals, setMeals] = useState([]), [stock, setStock] = useState([]), [recipes, setRecipes] = useState([]);
   const [loading, setLoading] = useState(!demo), [missing, setMissing] = useState(null), [working, setWorking] = useState(false);
   const [form, setForm] = useState(null), [skip, setSkip] = useState({});
   const writable = demo || canWrite;
@@ -46,15 +47,17 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, members = [], f
     const fresh = beginLoad();
     if (demo || !client || !user?.id || !homeId) { setLoading(false); return; }
     setLoading(true);
-    const [m, s] = await Promise.all([
+    const [m, s, r] = await Promise.all([
       client.from('home_meals').select('*').eq('home_id', homeId).gte('on_date', addDaysISO(monday, -63)).lte('on_date', addDaysISO(monday, 13)).order('on_date').order('id').limit(1000),
       // Tutte le colonne: le scadenze ci sono dalla v84, prima il menu funziona senza.
       client.from('home_stock_items').select('*').eq('home_id', homeId).order('name').limit(500),
+      // Il ricettario (dalla v136): le ricette si scelgono come i piatti già fatti.
+      client.from('home_recipes').select('id,title,ingredients').eq('home_id', homeId).order('title').limit(1000),
     ]);
     if (!fresh()) return;
     setLoading(false);
     if (m.error) { if (MISSING_TABLE.has(m.error.code)) setMissing(true); else { setMissing(readFailed); notifyNow(friendlyError(m.error, trNow), { error: true }); } return; }
-    setMissing(false); setMeals(m.data || []); setStock(s.error ? [] : s.data || []);
+    setMissing(false); setMeals(m.data || []); setStock(s.error ? [] : s.data || []); setRecipes(r.error ? [] : r.data || []);
   }, [client, demo, homeId, user?.id, monday, beginLoad, notifyNow, trNow]);
   useEffect(() => { setMissing(null); load(); }, [load]);
   useEffect(() => { setForm(null); setSkip({}); }, [homeId]);
@@ -63,7 +66,8 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, members = [], f
   const family = useFamilyDay({ client, demo, userId: user?.id, homeId, from: days[0], to: days[6] }), table = useMemo(() => (hasFamilyDay(family) ? new Map(days.map(iso => [iso, tableOn(family, iso)])) : null), [family, days]);
   const weekMeals = useMemo(() => meals.filter(m => days.includes(m.on_date)), [meals, days]);
   const previousWeek = useMemo(() => meals.filter(m => weekDays(addDaysISO(monday, -7)).includes(m.on_date)), [meals, monday]);
-  const dishes = useMemo(() => recentDishes(meals), [meals]);
+  // Prima le ricette: hanno gli ingredienti giusti anche se l'ultima volta il piatto si era fatto diverso.
+  const dishes = useMemo(() => { const own = recipes.map(r => ({ ...r, recipe_id: r.id })), names = new Set(own.map(r => titleKey(r.title))); return [...own, ...recentDishes(meals).filter(d => !names.has(titleKey(d.title)))]; }, [meals, recipes]);
   const openTitles = useMemo(() => shopping.filter(s => !s.checked).map(s => s.title), [shopping]);
   const needs = useMemo(() => shoppingNeeds(weekMeals.filter(m => m.on_date >= today), openTitles, stock), [weekMeals, today, openTitles, stock]);
   const toBuy = needs.filter(n => n.status === 'buy' && !skip[n.key]);
@@ -82,8 +86,8 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, members = [], f
   function setTitle(title) {
     setForm(f => {
       const empty = !f.ingredients.some(i => i.name.trim());
-      const known = empty && dishes.find(d => titleKey(d.title) === titleKey(title));
-      return { ...f, title, ...(known && known.ingredients?.length ? { ingredients: known.ingredients.map(i => ({ name: i.name, qty: i.qty || '' })) } : {}) };
+      const same = dishes.find(d => titleKey(d.title) === titleKey(title)), known = empty && same;
+      return { ...f, title, recipe_id: same?.recipe_id || null, ...(known && known.ingredients?.length ? { ingredients: known.ingredients.map(i => ({ name: i.name, qty: i.qty || '' })) } : {}) };
     });
   }
   const setIngredient = (i, patch) => setForm(f => ({ ...f, ingredients: f.ingredients.map((x, n) => (n === i ? { ...x, ...patch } : x)) }));
@@ -93,6 +97,7 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, members = [], f
     if (!writable || !form) return;
     const result = normalizeMeal(form);
     if (result.error) { onNotify(tr(result.error), { error: true }); return; }
+    if (form.recipe_id || form.id && meals.find(m => m.id === form.id)?.recipe_id) result.value.recipe_id = form.recipe_id || null;
     setWorking(true);
     try {
       if (form.id) {
@@ -217,6 +222,7 @@ function MealPlanSection({ client, demo, user, homeId, canWrite, members = [], f
               <div><span className="meal-slot">{tr('meals.slot.' + meal.slot)}</span> <b>{meal.title}</b>
                 {meal.ingredients?.length > 0 && <small>{ingredientsText(meal)}</small>}
                 {meal.notes && <small>{meal.notes}</small>}
+                {meal.recipe_id && onNavigate && recipes.some(r => r.id === meal.recipe_id) && <button type="button" className="text-link meal-recipe" aria-label={`${tr('meals.openRecipe')}: ${meal.title}`} onClick={() => { recipeLink.id = meal.recipe_id; onNavigate('recipes'); }}>{tr('meals.openRecipe')}</button>}
                 {hasStickies(stickies, { about: 'meal', id: meal.id }) && <Stickies stickies={stickies} about="meal" id={meal.id} label={meal.title} name={meal.title} button={false} />}</div>
               {writable && <span className="extra-buttons">
                 <StickyAction stickies={stickies} about="meal" id={meal.id} name={`${meal.title}, ${day(meal.on_date)}`} className="icon-button" />
