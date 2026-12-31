@@ -590,6 +590,9 @@ jobs:
       - name: Telefono stretto e parole lunghe, tutte le sezioni in tedesco
         timeout-minutes: 8
         run: node scripts/prove-schermo-stretto.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
+      - name: Ricettario, cosa cucino con quello che c'è, schermo in cucina
+        timeout-minutes: 5
+        run: node scripts/prove-cucina.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
       - name: Correzioni dell'audit di Natale (Indietro, errori, telefono, sola lettura)
         timeout-minutes: 4
         run: node scripts/prove-audit-natale.mjs http://localhost:3000 || (tail -50 next.log; exit 1)
