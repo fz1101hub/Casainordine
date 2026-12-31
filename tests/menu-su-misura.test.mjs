@@ -93,7 +93,7 @@ test('il menu usa le preferenze e il salvataggio tocca solo le sue colonne', () 
   const page = read('app/MainApp.jsx'), hook = read('app/use-menu-preferences.js');
   assert.match(page, /navigation=menuView\(menuPrefs,tab\)/);
   assert.match(page, /className="nav-customize" onClick=\{customizeMenu\}/);
-  assert.match(hook, /upsert\(\{ user_id: owner, menu_favorites: next\.favorites, menu_hidden: next\.hidden, updated_at/);
+  assert.match(hook, /upsert\(\{ user_id: owner, menu_favorites: next\.favorites, menu_hidden: packHidden\(next\), updated_at/);
   assert.doesNotMatch(read('app/PersonalizedHome.jsx'), /menu_hidden|menu_favorites/);
   const sql = read('supabase/migrate_v91_menu_su_misura.sql');
   assert.ok(sql.includes(`cardinality(menu_favorites) <= ${MENU_LIMITS.favorites}`));

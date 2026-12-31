@@ -2,7 +2,7 @@
 // Preferenze del menu (lib/menu-preferences.mjs): subito dalla copia nel browser, poi dal database. Ogni
 // modifica si vede all'istante e si salva in coda; se il salvataggio non riesce il menu torna com'era.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { normalizeMenu, readMenuCopy, sameMenu, saveMenuCopy } from '../lib/menu-preferences.mjs';
+import { normalizeMenu, packHidden, readMenuCopy, sameMenu, saveMenuCopy } from '../lib/menu-preferences.mjs';
 import { forgetHomePreferences, readHomePreferences } from '../lib/home-preferences-read.mjs';
 
 const storage = () => { try { return window.localStorage; } catch { return null; } };
@@ -35,7 +35,7 @@ export function useMenuPreferences({ client, demo, user, onError }) {
     if (demo) { saved.current = next; saveMenuCopy(storage(), owner, next); return; }
     queue.current = queue.current.then(async () => {
       if (latest.current !== next) return; // Ne è già arrivata una più nuova: si salva solo l'ultima.
-      const { error } = await client.from('user_home_preferences').upsert({ user_id: owner, menu_favorites: next.favorites, menu_hidden: next.hidden, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      const { error } = await client.from('user_home_preferences').upsert({ user_id: owner, menu_favorites: next.favorites, menu_hidden: packHidden(next), updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
       forgetHomePreferences();
       if (!error) { saved.current = next; saveMenuCopy(storage(), owner, next); return; }
       if (latest.current === next) show(saved.current);

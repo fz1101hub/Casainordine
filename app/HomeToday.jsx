@@ -3,7 +3,7 @@
 // da ricordare per oggi, domani o i prossimi giorni dalle sezioni nuove. Si spegne da «Personalizza»
 // (user_home_preferences.show_today, migrate_v87). Una faccenda si segna fatta da qui, con «Annulla».
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FileText, ListChecks, DoorClosed, PartyPopper, Scale, Sprout, Ticket as TicketIcon, Trophy, LifeBuoy, Footprints, Recycle, Repeat, UtensilsCrossed, CalendarClock, Cake, Building, HandCoins, PiggyBank, Handshake, GraduationCap, CalendarHeart, MessageSquareText, Ticket, PackageCheck, Luggage, FileCheck2, CarFront, RefreshCw, Umbrella, BriefcaseBusiness, Backpack, BadgeEuro, Baby, Wrench, House, HeartHandshake, Siren, TentTree, MessagesSquare, Check, ChevronRight, Sun } from 'lucide-react';
+import { Mail, Tag, Smile, Hourglass, Timer, FileText, ListChecks, DoorClosed, PartyPopper, Scale, Sprout, Ticket as TicketIcon, Trophy, LifeBuoy, Footprints, Recycle, Repeat, UtensilsCrossed, CalendarClock, Cake, Building, HandCoins, PiggyBank, Handshake, GraduationCap, CalendarHeart, MessageSquareText, Ticket, PackageCheck, Luggage, FileCheck2, CarFront, RefreshCw, Umbrella, BriefcaseBusiness, Backpack, BadgeEuro, Baby, Wrench, House, HeartHandshake, Siren, TentTree, MessagesSquare, Check, ChevronRight, Sun } from 'lucide-react';
 import { useLanguage, useSection } from './LanguageProvider';
 import { friendlyError } from '../lib/friendly-error.mjs';
 import { todayRome, addDaysISO } from '../lib/dates.mjs';
@@ -16,7 +16,7 @@ import { nextStep, toggleStep } from '../lib/skills.mjs';
 import { useLatestRequest } from './use-stable';
 import { agendaTitle, agendaExtra } from '../lib/agenda-text.mjs';
 
-const ICONS = { bill: FileText, task: ListChecks, planb: LifeBuoy, move: Footprints, waste: Recycle, chore: Repeat, meal: UtensilsCrossed, food: CalendarClock, occasion: Cake, condo: Building, staff: HandCoins, allowance: PiggyBank, loan: Handshake, school: GraduationCap, event: CalendarHeart, note: MessageSquareText, voucher: Ticket, purchase: PackageCheck, trip: Luggage, procedure: FileCheck2, car: CarFront, subscription: RefreshCw, policy: Umbrella, shift: BriefcaseBusiness, work: BriefcaseBusiness, fine: Siren, care: HeartHandshake, custody: House, material: Wrench, cover: Baby, benefit: BadgeEuro, break: TentTree, meeting: MessagesSquare, kit: Backpack, pact: Scale, party: PartyPopper, challenge: Trophy, favor: Handshake, away: DoorClosed };
+const ICONS = { letter: Mail, sale: Tag, freetime: Smile, countdown: Hourglass, routine: Timer, bill: FileText, task: ListChecks, planb: LifeBuoy, move: Footprints, waste: Recycle, chore: Repeat, meal: UtensilsCrossed, food: CalendarClock, occasion: Cake, condo: Building, staff: HandCoins, allowance: PiggyBank, loan: Handshake, school: GraduationCap, event: CalendarHeart, note: MessageSquareText, voucher: Ticket, purchase: PackageCheck, trip: Luggage, procedure: FileCheck2, car: CarFront, subscription: RefreshCw, policy: Umbrella, shift: BriefcaseBusiness, work: BriefcaseBusiness, fine: Siren, care: HeartHandshake, custody: House, material: Wrench, cover: Baby, benefit: BadgeEuro, break: TentTree, meeting: MessagesSquare, kit: Backpack, pact: Scale, party: PartyPopper, challenge: Trophy, favor: Handshake, away: DoorClosed };
 const NOW_ICONS = { challenge: Trophy, skill: Sprout, favor: Handshake, coupon: TicketIcon };
 const SHOWN = 6, NONE = [], EXTRA = ['bill', 'task'];
 
