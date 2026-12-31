@@ -282,3 +282,9 @@
 [data-look=taccuino] .count-cards>li:not(.count-edit) :is(b,strong,small,span,svg){color:var(--ink)}
 [data-look=taccuino] :is(.count-list li,.routine-edit){border-color:var(--rule)}
 }
+/* Lettere, tempo libero, vendite */
+@media screen{
+[data-look=taccuino] .letter{border-color:transparent;border-radius:2px;background:var(--grain),var(--sheet);box-shadow:var(--shadow)}
+[data-look=taccuino] .freetime-turn{border-color:transparent;border-radius:2px;background:var(--grain),var(--note-green);color:var(--ink);box-shadow:var(--shadow)}
+[data-look=taccuino] :is(.sale,.letter-text){border-color:var(--rule)}
+}
