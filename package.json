@@ -168,6 +168,7 @@
     "test:kitchen": "node scripts/prove-cucina.mjs",
     "test:waiting": "node scripts/prove-bambini-attese.mjs",
     "test:adults": "node scripts/prove-adulti-casa.mjs",
+    "test:first": "node scripts/prove-primi-passi.mjs",
     "test:meeting": "node scripts/prove-riunione.mjs",
     "test:lessons": "node scripts/prove-lezioni.mjs",
     "test:voice": "node scripts/prove-voce.mjs",

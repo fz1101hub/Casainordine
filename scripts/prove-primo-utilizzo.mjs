@@ -24,6 +24,8 @@ const KEY = /(?:^|\s)[a-z][a-z0-9]*(?:\.[a-zA-Z0-9_-]+){1,4}(?=$|\s)/;
 async function walk(browser, lang) {
   const { fake, person } = await startScenario();
   const nuova = person('nuova', '33333333-3333-4333-8333-333333333333', 'nuova@example.org');
+  // Registrata oggi: i primi passi restano anche dopo la prima bolletta.
+  fake.state.users.get('33333333-3333-4333-8333-333333333333').created_at = new Date().toISOString();
   const ui = await openPage(browser, { locale: lang, language: lang, viewport: { width: 360, height: 780 }, device: { isMobile: true, hasTouch: true } });
   const { page } = ui;
   const tr = (key, params) => translate(lang, key, params);
@@ -59,8 +61,8 @@ async function walk(browser, lang) {
     await look('accesso');
     check(await ui.login(nuova), `${lang}: la persona nuova entra`);
     await look('cruscotto vuoto');
-    // Per cominciare: tre modi, il saluto con un nome vero, niente numeri di versione.
-    check(await page.locator('.home3-start .btn').count() === 3, `${lang}: «${tr('home.start.title')}» propone tre modi per cominciare`);
+    // Per cominciare: i primi passi (31 dicembre 2026, giro 37), il saluto con un nome vero, niente numeri di versione.
+    check(await page.locator('.first-steps > ol > li').count() === 5 && await page.locator('.first-steps [aria-expanded=true]').count() === 1 && await page.locator('.first-steps').getByLabel(tr('first.homeName')).count() === 1, `${lang}: «${tr('first.title')}» propone cinque passi, il primo aperto`);
     const heading = await page.locator('.home3-heading').innerText().catch(() => '');
     check((heading.includes(tr('home.greeting', { who: ', Nuova' })) || heading.includes(tr('home.greetingEvening', { who: ', Nuova' }))) && !/\d\.\d/.test(heading), `${lang}: saluto «${heading.split('\n').slice(0, 2).join(' ')}»`);
     await ui.go(tr('nav.bills'));
@@ -89,7 +91,7 @@ async function walk(browser, lang) {
     check(first && Number(first.amount) === 1234.56, `${lang}: la prima bolletta si salva con l'importo giusto (${first?.amount})`);
     await look('prima bolletta');
     await ui.go(tr('nav.dashboard'));
-    check(await page.locator('.home3-start').count() === 0, `${lang}: dopo la prima bolletta «${tr('home.start.title')}» non c'è più`);
+    check((await page.locator('.first-done').first().innerText()).includes(tr('first.step.bill')), `${lang}: dopo la prima bolletta quel passo è fatto`);
     await ui.go(tr('nav.household'));
     await look('famiglia vuota');
     await page.getByLabel(tr('family.name')).fill('Casa al mare');

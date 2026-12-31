@@ -268,6 +268,7 @@
 [data-look=taccuino] .recipe{border-color:transparent;border-radius:2px;background:var(--grain),var(--sheet);box-shadow:var(--shadow)}
 [data-look=taccuino] :is(.cook-list>li,.recipe-items li,.ks-list button){border-color:var(--rule)}
 [data-look=taccuino] .ks-side section{border-color:transparent;border-radius:2px;background:var(--grain),var(--sheet);box-shadow:var(--shadow)}
+[data-look=taccuino] .ks-waits li{border-radius:2px;background:var(--grain),var(--note-blue);color:var(--ink);box-shadow:var(--shadow)}
 [data-look=taccuino] .ks-side section:last-child{background:var(--grain),var(--note-yellow);color:var(--ink)}
 [data-look=taccuino] .ks-side section:last-child :is(h2,h3,p,small,svg){color:var(--ink)}
 }

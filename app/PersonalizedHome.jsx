@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useState} from 'react';
 import {
   ArrowDown,ArrowUp,Bell,Check,CheckCircle2,ChevronRight,Clock,ClipboardCheck,
-  ListChecks,Plus,ReceiptText,RotateCcw,Save,Settings2,ShoppingBasket,UploadCloud,Users,Wallet
+  ListChecks,Plus,ReceiptText,RotateCcw,Save,Settings2,ShoppingBasket,Wallet
 } from 'lucide-react';
 import {todayRome} from '../lib/dates.mjs';
 import {useLanguage} from './LanguageProvider';
@@ -12,6 +12,8 @@ import {textGroup} from '../lib/i18n-core.mjs';
 import {readHomePreferences,forgetHomePreferences} from '../lib/home-preferences-read.mjs';
 import { friendlyError, shownError } from '../lib/friendly-error.mjs';
 import WhatsNew from './WhatsNew';
+import FirstSteps from './FirstSteps';
+import {firstSteps,readSteps,showFirstSteps} from '../lib/first-steps.mjs';
 import HomeToday from './HomeToday';
 import { useStableCallback } from './use-stable';
 import HighBillTag from './HighBillTag';
@@ -38,7 +40,8 @@ function HomeWidget({title,icon:Icon,count,actionLabel,onAction,children,tile=''
 
 export default function PersonalizedHome({
  client,demo,user,homeId,canWrite,bills=[],highBills=null,utilities=[],tasks=[],displayName='',
- sampleExtras=null,onSampleShoppingChange=()=>{},onNavigate,onNewBill,onNewTask,onPay,onToggleTask,onRefresh,onNotify=()=>{},loaded=true,dataVersion=0,onQuickAdd=null
+ sampleExtras=null,onSampleShoppingChange=()=>{},onNavigate,onNewBill,onNewTask,onPay,onToggleTask,onRefresh,onNotify=()=>{},loaded=true,dataVersion=0,onQuickAdd=null,
+ homes=[],members=[],menu=null,onMenu=()=>{},onDocument=()=>{},photoMessage='',onHome=async()=>{}
 }){
  const {t:tr,money,date}=useLanguage();
  // Dalle 18 (ora del dispositivo) si dice buonasera. Dopo il primo disegno: il server non sa che ore sono per chi legge.
@@ -53,6 +56,7 @@ export default function PersonalizedHome({
  const [showToday,setShowToday]=useState(true),[savedToday,setSavedToday]=useState(true);
  const [prefsLoading,setPrefsLoading]=useState(true);
  const [editing,setEditing]=useState(false);
+ const [first,setFirst]=useState(null);
  const [saving,setSaving]=useState(false);
  const [status,setStatus]=useState('');
  const [error,setError]=useState('');
@@ -75,7 +79,7 @@ export default function PersonalizedHome({
   let active=true;
   const load=async()=>{
    setPrefsLoading(true);setEditing(false);setError('');setStatus('');
-   let next=normalizeHomePreferences(null),today=true;
+   let next=normalizeHomePreferences(null),today=true,steps=null;
    if(demo){
     try{const stored=JSON.parse(localStorage.getItem(DEMO_KEY)||'null');if(stored){next=normalizeHomePreferences(stored);today=stored.show_today!==false;}}catch{}
    } else if(client&&user?.id){
@@ -83,8 +87,10 @@ export default function PersonalizedHome({
     const {data,error:loadError}=await readHomePreferences(client,user.id);
     if(loadError && active)setError(trNow('home.loadError')+': '+friendlyError(loadError,trNow));
     else if(data){next=normalizeHomePreferences(data);today=data.show_today!==false;}
+    // Primi passi (dalla v136): senza la colonna, o se la lettura non riesce, la guida non si mostra.
+    if(!loadError&&(!data||'first_steps' in data))steps=readSteps(data?.first_steps);
    }
-   if(active){setPrefs(next);setSavedPrefs(next);setShowToday(today);setSavedToday(today);setPrefsLoading(false);}
+   if(active){setPrefs(next);setSavedPrefs(next);setShowToday(today);setSavedToday(today);setFirst(steps);setPrefsLoading(false);}
   };
   load();
   return()=>{active=false;};
@@ -118,6 +124,13 @@ export default function PersonalizedHome({
   copy:textGroup(tr,'briefing.'),
   paymentDue:days=>tr(days===0?'briefing.briefingPaymentToday':'briefing.briefingPaymentDue',{days})
  }),[bills,tasks,extras,tr]);
+ // Primi passi guidati (app/FirstSteps.jsx): lo stato viene da quello che c'è davvero; qui si scrive solo che cosa si è saltato o chiuso.
+ const guide=useMemo(()=>firstSteps({homes,homeId,bills,dates:tasks.filter(t=>t.due_date).length+extras.contracts.length,members,menu:menu||{},saved:first}),[homes,homeId,bills,tasks,extras.contracts,members,menu,first]);
+ // Cominciata, resta fino alla fine: la prima bolletta non deve farla sparire a metà.
+ const wanted=!demo&&loaded&&Boolean(first)&&!prefsLoading&&showFirstSteps({steps:guide,saved:first,createdAt:user?.created_at,today:todayRome(),bills,tasks}),[started,setStarted]=useState(false);
+ useEffect(()=>{if(wanted)setStarted(true);},[wanted]);
+ const guided=wanted||(started&&!demo&&Boolean(first)&&!first.hidden&&guide.some(s=>s.state==='open'));
+ const saveFirst=async value=>{const before=first;setFirst(value);const {error:saveError}=await client.from('user_home_preferences').upsert({user_id:user.id,first_steps:{hidden:value.hidden,menu:value.menu,skipped:value.skipped},updated_at:new Date().toISOString()},{onConflict:'user_id'});forgetHomePreferences();if(saveError){setFirst(before);onNotify(friendlyError(saveError,tr),{error:true});}};
  const limit=expanded?5:3;
  const dueAmount=openBills.reduce((sum,b)=>sum+(Number(b.amount)||0),0);
  const urgent=openBills.filter(b=>b.due_date&&b.due_date<=todayRome()).length,dear=openBills.find(b=>highBills?.has(b.id));
@@ -211,22 +224,15 @@ export default function PersonalizedHome({
    </div>
   </div>
   {onQuickAdd&&<button type="button" className="quick-bar" onClick={onQuickAdd}><span className="quick-bar-icon"><Plus size={18} aria-hidden="true"/></span><span><b>{tr('home.quick')}</b> <small>{tr('home.quick.examples')}</small></span></button>}
-  {/* Primo utilizzo (scripts/prove-primo-utilizzo.mjs): un account senza bollette né attività vedeva
-      solo riquadri vuoti; ora tre modi per cominciare. */}
-  {!demo&&loaded&&!bills.length&&!tasks.length&&<section className="panel home3-start" aria-labelledby="home3-start-title">
-   <h2 id="home3-start-title">{tr('home.start.title')}</h2><p>{tr('home.start.help')}</p>
-   <div className="home3-start-actions">
-    <button type="button" className="btn btn-primary" onClick={onNewBill} disabled={!canWrite}><Plus size={16}/> {tr('home.start.bill')}</button>
-    <button type="button" className="btn btn-soft" onClick={()=>onNavigate('connect')}><UploadCloud size={16}/> {tr('home.start.document')}</button>
-    <button type="button" className="btn btn-soft" onClick={()=>onNavigate('household')}><Users size={16}/> {tr('home.start.home')}</button>
-   </div>
-  </section>}
+  {/* Primo utilizzo (scripts/prove-primo-utilizzo.mjs): cinque passi al posto di una Home vuota. */}
+  {guided&&<FirstSteps client={client} user={user} homeId={homeId} canWrite={canWrite} steps={guide} saved={first} menu={menu} busyPhoto={photoMessage} onSave={saveFirst} onMenu={onMenu} onDocument={onDocument} onNewBill={onNewBill} onHome={onHome} onChanged={refresh} onNavigate={onNavigate} onNotify={onNotify}/>}
   {status&&<p role="status" className="home3-success"><CheckCircle2 size={16}/>{status}</p>}
   {error&&<p role="alert" className="home3-warning">{error}</p>}
   {editing&&<section className="panel home3-editor" id="home3-editor" aria-label={tr('home.editor.title')}>
    <h2>{tr('home.editor.title')}</h2>
    <p>{tr('home.editor.help')}</p>
    <label className="home3-editor-today"><input type="checkbox" checked={showToday} onChange={e=>{setShowToday(e.target.checked);setStatus('');}}/><span><b>{tr('home.today.title')}</b> <small>{tr('home.today.editor')}</small></span></label>
+   {!demo&&first?.hidden&&guide.some(x=>x.state==='open')&&<button type="button" className="text-link" onClick={()=>saveFirst({...first,hidden:false})}>{tr('home.editor.first')}</button>}
    <div className="home3-editor-list">
     {available.map(id=>{
      const name=tr('home.widget.'+(id==='five_minutes'?'briefing':id)),index=selected.indexOf(id),enabled=index>=0;
