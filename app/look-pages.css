@@ -271,3 +271,14 @@
 [data-look=taccuino] .ks-side section:last-child{background:var(--grain),var(--note-yellow);color:var(--ink)}
 [data-look=taccuino] .ks-side section:last-child :is(h2,h3,p,small,svg){color:var(--ink)}
 }
+/* Routine dei bambini e conto alla rovescia */
+@media screen{
+[data-look=taccuino] :is(.routine,.count-cards>li){border-color:transparent;border-radius:2px;background:var(--grain),var(--sheet);box-shadow:var(--shadow)}
+[data-look=taccuino] .routine-today li:not(.done){border-color:transparent;border-radius:2px;background:var(--grain),var(--note-yellow);color:var(--ink);box-shadow:var(--shadow)}
+[data-look=taccuino] .routine-today li:not(.done) :is(b,span,small){color:var(--ink)}
+[data-look=taccuino] .count-cards>li:not(.count-edit):nth-child(3n+1){background:var(--grain),var(--note-blue);color:var(--ink)}
+[data-look=taccuino] .count-cards>li:not(.count-edit):nth-child(3n+2){background:var(--grain),var(--note-rose);color:var(--ink)}
+[data-look=taccuino] .count-cards>li:not(.count-edit):nth-child(3n){background:var(--grain),var(--note-green);color:var(--ink)}
+[data-look=taccuino] .count-cards>li:not(.count-edit) :is(b,strong,small,span,svg){color:var(--ink)}
+[data-look=taccuino] :is(.count-list li,.routine-edit){border-color:var(--rule)}
+}

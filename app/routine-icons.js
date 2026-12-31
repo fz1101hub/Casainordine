@@ -1,0 +1,4 @@
+// Disegni dei passi (anche per chi non sa ancora leggere) e dei giorni da aspettare (31 dicembre 2026, giro 35).
+import { AlarmClock, Apple, Backpack, BedDouble, BookOpen, Cake, Droplets, Footprints, Gift, GraduationCap, Heart, Mountain, PartyPopper, PawPrint, PencilLine, Pill, Plane, Shirt, ShowerHead, Smile, Snowflake, Star, Sun, Toilet, ToyBrick, Trophy, Utensils, Waves } from 'lucide-react';
+export const STEP_ICON = { wake: AlarmClock, toilet: Toilet, wash: Droplets, shower: ShowerHead, dress: Shirt, eat: Utensils, teeth: Smile, shoes: Footprints, bag: Backpack, snack: Apple, homework: PencilLine, toys: ToyBrick, book: BookOpen, bed: BedDouble, pet: PawPrint, medicine: Pill, heart: Heart, star: Star };
+export const COUNT_ICON = { star: Star, sea: Waves, mountain: Mountain, plane: Plane, party: PartyPopper, cake: Cake, school: GraduationCap, gift: Gift, ball: Trophy, heart: Heart, snow: Snowflake, sun: Sun };
